@@ -40,6 +40,7 @@ description: 建立新 skill 或優化、修正既有 skill（包含使用者對
 
 ### Phase 5 --- 驗證
 
-1. DELEGATE 依 [skill_graph.py](scripts/skill_graph.py) 與 [腳本執行規範](rules/script-執行規範.md) 檢查所有 skill 的失效連結與目標 skill 的孤兒檔案。
-2. THINK 以預期中的每個演練情境演練新 SOP 確認產出符合預期。
-3. WRITE 依 [sop_gate.py](scripts/sop_gate.py) 回報新增、修改、刪除的部件、驗證結果與執行狀態表。
+1. DELEGATE 依 [重構取捨規範](rules/重構取捨規範.md) 為新增的每條 Rule 與 Step 委派子 agent 盲跑拿掉它的版本。
+2. DELEGATE 依 [skill_graph.py](scripts/skill_graph.py) 與 [腳本執行規範](rules/script-執行規範.md) 檢查所有 skill 的失效連結與目標 skill 的孤兒檔案，並列出目標 skill 每個 Step 套用的 Rule 標題。
+3. THINK 以預期中的每個演練情境演練新 SOP 確認產出符合預期。
+4. WRITE 依 [sop_gate.py](scripts/sop_gate.py) 回報新增、修改、刪除的部件、每個 Step 套用的 Rule 標題、驗證結果與執行狀態表。
