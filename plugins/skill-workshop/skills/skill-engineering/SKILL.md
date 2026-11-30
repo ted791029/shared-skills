@@ -1,6 +1,6 @@
 ---
 name: skill-engineering
-description: 建立新 skill 或優化、修正既有 skill（包含使用者對某個 skill 的產出不滿意，或 skill 與它依據的來源不一致）時使用此 skill。以 Artifact 範例出發建立 skill 交由 artifact-to-skill-engineering，只為既有 skill 的指定 Step 或 Rule 抽出腳本、規則、基準或樣板交由對應的 skill-derive-*。
+description: 建立新 skill 或優化、修正既有 skill（包含使用者對某個 skill 的產出不滿意，或 skill 與它依據的來源不一致）時使用此 skill。以 Artifact 範例出發建立 skill 交由 artifact-to-skill-engineering，只為既有 skill 的指定 Step 或 Rule 抽出腳本、規則、基準或樣板交由對應的 skill-derive-*，plugin 能力地圖的產生與異動比對交由 skill-map。
 ---
 
 ## SOP
@@ -18,8 +18,9 @@ description: 建立新 skill 或優化、修正既有 skill（包含使用者對
 1. THINK 依 [根因分析規範](rules/根因分析規範.md) 與 [重構取捨規範](rules/重構取捨規範.md) 沿呼叫鏈演練 SOP 找出第一個偏離點、根因與修改方向。
 2. DELEGATE 依 [根因分析規範](rules/根因分析規範.md) 在符合驗證條件時委派子 agent 盲測反事實檢驗。
 3. WRITE 依 [落差分析報告.md](templates/落差分析報告.md) 與 [落差分析報告.example.md](templates/落差分析報告.example.md) 撰寫落差分析報告。
-4. ASK 請使用者確認根因，使用者否定或質疑時回到 Step 1 重新演練。
-5. ASK 目標 skill 有未 commit 的變更時請使用者先 commit。
+4. DELEGATE 依 [skill-map](../skill-map/SKILL.md) 在有確立的根因且目標 skill 屬於 plugin 時，以確認後的預期與根因的修改方向為修改計畫，委派預計異動。
+5. ASK 請使用者確認根因與預計異動檔的路徑與結論，使用者否定或質疑時回到 Step 1 重新演練。
+6. ASK 目標 skill 有未 commit 的變更時請使用者先 commit。
 
 ### Phase 3 --- 推導主幹
 
@@ -43,4 +44,5 @@ description: 建立新 skill 或優化、修正既有 skill（包含使用者對
 1. DELEGATE 依 [重構取捨規範](rules/重構取捨規範.md) 為新增的每條 Rule 與 Step 委派子 agent 盲跑拿掉它的版本。
 2. DELEGATE 依 [skill_graph.py](scripts/skill_graph.py) 與 [腳本執行規範](rules/script-執行規範.md) 檢查所有 skill 的失效連結與目標 skill 的孤兒檔案，並列出目標 skill 每個 Step 套用的 Rule 標題。
 3. THINK 以預期中的每個演練情境演練新 SOP 確認產出符合預期。
-4. WRITE 依 [sop_gate.py](scripts/sop_gate.py) 回報新增、修改、刪除的部件、每個 Step 套用的 Rule 標題、驗證結果與執行狀態表。
+4. DELEGATE 依 [skill-map](../skill-map/SKILL.md) 在目標 skill 屬於 plugin 時，優化以修改後核對、新建以產生地圖委派。
+5. WRITE 依 [sop_gate.py](scripts/sop_gate.py) 回報新增、修改、刪除的部件、每個 Step 套用的 Rule 標題、驗證結果、地圖核對結果與執行狀態表。

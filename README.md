@@ -6,7 +6,7 @@
 
 | Plugin | 用途 | 需要另外安裝 |
 | --- | --- | --- |
-| `skill-workshop` | 建立與優化 skill 的工作流（9 個 skill） | `requirement-clarify` plugin、`uv` |
+| `skill-workshop` | 建立與優化 skill 的工作流（12 個 skill） | `requirement-clarify` plugin、`uv` |
 | `requirement-clarify` | 以選項題訪談使用者，釐清需求缺口（1 個 skill） | 無 |
 | `spec-driven-bdd` | 以規格驅動（SDD）規劃、以 BDD 實作，從功能規格到通過測試的開發工作流（19 個 skill） | `requirement-clarify`、`skill-workshop`、`ui-studio` plugin、`uv` |
 | `ui-studio` | 設計前端畫面，產出原型、設計系統、修改規格與素材，不修改專案程式碼（2 個 skill） | `uv`（實測時另需 Chromium，第一次使用時會詢問是否安裝） |
@@ -94,7 +94,7 @@ codex plugin marketplace add <repo>
 └── ……
 ```
 
-- 只有 `clarify`、4 個 `skill-form-*`、`bdd`、`truth-changes`、`constitution` 與 `ood-refine`、`ood-forces`、`ood-form`、`ood-architecture` 沒有連到同層的 skill；`ui-design` 與 `ui-assets` 互相連結，必須一起複製，`ooa` 與 `ooa-sentence` 也是；其他 skill 單獨複製時連結會失效。`bdd` 等工作流中的 skill 仍需要上游 skill 的產出。
+- 只有 `clarify`、4 個 `skill-form-*`、`skill-map`、`bdd`、`truth-changes`、`constitution` 與 `ood-refine`、`ood-forces`、`ood-form`、`ood-architecture` 沒有連到同層的 skill；`ui-design` 與 `ui-assets` 互相連結，必須一起複製，`ooa` 與 `ooa-sentence` 也是；其他 skill 單獨複製時連結會失效。`bdd` 等工作流中的 skill 仍需要上游 skill 的產出。
 - `clarify` 要用本 repo 這份。設定了 `disable-model-invocation: true` 的版本在 Claude Code 無法被其他 skill 呼叫。
 - 不要同時安裝 plugin 又放複製版；複製版不會跟著更新，更新時要重新複製。
 
@@ -102,7 +102,7 @@ codex plugin marketplace add <repo>
 
 - 只改本 repo 的 `plugins/<plugin>/skills/`，不改各 agent 的安裝副本。
 - 設定檔不寫 `version`，Claude Code 以 commit SHA 當版本。`claude plugin validate` 的 version 警告可以忽略。
-- `script-執行規範.md` 在 `skill-engineering`、`skill-form-script` 與 `spec-driven-bdd` 的 15 個 skill、`ui-design` 與 `ooad-workflow` 的 6 個 skill 各有一份，內容必須相同。
+- `script-執行規範.md` 在 `skill-engineering`、`skill-form-script`、`skill-map` 與 `spec-driven-bdd` 的 15 個 skill、`ui-design` 與 `ooad-workflow` 的 6 個 skill 各有一份，內容必須相同。
 - `spec-driven-bdd` 新增 Planner（`<前綴>-plan`）時，放在本 repo 的 `plugins/spec-driven-bdd/skills/`，更新 plugin 後才能使用。
 - 同一個 plugin 內的 skill 用相對連結，不同 plugin 用名稱呼叫。
 - 新增模組時，在 `plugins/` 建立 plugin 資料夾，並在 `.claude-plugin/`、`.cursor-plugin/`、`.agents/plugins/` 的 `marketplace.json` 各加一筆。
