@@ -1,0 +1,56 @@
+@startuml factory-method
+' 來源：水球軟體學院「物件導向設計 (OOD)：詳細思路圖」的 Factory Method（工廠方法）模式卡右格（Form），經 ood-skills-plan/ood-form/forms/factory-method.puml 轉錄（取得日期 2026-11-28）
+' 轉錄方式：逐字
+' 轉錄註記：類別、成員、可見度、靜態與抽象、關係種類與方向、多重性、端名、附註、Force 都照卡上寫；顏色比照卡片
+' 轉錄註記：卡上的綠色粗箭頭只表示 Forces 已化解，不轉錄
+' 轉錄註記：類別名稱左邊的圓形標記：I＝介面、A＝抽象類別、C＝類別；卡上沒有這個標記，加上是為了分辨介面和抽象類別
+!pragma layout smetana
+allowmixing
+hide empty members
+hide <<force>> stereotype
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam noteBackgroundColor #FFD6D6
+skinparam rectangle<<force>> {
+  BorderColor transparent
+  BackgroundColor transparent
+}
+title Factory Method（工廠方法）：Form
+
+rectangle "<color:green>Force-擴充性:\n<color:green>在擴充 <產品> 的種類時，\n<color:green>不必修改 <Context>" <<force>> as F1
+rectangle "<color:green>Force-生命週期約束:\n<color:green>由於 <產品> 在使用上的一些限制，\n<color:green>迫使你必須在 (1) 適當的時機才能創建它，\n<color:green>或是 (2) 必須重複創建多份該介面的實作類別。" <<force>> as F2
+
+abstract class Context #CCFFFF {
+  + 操作() : void
+  {abstract} + 工廠方法() : 產品
+}
+interface 產品 <<interface>> #CCFFFF
+class 產品A #CCFFCC
+class 產品B #CCFFCC
+class 產品AContext #CCFFCC {
+  + 工廠方法() : 產品
+}
+class 產品BContext #CCFFCC {
+  + 工廠方法() : 產品
+}
+
+Context ..> 產品 : <<create>>
+產品 <|.. 產品A
+產品 <|.. 產品B
+Context <|-- 產品AContext
+Context <|-- 產品BContext
+
+note left of Context::操作
+  處理某些事……
+
+  產品 = 工廠方法()
+  …
+
+  處理某些事……
+
+  產品 = 工廠方法()
+  …
+end note
+
+F1 -[hidden]right- F2
+@enduml

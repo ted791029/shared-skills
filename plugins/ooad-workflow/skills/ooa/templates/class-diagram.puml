@@ -1,0 +1,62 @@
+@startuml ooa-{{topic}}
+hide empty members
+skinparam classAttributeIconSize 0
+
+' 重複開始：每個類別一段
+{{class_or_abstract_class}} {{class_name}} {
+' 重複開始：每個屬性一行
+  {{attribute_name}}: {{attribute_type_and_default}}
+' 重複結束
+' 重複開始：每個操作一行
+  +{{operation_signature}}
+' 重複結束
+}
+' 重複結束
+' 重複開始：每個列舉一段
+enum {{enumeration_name}} {
+' 重複開始：每個列舉值一行
+  {{enumeration_value}}
+' 重複結束
+}
+' 重複結束
+
+' 重複開始：每條雙向複合一行
+{{whole_class_name}} "{{multiplicity_whole}}" *-- "{{multiplicity_part}}" {{part_class_name}} : {{line_label}}
+' 重複結束
+' 重複開始：每條單向複合一行
+{{whole_class_name}} "{{multiplicity_whole}}" *--> "{{multiplicity_part}}" {{part_class_name}} : {{line_label}}
+' 重複結束
+' 重複開始：每條雙向聚合一行
+{{owner_class_name}} "{{multiplicity_owner}}" o-- "{{multiplicity_owned}}" {{owned_class_name}} : {{line_label}}
+' 重複結束
+' 重複開始：每條單向聚合一行
+{{owner_class_name}} "{{multiplicity_owner}}" o--> "{{multiplicity_owned}}" {{owned_class_name}} : {{line_label}}
+' 重複結束
+' 重複開始：每條雙向關聯一行
+{{class_name_a}} "{{multiplicity_a}}" -- "{{multiplicity_b}}" {{class_name_b}} : {{line_label}}
+' 重複結束
+' 重複開始：每條單向關聯一行
+{{knowing_class_name}} "{{multiplicity_knowing}}" --> "{{multiplicity_known}}" {{known_class_name}} : {{line_label}}
+' 重複結束
+' 重複開始：每條繼承一行
+{{parent_class_name}} <|-- {{child_class_name}} : {{line_label}}
+' 重複結束
+' 重複開始：每條依賴一行
+{{dependent_class_name}} ..> {{dependency_class_name}} : {{line_label}}
+' 重複結束
+' 重複開始：每個型別為列舉的屬性一行
+{{attribute_owner_class_name}} "{{owner_multiplicity}}" --> "{{attribute_multiplicity}}" {{enumeration_name}} : {{attribute_name}} [{{attribute_source_point}}]
+' 重複結束
+
+' 重複開始：每個操作一段行為附註
+note {{note_side}} of {{class_name}}::{{operation_name}}
+' 重複開始：每行行為一行
+  {{operation_behavior_line}}
+' 重複結束
+end note
+' 重複結束
+
+' 重複開始：每個類別附註一行
+note {{note_position}} of {{noted_class_name}} : {{class_note}}
+' 重複結束
+@enduml

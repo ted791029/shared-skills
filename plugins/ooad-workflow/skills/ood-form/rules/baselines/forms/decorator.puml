@@ -1,0 +1,70 @@
+@startuml decorator
+' 來源：水球軟體學院「物件導向設計 (OOD)：詳細思路圖」的 Decorator（裝飾者模式）模式卡右格（Form），經 ood-skills-plan/ood-form/forms/decorator.puml 轉錄（取得日期 2026-11-28）
+' 轉錄方式：逐字
+' 轉錄註記：類別、成員、可見度、靜態與抽象、關係種類與方向、多重性、端名、附註、Force 都照卡上寫；顏色比照卡片
+' 轉錄註記：配菜（裝飾者）以虛線實作 Component，並以 - next（1）關聯 Component
+' 轉錄註記：卡上的綠色粗箭頭只表示 Forces 已化解，不轉錄
+' 轉錄註記：類別名稱左邊的圓形標記：I＝介面、A＝抽象類別、C＝類別；卡上沒有這個標記，加上是為了分辨介面和抽象類別
+!pragma layout smetana
+allowmixing
+hide empty members
+hide <<force>> stereotype
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam noteBackgroundColor #FFD6D6
+skinparam rectangle<<force>> {
+  BorderColor transparent
+  BackgroundColor transparent
+}
+title Decorator（裝飾者模式）：Form
+
+rectangle "<color:green>Force-擴充性：\n<color:green>擴充新的<階段一 or 階段二>的行為時，\n<color:green>不必修改既有的 <Context>" <<force>> as F1
+rectangle "<color:green>Force-行為變動性 （N+1 變化）：<操作>執行時分成兩個階段依序執行，\n<color:green>階段一可以執行 <A, B, C> 中的任意行為的排列組合，\n<color:green>而階段二，則再從 <1, 2, 3> 選定一種行為執行。" <<force>> as F2
+rectangle "<color:green>Force-組合爆炸：\n<color:green>N+1變化會形成非常多種行為組合\n<color:green>如果將每一種組合封裝至一個類別中\n<color:green>則類別數量會指數級增加，非常難以維護" <<force>> as F3
+
+class Context #FFFFCC {
+  + 操作() : void
+}
+interface Component <<interface>> #CCFFFF {
+  {abstract} + 操作() : void
+}
+class "主菜 1" as M1 #CCFFCC {
+  + 操作() : void
+}
+class "主菜 2" as M2 #CCFFCC {
+  + 操作() : void
+}
+class "主菜 3" as M3 #CCFFCC {
+  + 操作() : void
+}
+abstract class "配菜 (裝飾者)" as Deco #CCFFFF {
+  {abstract} + 操作() : void
+}
+class "配菜 A" as DA #CCFFCC {
+  + 操作() : void
+}
+class "配菜 B" as DB #CCFFCC {
+  + 操作() : void
+}
+class "配菜 C" as DC #CCFFCC {
+  + 操作() : void
+}
+
+Context -right-> "1" Component
+Component <|.. M1
+Component <|.. M2
+Component <|.. M3
+Component <|.. Deco
+Component "- next\n1" <-- Deco
+Deco <|-- DA
+Deco <|-- DB
+Deco <|-- DC
+
+note right of Deco::操作
+  所有裝飾者執行完之後
+  會呼叫 next.操作()
+end note
+
+F1 -[hidden]right- F2
+F2 -[hidden]right- F3
+@enduml

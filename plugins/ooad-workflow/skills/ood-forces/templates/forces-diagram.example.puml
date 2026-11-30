@@ -1,0 +1,284 @@
+@startuml ood-rpg-v1-forces
+!pragma layout smetana
+' 衝突圖：Ⓒ 前半第 1 輪，畫在總版本 v1 上。底圖：ood-rpg-v1.puml；察覺紀錄：ood-rpg-forces.md 第 1 輪
+' 衝突點的行為改成獨立附註：紅底、第一行標「✕ 衝突點 n」，以虛線連到操作；Unit.perform 同時是衝突 1、2、3 的衝突點，行為按衝突拆成三則附註
+' 紅色＝衝突尚未化解；綠色＝衝突已被化解（衝突 5 已由 Ⓑ 的 R9 化解）
+' 每組衝突一則 Problem 便條紙，內文照衝突表的 Problem，以虛線連到衝突點
+' 類別、關係與其餘的行為附註沿用底圖
+allowmixing
+hide empty members
+hide <<force>> stereotype
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam nodesep 5
+skinparam ranksep 50
+skinparam rectangle<<force>> {
+  BorderColor transparent
+  BackgroundColor transparent
+}
+title RPG 的衝突圖 v1（Ⓒ 前半第 1 輪）
+
+' ===== Forces =====
+rectangle "<color:red><b>Force（衝突 1）－行為變動性（原始型）</b>\n<color:red>在〈執行行動 perform〉中\n<color:red>可抽換多種行為之一，\n<color:red>好比〈普通攻擊〉,〈水球〉,〈火球〉…\n<color:red>（不同種行為），\n<color:red>且未來會持續擴充新的行為。\n<color:gray><size:10>出處：S31–S42；設計需求 S48" <<force>> as F1a
+rectangle "<color:red><b>Force（衝突 1）－擴充性</b>\n<color:red>擴充新的〈技能〉時，\n<color:red>不必修改既有的〈角色 Unit〉\n<color:gray><size:10>出處：設計需求 S48" <<force>> as F1b
+rectangle "<color:red><b>Force（衝突 2）－行為變動性（狀態型）</b>\n<color:red>當〈角色 Unit〉中處於不同的狀態下，\n<color:red>會引起多道行為上的變化，\n<color:red>好比〈石化〉,〈中毒〉兩者狀態下的\n<color:red>〈結算狀態效果〉的行為不同，\n<color:red>以及〈受到鼓舞〉狀態下的\n<color:red>〈執行行動〉的行為也不同\n<color:red>（越多例子，代表變化越強）\n<color:gray><size:10>出處：S21、S27–S30" <<force>> as F2a
+rectangle "<color:red><b>Force（衝突 2）－擴充性</b>\n<color:red>擴充新的〈狀態〉時，\n<color:red>不必修改既有的〈角色 Unit〉\n<color:gray><size:10>出處：設計需求 S49" <<force>> as F2b
+rectangle "<color:red><b>Force（衝突 3）－行為變動性（輸入比對型）</b>\n<color:red>在〈一拳攻擊〉執行時，\n<color:red>系統得先解析〈目標角色的生命值、狀態〉的類型，\n<color:red>每類對應的處理方式不同，\n<color:red>好比：〈生命值 ≥ 500：300 點傷害〉,\n<color:red>〈中毒或石化：三次 80 點傷害〉, …\n<color:red>且未來會持續擴充新的\n<color:red>〈目標角色的狀態、屬性〉類型及對應處理方式。\n<color:gray><size:10>出處：S42；設計需求 S49、S50" <<force>> as F3a
+rectangle "<color:red><b>Force（衝突 3）－擴充性</b>\n<color:red>擴充新的〈目標角色的狀態、屬性〉類型\n<color:red>or 每類對應的處理方式時，\n<color:red>不必修改既有的〈一拳攻擊〉\n<color:gray><size:10>出處：設計需求 S49、S50" <<force>> as F3b
+rectangle "<color:red><b>Force（衝突 4）－行為變動性（響應式）</b>\n<color:red>於〈角色 Unit〉中〈受到傷害〉\n<color:red>而得到〈死亡〉後，\n<color:red>〈施咒者、召喚者〉都需要\n<color:red>執行一些行為來響應此事件，\n<color:red>好比〈施咒者〉需要做\n<color:red>〈HP 加上受詛咒者的剩餘 MP〉……等等\n<color:gray><size:10>出處：S38、S41" <<force>> as F4a
+rectangle "<color:red><b>Force（衝突 4）－擴充性</b>\n<color:red>擴充新的〈響應死亡的角色〉\n<color:red>or〈響應式行為〉時，\n<color:red>不必修改既有的〈角色 Unit〉\n<color:gray><size:10>出處：設計需求 S48\n<color:gray><size:10>（詛咒、召喚是技能，\n<color:gray><size:10>死亡響應是技能效果的一部分）" <<force>> as F4b
+rectangle "<color:green><b>Force（衝突 5）－行為變動性（原始型）</b>\n<color:green>在〈選擇行動、選擇目標〉中\n<color:green>可抽換多種行為之一，\n<color:green>好比〈玩家親自選擇〉,〈AI 依 seed 選擇〉…\n<color:green>（不同種行為），\n<color:green>且未來會持續擴充新的行為。\n<color:gray><size:10>出處：S6、S16、S44–S46；設計需求 S47" <<force>> as F5a
+rectangle "<color:green><b>Force（衝突 5）－擴充性</b>\n<color:green>擴充新的〈AI 實作〉時，\n<color:green>不必修改既有的〈角色 Unit〉\n<color:gray><size:10>出處：設計需求 S47" <<force>> as F5b
+
+' ===== 類別（沿用底圖） =====
+class RPG {
+  +start()
+  -playRound()
+  -takeTurn(unit: Unit)
+  -decideTargets(unit: Unit, action: Action): Unit[*]
+  -troopOf(unit: Unit): Troop
+  -isBattleOver(): bool
+  -hasPlayerWon(): bool
+}
+class Troop {
+  +aliveUnits(): Unit[*]
+  +isAnnihilated(): bool
+  +contains(unit: Unit): bool
+  +addUnit(unit: Unit)
+}
+class Unit {
+  -name: string
+  -hp: int
+  -mp: int
+  -str: int
+  -skills: Action[*]
+  -state: State = NORMAL
+  -stateRoundsLeft: int
+  +printStatus()
+  +settleStateEffect(): bool
+  +chooseAction(): Action
+  +hasEnoughMp(action: Action): bool
+  +chooseTargets(candidates: Unit[*], m: int): Unit[*]
+  +perform(action: Action, targets: Unit[*], ownTroop: Troop)
+  +takeDamage(amount: int)
+  +heal(amount: int)
+  +gainState(state: State)
+  +cursedBy(caster: Unit)
+  +isAlive(): bool
+  +getHp(): int
+  +getState(): State
+  -consumeMp(amount: int)
+  #die()
+}
+class Slime {
+  #die()
+}
+abstract class DecisionMaker #EAF5EA {
+  {abstract} +chooseAction(actions: Action[*]): Action
+  {abstract} +chooseTargets(candidates: Unit[*], m: int): Unit[*]
+}
+class Player {
+  +chooseAction(actions: Action[*]): Action
+  +chooseTargets(candidates: Unit[*], m: int): Unit[*]
+}
+class AI {
+  -seed: int = 0
+  +chooseAction(actions: Action[*]): Action
+  +chooseTargets(candidates: Unit[*], m: int): Unit[*]
+}
+enum Action {
+  BASIC_ATTACK
+  WATERBALL
+  FIREBALL
+  SELF_HEALING
+  PETROCHEMICAL
+  POISON
+  SUMMON
+  SELF_EXPLOSION
+  CHEERUP
+  CURSE
+  ONE_PUNCH
+}
+enum State {
+  NORMAL
+  PETROCHEMICAL
+  POISONED
+  CHEERUP
+}
+
+' ===== 關係（沿用底圖） =====
+Unit "1" *--> "1" DecisionMaker : decisionMaker [R9]
+RPG "1" --> "2" Troop : [S15-L1]
+RPG "0..1" --> "1" Unit : hero [R8]
+Troop "1" --> "1..*" Unit : [S1-L1、S5-L1、R7]
+Slime "0..*" --> "1" Unit : 召喚者 [S38-L2]
+Unit "0..*" --> "0..*" Unit : 受詛咒者知道施咒者（不重複） [S41-L1]
+Unit <|-- Slime : [S38-L1、R9]
+DecisionMaker <|-- Player : [R9]
+DecisionMaker <|-- AI : [S16-L1、R9]
+Player -[hidden]right- AI
+Unit ..> Unit : 行動目標 [S2-L1、R10]
+Unit ..> Troop : 召喚時加入 ownTroop [R7]
+DecisionMaker ..> Unit : 從候選選目標 [R9]
+Unit "*" --> "*" Action : skills [S2-P4、R10]
+Unit "*" --> "1" State : state [S4-P3]
+
+' ===== 衝突點（行為改成獨立附註） =====
+note "<color:red><b>✕ 衝突點 1：Unit.perform 的行動效果</b></color>\nconsumeMp(行動的耗魔)，再依行動表對 targets 產生效果：\nIF BASIC_ATTACK → 對 1 位敵軍造成 STR 傷害\nELSE IF WATERBALL → 對 1 位敵軍造成 120 點傷害\n…（共 11 種行動）\n召喚 → ownTroop.addUnit(建立 Slime，召喚者為本角色)\n（S24、S32–S41、R7、R10）" as N1 #FFE4E4
+note "<color:red><b>✕ 衝突點 2：Unit.settleStateEffect</b></color>\nIF 石化 → 本回合無法行動\nIF 中毒 → takeDamage(30)，IF NOT isAlive() → 無法行動\n正常、受到鼓舞不結算；結果是本回合能否行動（S21、R6）" as N2s #FFE4E4
+note "<color:red><b>✕ 衝突點 2：Unit.perform 的鼓舞加成</b></color>\nIF 本角色受到鼓舞\n  → 每位被傷害者傷害 +50（S30）" as N2p #FFE4E4
+note "<color:red><b>✕ 衝突點 3：Unit.perform 的一拳攻擊</b></color>\n從上往下比對，取第一條成立的：\nIF target.getHp() ≥ 500 → 300 點傷害\nELSE IF 中毒或石化 → 三次 80 點傷害\nELSE IF 受到鼓舞 → 100 點傷害，狀態恢復正常\nELSE IF 正常 → 100 點傷害（S42）" as N3 #FFE4E4
+note "<color:red><b>✕ 衝突點 4：Unit.die</b></color>\nFOR 每位詛咒過本角色且還活著的施咒者（不重複）\n  施咒者.heal(本角色剩餘 mp)（S41）" as N4u #FFE4E4
+note "<color:red><b>✕ 衝突點 4：Slime.die</b></color>\n同 Unit.die()\nIF 召喚者 isAlive() → 召喚者.heal(30)（S38）" as N4s #FFE4E4
+
+N1 .. Unit::perform
+N2s .. Unit::settleStateEffect
+N2p .. Unit::perform
+N3 .. Unit::perform
+N4u .. Unit::die
+N4s .. Slime::die
+
+' ===== Problem（每組衝突一則便條紙） =====
+note "<b>Problem（衝突 1）</b>\n行動是列舉加行動表，效果、耗魔、目標都靠查表分支；\n加一個技能要改 perform、hasEnoughMp、\nRPG.decideTargets，\n也沒有技能的類別檔案可刪" as P1
+note "<b>Problem（衝突 2）</b>\nUnit.settleStateEffect 與 Unit.perform 兩處各自依狀態寫 if/else；\n新增狀態兩處都要改" as P2
+note "<b>Problem（衝突 3）</b>\nUnit.perform 裡一拳攻擊的四條規則是一串\n從上往下比對的 if/else；新狀態、\n新屬性條件都要改這一串" as P3
+note "<b>Problem（衝突 4）</b>\n死亡響應寫死在角色裡，\nSlime 子類別只為了多一個響應而存在；\n新增一種死亡響應就要改 Unit.die，\n或再加一個子類別" as P4
+note "<b>Problem（衝突 5）</b>\n已由 Ⓑ 的 R9 化解（OOA 圖上原本是 Unit <|-- Hero、\nUnit <|-- AI）" as P5
+P1 .. N1
+P2 .. N2s
+P3 .. N3
+P4 .. N4u
+P5 .. DecisionMaker
+
+' ===== Force 射向衝突點 =====
+F1a -[hidden]right- F1b
+F2a -[hidden]right- F2b
+F3a -[hidden]right- F3b
+F4a -[hidden]right- F4b
+F5a -[hidden]right- F5b
+F1b -[hidden]down- F2a
+F3b -[hidden]down- F4a
+F2b -[hidden]down- F5a
+N2s -[hidden]right- N2p
+N4u -[hidden]right- N4s
+F1a -[#red,thickness=5]down-> N1
+F1b -[#red,thickness=5]down-> N1
+F2a -[#red,thickness=5]down-> N2p
+F2b -[#red,thickness=5]down-> N2s
+F3a -[#red,thickness=5]down-> N3
+F3b -[#red,thickness=5]down-> N3
+F4a -[#red,thickness=5]down-> N4s
+F4b -[#red,thickness=5]down-> N4u
+F5a -[#green,thickness=5]down-> DecisionMaker
+F5b -[#green,thickness=5]down-> DecisionMaker
+
+' ===== 其餘操作的行為附註（沿用底圖） =====
+note left of RPG::start
+  重複 playRound()，直到 isBattleOver()
+  結束後以 hasPlayerWon() 揭曉勝負（S17、S25、S26、R4）
+end note
+note left of RPG::playRound
+  FOR 軍隊一、再軍隊二的 aliveUnits()（依順位）
+    takeTurn(角色)，IF isBattleOver() → 戰鬥結束
+  當回合召喚的史萊姆也會輪到（S18、S25、S38）
+end note
+note left of RPG::takeTurn
+  (P) unit.printStatus()
+  (E) IF NOT unit.settleStateEffect() → 本回合結束
+  (S1) unit.chooseAction()，直到 unit.hasEnoughMp(行動)
+  (S2) decideTargets(unit, 行動)
+  (S3) unit.perform(行動, 目標, troopOf(unit))（S19–S24、R6）
+end note
+note right of RPG::decideTargets
+  依行動表的目標，從兩方軍隊的 aliveUnits() 找出 n 位候選
+  IF n > m → unit.chooseTargets(候選, m)
+  否則目標 = 全部 n 位，略過選擇（S10、S11、S23）
+end note
+note right of RPG::troopOf
+  兩方軍隊中 contains(unit) 的那一方（S10、S11、R7）
+end note
+note right of RPG::isBattleOver
+  hero 不是 isAlive()，或任一軍隊 isAnnihilated()（S25、R8）
+end note
+note right of RPG::hasPlayerWon
+  hero.isAlive()（S26、R8）
+end note
+
+note left of Troop::aliveUnits
+  依順位列出 isAlive() 的角色（S18、S23）
+end note
+note left of Troop::isAnnihilated
+  所有角色都不是 isAlive()（S8、R5）
+end note
+note right of Troop::contains
+  unit 是否為本軍隊的角色（S10、S11、R7）
+end note
+note right of Troop::addUnit
+  加到軍隊尾端（S38）
+end note
+
+note left of Unit::printStatus
+  印出結算狀態效果前的值（S20）
+end note
+note left of Unit::chooseAction
+  decisionMaker.chooseAction([BASIC_ATTACK, skills…])（S22、S45、R9、R10）
+end note
+note left of Unit::hasEnoughMp
+  mp ≥ 行動的耗魔（行動表）（S22、R3）
+end note
+note left of Unit::chooseTargets
+  decisionMaker.chooseTargets(candidates, m)（S23、R9）
+end note
+note right of Unit::takeDamage
+  hp − amount，IF NOT isAlive() → die()（S12、S41）
+end note
+note right of Unit::heal
+  hp + amount（S35）
+end note
+note right of Unit::gainState
+  覆寫舊 state，stateRoundsLeft = 3（含當前回合）
+  倒數完回到 NORMAL（S36、S43）
+end note
+note right of Unit::cursedBy
+  記下施咒者，同一位施咒者不重複（S41、R5）
+end note
+note right of Unit::isAlive
+  hp > 0（S14）
+end note
+note right of Unit::getHp
+  讓一拳攻擊讀取 hp（S42、R5）
+end note
+note right of Unit::getState
+  讓一拳攻擊讀取 state（S42、R5）
+end note
+note right of Unit::consumeMp
+  mp − amount（S24、R2）
+end note
+
+note left of DecisionMaker::chooseAction
+  從 actions 選出一個行動（S22、R9）
+end note
+note right of DecisionMaker::chooseTargets
+  從 candidates 選出 m 位（S23、R9）
+end note
+note left of Player::chooseAction
+  由玩家從 actions 選一個（S6、S22）
+end note
+note left of Player::chooseTargets
+  由玩家從候選選 m 位（S6、S23）
+end note
+note right of AI::chooseAction
+  選第 seed % 行動數量 個行動，seed + 1
+  不合法時 RPG 會再呼叫一次（S44、S45）
+end note
+note right of AI::chooseTargets
+  從候選第 seed % n 位起循環取 m 位
+  全部選完 seed + 1（S46）
+end note
+
+note top of RPG : 主動物件：驅動整場戰鬥與每位角色的回合（S17–S26、R6）
+note top of Unit : 被動物件：建立時 HP、MP、STR 設為初始值，state = NORMAL（S17、R4）
+note top of Player : 英雄的決策來源；只有一位英雄（S6、R9）
+note top of AI : 英雄以外的角色由 AI 決策（S16、R9）
+note bottom of Slime : 100 HP、0 MP、50 STR、沒有技能、初始正常、由 AI 決策（S38、R9）
+@enduml

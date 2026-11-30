@@ -1,0 +1,54 @@
+@startuml ood-{{topic_slug}}-v{{version_number}}
+' 總版本 v{{version_number}}：由 Ⓑ 初步精煉產生。上一版：{{previous_version}}
+hide empty members
+skinparam classAttributeIconSize 0
+
+' Ⓑ 初步精煉類別圖：只用設計原則精煉，不套模式。標籤 [S#-L#]、[S#-P#] 沿用 OOA 出處，[R#] 是本次精煉的改動：
+' 重複開始：每個 R# 一行
+' {{refine_id}} {{principle}}：{{change_summary}}
+' 重複結束
+
+' 重複開始：每個類別一段
+{{class_keyword}} {{class_name}} {
+' 重複開始：每個屬性一行
+  -{{attribute_declaration}}
+' 重複結束
+' 重複開始：每個操作一行
+  {{operation_declaration}}
+' 重複結束
+}
+' 重複結束
+' 重複開始：每個列舉一段
+enum {{enum_name}} {
+' 重複開始：每個列舉值一行
+  {{enum_value}}
+' 重複結束
+}
+' 重複結束
+
+' 重複開始：每條關聯一行
+{{source_class}} "{{source_multiplicity}}" {{association_arrow}} "{{target_multiplicity}}" {{target_class}} : {{relation_label}} [{{trace_labels}}]
+' 重複結束
+' 重複開始：每條繼承一行
+{{parent_class}} <|-- {{child_class}} : [{{trace_labels}}]
+' 重複結束
+' 重複開始：每條穩定版面的隱藏線一行
+{{left_class}} -[hidden]right- {{right_class}}
+' 重複結束
+' 重複開始：每條依賴一行
+{{client_class}} ..> {{supplier_class}} : {{dependency_meaning}} [{{trace_labels}}]
+' 重複結束
+
+' 重複開始：每個操作一則行為附註
+note {{note_side}} of {{class_name}}::{{operation_name}}
+' 重複開始：最後一行以外的每行行為一行
+  {{behavior_line}}
+' 重複結束
+  {{last_behavior_line}}（{{trace_sources}}）
+end note
+' 重複結束
+
+' 重複開始：每則類別附註一行
+note {{note_position}} of {{class_name}} : {{class_note}}（{{trace_sources}}）
+' 重複結束
+@enduml

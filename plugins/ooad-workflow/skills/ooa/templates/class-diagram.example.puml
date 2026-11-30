@@ -1,0 +1,189 @@
+@startuml ooa-rpg
+hide empty members
+skinparam classAttributeIconSize 0
+
+class RPG {
+  +start()
+  +playRound()
+  +hasEnoughMp(unit, action) bool
+  +decideTargets(unit, action)
+  +isBattleOver() bool
+  +hasPlayerWon() bool
+}
+class Troop {
+  +battle()
+  +isAnnihilated() bool
+  +unitCount() int
+  +addUnit(unit)
+}
+abstract class Unit {
+  name: string
+  hp: int
+  mp: int
+  str: int
+  skills: Skill[*]
+  state: State = NORMAL
+  stateRoundsLeft: int
+  +takeTurn()
+  +printStatus()
+  +settleStateEffect()
+  +chooseAction()
+  +chooseTargets()
+  +attack(target)
+  +useSkill(skill)
+  +consumeMp(amount)
+  +takeDamage(amount)
+  +heal(amount)
+  +gainState(state)
+  +isDead() bool
+  +isAlive() bool
+  +die()
+}
+class Hero {
+}
+class AI {
+  seed: int = 0
+  +chooseAction()
+  +chooseTargets()
+}
+class Slime {
+  +die()
+}
+enum Skill {
+  WATERBALL
+  FIREBALL
+  SELF_HEALING
+  PETROCHEMICAL
+  POISON
+  SUMMON
+  SELF_EXPLOSION
+  CHEERUP
+  CURSE
+  ONE_PUNCH
+}
+enum State {
+  NORMAL
+  PETROCHEMICAL
+  POISONED
+  CHEERUP
+}
+
+Troop "1" -- "1..*" Unit : [S1-L1、S5-L1、S38-L3]
+RPG "1" --> "2" Troop : [S15-L1]
+RPG "1" --> "*" Unit : [S4-L1]
+Slime "0..*" --> "1" Unit : 召喚者 [S38-L2]
+Unit "0..*" --> "0..*" Unit : 受詛咒者知道施咒者（不重複） [S41-L1]
+Unit <|-- Hero : [S6-L1]
+Unit <|-- AI : [S16-L1]
+AI <|-- Slime : [S38-L1]
+Troop ..> Troop : 對戰 [S1-L2]
+Unit ..> Unit : 攻擊 [S2-L1]
+Unit "*" --> "*" Skill : skills [S2-P4]
+Unit "*" --> "1" State : state [S4-P3]
+
+note left of RPG::start
+  每位角色的 HP、MP、STR 設為初始值，state 設為 NORMAL
+  重複 playRound()，直到 isBattleOver()
+  結束後以 hasPlayerWon() 揭曉勝負（S17、S25、S26）
+end note
+note left of RPG::playRound
+  FOR 軍隊一、再軍隊二中每位活著的角色（依順位）
+    takeTurn()，IF isBattleOver() → 戰鬥結束
+  當回合召喚的史萊姆也會輪到（S18、S25、S38）
+end note
+note left of RPG::hasEnoughMp
+  unit.mp ≥ 行動的耗魔（行動表）（S22）
+end note
+note right of RPG::decideTargets
+  找出合法候選 n 位，行動要 m 位
+  IF n > m → unit.chooseTargets()
+  否則目標 = 全部 n 位，略過選擇（S23）
+end note
+note right of RPG::isBattleOver
+  英雄死亡，或任一軍隊 isAnnihilated()（S25）
+end note
+note right of RPG::hasPlayerWon
+  英雄 isAlive()（S26）
+end note
+note left of Troop::battle
+  與另一方軍隊對戰，直到一方 isAnnihilated()（S1）
+end note
+note left of Troop::isAnnihilated
+  所有角色都 isDead()（S8）
+end note
+note right of Troop::unitCount
+  軍隊中的角色數量 n_i（S15）
+end note
+note right of Troop::addUnit
+  加到軍隊尾端（S38）
+end note
+note left of Unit::takeTurn
+  依序：
+  (P) printStatus()
+  (E) settleStateEffect()，IF 無法行動 → 結束
+  (S1) chooseAction()，直到 RPG.hasEnoughMp()
+  (S2) RPG.decideTargets()
+  (S3) consumeMp()，再 attack() 或 useSkill()（S19–S24）
+end note
+note left of Unit::printStatus
+  印出結算狀態效果前的值（S20）
+end note
+note left of Unit::settleStateEffect
+  IF 石化 → 本回合無法行動
+  IF 中毒 → takeDamage(30)，IF isDead() → 無法行動
+  正常、受到鼓舞不結算（S21）
+end note
+note left of Unit::chooseAction
+  從 [普通攻擊, skills…] 選一個；英雄由玩家選（S22、S45）
+end note
+note left of Unit::chooseTargets
+  從 n 位候選中選 m 位（S23）
+end note
+note left of Unit::attack
+  target.takeDamage(str)
+  IF 受到鼓舞 → 傷害 +50（S30、S32）
+end note
+note left of Unit::useSkill
+  依行動表對目標產生 skill 的效果
+  IF 受到鼓舞 → 每位被傷害者傷害 +50（S24、S30）
+end note
+note left of Unit::consumeMp
+  mp − amount（S24）
+end note
+note right of Unit::takeDamage
+  hp − amount，IF isDead() → die()（S12、S41）
+end note
+note right of Unit::heal
+  hp + amount（S35）
+end note
+note right of Unit::gainState
+  覆寫舊 state，stateRoundsLeft = 3（含當前回合）
+  倒數完回到 NORMAL（S36、S43）
+end note
+note right of Unit::isDead
+  hp ≤ 0（S13）
+end note
+note right of Unit::isAlive
+  hp > 0（S14）
+end note
+note right of Unit::die
+  FOR 每位詛咒過本角色且還活著的施咒者（不重複）
+    施咒者.heal(本角色剩餘 mp)（S41）
+end note
+note left of AI::chooseAction
+  選第 seed % 行動數量 個行動，seed + 1
+  不合法時再選一次（S44、S45）
+end note
+note right of AI::chooseTargets
+  從候選第 seed % n 位起循環取 m 位
+  全部選完 seed + 1（S46）
+end note
+note left of Slime::die
+  同 Unit.die()
+  IF 召喚者 isAlive() → 召喚者.heal(30)（S38）
+end note
+
+note top of Hero : 由玩家操控；只有一位（S6）
+note top of AI : 由 AI 自動操控（S16）
+note bottom of Slime : 100 HP、0 MP、50 STR、沒有技能、初始正常（S38）
+@enduml

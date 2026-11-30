@@ -1,0 +1,30 @@
+classDiagram
+  %% 圖例：黃底粗框＝抽象（«abstract» 抽象類別、«interface» 介面），白底＝具體類別與列舉；每個框是一個模組（框名是模組的層級與名稱，完整標題含 S# 寫在框前的註解）
+  %% 重複開始：每個模組一段
+  %% {{module_title}}
+  namespace {{module_namespace}} {
+    %% 重複開始：模組的每個具體類別一段
+    class {{class_name}} {
+      %% 重複開始：類別的每個屬性或操作一行
+      {{member}}
+      %% 重複結束
+    }
+    %% 重複結束
+    %% 重複開始：模組的每個抽象類別、介面與列舉一段
+    class {{class_name}}["«{{class_kind}}»<br>{{class_name}}"] {
+      %% 重複開始：類別的每個屬性、操作或列舉值一行
+      {{member}}
+      %% 重複結束
+    }
+    %% 重複結束
+  }
+  %% 重複結束
+  %% 重複開始：每條關係一行
+  {{source_class}} "{{source_multiplicity}}" {{relation_arrow}} "{{target_multiplicity}}" {{target_class}} : {{relation_label}}
+  %% 重複結束
+  %% 重複開始：每個具體類別與列舉一行
+  style {{class_name}} fill:#ffffff,stroke:#6b7280,stroke-width:1px,color:#111827
+  %% 重複結束
+  %% 重複開始：每個抽象類別與介面一行
+  style {{class_name}} fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#111827
+  %% 重複結束

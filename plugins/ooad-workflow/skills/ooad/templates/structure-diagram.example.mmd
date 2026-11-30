@@ -1,0 +1,40 @@
+classDiagram
+  %% 圖例：黃底粗框＝抽象（«abstract» 抽象類別、«interface» 介面），白底＝具體類別與列舉；每個框是一個模組（框名是模組的層級與名稱，完整標題含 S# 寫在框前的註解）
+  %% Level 0 核心概念模組：大老二設計
+  namespace Level_0_核心概念模組_大老二設計 {
+    class AI {
+      +choosePlay(handCards: Card[], topPlay: CardPattern) CardPattern
+    }
+    class CardPattern {
+      +isLegal() bool
+      +isGreaterThan(other: CardPattern) bool
+      +contains(card: Card) bool
+    }
+    class CardPatternKind["«interface»<br>CardPatternKind"] {
+      +getBasisCard(cards: Card[])* Card
+    }
+    class PlayFinder["«abstract»<br>PlayFinder"] {
+      +findPlays(handCards: Card[], topPlay: CardPattern) CardPattern[]
+      +findCombinations(handCards: Card[])* CardPattern[]
+      +matches(cards: Card[])* bool
+    }
+  }
+  %% Level 1 牌型插件（S30：可增可刪）
+  namespace Level_1_牌型插件 {
+    class Single {
+      +matches(cards: Card[]) bool
+      +getBasisCard(cards: Card[]) Card
+      +findCombinations(handCards: Card[]) CardPattern[]
+    }
+  }
+  CardPattern --> CardPatternKind : kind
+  CardPatternKind <|.. Single
+  AI --> "1" PlayFinder : finder
+  PlayFinder --> "0..1" PlayFinder : next
+  PlayFinder <|-- Single
+  PlayFinder ..> CardPattern : 找出可打的牌型
+  style AI fill:#ffffff,stroke:#6b7280,stroke-width:1px,color:#111827
+  style CardPattern fill:#ffffff,stroke:#6b7280,stroke-width:1px,color:#111827
+  style Single fill:#ffffff,stroke:#6b7280,stroke-width:1px,color:#111827
+  style CardPatternKind fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#111827
+  style PlayFinder fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#111827

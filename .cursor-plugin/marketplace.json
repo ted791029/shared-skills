@@ -22,6 +22,11 @@
       "name": "ui-studio",
       "source": "./plugins/ui-studio",
       "description": "設計前端畫面，產出原型、設計系統、修改規格與素材，不修改專案程式碼"
+    },
+    {
+      "name": "ooad-workflow",
+      "source": "./plugins/ooad-workflow",
+      "description": "依物件導向分析（OOA）與設計（OOD）詳細思路圖，從需求文字產出類別圖、設計藍圖與軟體架構"
     }
   ]
 }

@@ -1,0 +1,56 @@
+@startuml chain-of-responsibility
+' 來源：水球軟體學院「物件導向設計 (OOD)：詳細思路圖」的 Chain of Responsibility（責任鏈）模式卡右格（Form），經 ood-skills-plan/ood-form/forms/chain-of-responsibility.puml 轉錄（取得日期 2026-11-28）
+' 轉錄方式：逐字
+' 轉錄註記：類別、成員、可見度、靜態與抽象、關係種類與方向、多重性、端名、附註、Force 都照卡上寫；顏色比照卡片
+' 轉錄註記：next 的多重性在卡上看起來是「0 1」，判讀為 0..1；自我關聯的線在卡上是藍色
+' 轉錄註記：卡上的綠色粗箭頭只表示 Forces 已化解，不轉錄
+' 轉錄註記：類別名稱左邊的圓形標記：I＝介面、A＝抽象類別、C＝類別；卡上沒有這個標記，加上是為了分辨介面和抽象類別
+!pragma layout smetana
+allowmixing
+hide empty members
+hide <<force>> stereotype
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam noteBackgroundColor #FFD6D6
+skinparam rectangle<<force>> {
+  BorderColor transparent
+  BackgroundColor transparent
+}
+title Chain of Responsibility（責任鏈）：Form
+
+rectangle "<color:green>Force-行為變動性（輸入比對型）：\n<color:green>在 <操作> 執行時，\n<color:green>系統得先解析 <輸入參數> 的類型，每類對應的處理方式不同，\n<color:green>好比： <行為 1>   <行為 2>\n<color:green>且未來會持續擴充新的 <輸入參數> 類型及對應處理方式。" <<force>> as F1
+rectangle "<color:green>Force-擴充性：\n<color:green>擴充新的<輸入參數>類型 or 每類對應的處理方式時，\n<color:green>不必修改既有的 <Context>" <<force>> as F2
+
+class Context #FFFFCC {
+  + 操作(參數 : 參數) : void
+}
+abstract class Handler #CCFFFF {
+  {abstract} + handle(參數 : 參數...) : void
+}
+class ConcreteHandler1 #CCFFCC {
+  + handle(參數 : 參數) : void
+}
+class ConcreteHandler2 #CCFFCC {
+  + handle(參數 : 參數) : void
+}
+
+Context --> "1" Handler
+Handler -[#blue]-> "- next\n0..1" Handler
+Handler <|-- ConcreteHandler1
+Handler <|-- ConcreteHandler2
+
+note right of ConcreteHandler1::handle
+  解析輸入參數類型是否隸屬於職責範圍
+  if can handle:
+      執行 <行為 1>
+  else next handle(request)
+end note
+note right of ConcreteHandler2::handle
+  解析輸入參數類型是否隸屬於職責範圍
+  if can handle:
+      執行 <行為 2>
+  else next handle(request)
+end note
+
+F1 -[hidden]right- F2
+@enduml

@@ -1,0 +1,63 @@
+# {{topic_name}} 的 Ⓑ 精煉紀錄
+
+<!-- 重複開始：每一輪一節 -->
+## 第 {{round_number}} 輪
+
+- 看的是：{{base_diagram}}
+<!-- 重複開始：重跑的輪次才有這一行 -->
+- 送回的原因：{{rerun_reason}}
+<!-- 重複結束 -->
+- 範圍：{{diagnosis_scope}}
+- 產生：{{produced_version}}
+
+<!-- 重複開始：重跑的輪次才有這一小節 -->
+### 比對表
+
+| 元素（出處） | 比對 | 結果 |
+|---|---|---|
+<!-- 重複開始：每個範圍內的元素或一組照 Form 的元素一列 -->
+| {{element_with_sources}} | {{comparison_finding}} | {{comparison_result}} |
+<!-- 重複結束 -->
+
+<!-- 重複結束 -->
+### 改動表
+
+| R# | 原則 | 改動前 | 改動後 | 理由（症狀） |
+|---|---|---|---|---|
+<!-- 重複開始：每個 R# 一列 -->
+| {{refine_id}} | {{principle}} | {{before_change}} | {{after_change}} | {{symptom_reason}} |
+<!-- 重複結束 -->
+
+### 留給 Ⓒ 的清單
+
+| 變化 | 出處 | 目前在模型中的位置 |
+|---|---|---|
+<!-- 重複開始：每個變化一列 -->
+| {{variation}} | {{variation_sources}} | {{current_location}} |
+<!-- 重複結束 -->
+
+### 仍存在的耦合
+
+| 耦合 | 為什麼還在 |
+|---|---|
+<!-- 重複開始：每個耦合一列 -->
+| {{remaining_coupling}} | {{coupling_reason}} |
+<!-- 重複結束 -->
+
+### 待確認問題
+
+| # | 狀態 | 說明 |
+|---|---|---|
+<!-- 重複開始：每個 Q# 一列 -->
+| {{question_id}} | {{question_status}} | {{question_description}} |
+<!-- 重複結束 -->
+
+### 本步的發現
+
+| 發現 | 發現類型 |
+|---|---|
+<!-- 重複開始：每個發現一列 -->
+| {{finding}} | {{finding_type}} |
+<!-- 重複結束 -->
+
+<!-- 重複結束 -->

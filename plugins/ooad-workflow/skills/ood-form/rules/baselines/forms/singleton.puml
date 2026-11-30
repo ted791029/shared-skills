@@ -1,0 +1,48 @@
+@startuml singleton
+' 來源：水球軟體學院「物件導向設計 (OOD)：詳細思路圖」的 Singleton（單體模式）模式卡右格（Form），經 ood-skills-plan/ood-form/forms/singleton.puml 轉錄（取得日期 2026-11-28）
+' 轉錄方式：逐字
+' 轉錄註記：類別、成員、可見度、靜態與抽象、關係種類與方向、多重性、端名、附註、Force 都照卡上寫；顏色比照卡片
+' 轉錄註記：卡上 Client 的 <<create>> 虛線與兩個操作是綠色、藍色，照樣上色
+' 轉錄註記：卡上的綠色粗箭頭只表示 Forces 已化解，不轉錄
+' 轉錄註記：類別名稱左邊的圓形標記：I＝介面、A＝抽象類別、C＝類別；卡上沒有這個標記，加上是為了分辨介面和抽象類別
+!pragma layout smetana
+allowmixing
+hide empty members
+hide <<force>> stereotype
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam noteBackgroundColor #FFD6D6
+skinparam rectangle<<force>> {
+  BorderColor transparent
+  BackgroundColor transparent
+}
+title Singleton（單體模式）：Form
+
+rectangle "<color:green>Force-資源昂貴: <Instance> 被創建時，\n<color:green>需消耗十分昂貴的資源（e.g., 耗時長 or 記憶體使用量大）" <<force>> as F1
+rectangle "<color:green>Force: 必須確保，<Instance>只會被創建一次" <<force>> as F2
+rectangle "<color:green>Force 併發存取: 存在多位 Client 可能併發依賴 <Instance>\n<color:green>而因此同時併發創建 <Instance>。" <<force>> as F3
+
+actor "Client 1" as C1
+actor "Client 2" as C2
+actor "Client 3" as C3
+class Instance #FFFFCC {
+  {static} - uniqueInstance : Instance
+  + <color:blue><<create>> Instance() : void</color>
+  + <color:blue>getInstance() : Instance</color>
+}
+
+C1 .[#green].> Instance : <<create>>
+C2 .[#green].> Instance : <<create>>
+C3 .[#green].> Instance : <<create>>
+
+note right of Instance::create
+  創建時需耗費昂貴為資源
+  （耗時長、記憶體使用量大, ...）
+end note
+note right of Instance::getInstance
+  return uniqueInstance
+end note
+
+F1 -[hidden]right- F2
+F2 -[hidden]right- F3
+@enduml

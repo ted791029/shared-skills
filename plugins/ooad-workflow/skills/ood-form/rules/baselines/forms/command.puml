@@ -1,0 +1,73 @@
+@startuml command
+' 來源：水球軟體學院「物件導向設計 (OOD)：詳細思路圖」的 Command（命令模式）模式卡右格（Form），經 ood-skills-plan/ood-form/forms/command.puml 轉錄（取得日期 2026-11-28）
+' 轉錄方式：逐字
+' 轉錄註記：類別、成員、可見度、靜態與抽象、關係種類與方向、多重性、端名、附註、Force 都照卡上寫；顏色比照卡片
+' 轉錄註記：卡上 Context 的成員是「操作 1()」「操作 2()」；這裡寫成「操作1()」「操作2()」，PlantUML 的附註才接得到那一列
+' 轉錄註記：Context — Command 是沒有箭頭的線，Command 那一端是 *；具體 Command 的 execute() 卡上沒有寫回傳型別
+' 轉錄註記：卡上的綠色粗箭頭只表示 Forces 已化解，不轉錄
+' 轉錄註記：類別名稱左邊的圓形標記：I＝介面、A＝抽象類別、C＝類別；卡上沒有這個標記，加上是為了分辨介面和抽象類別
+!pragma layout smetana
+allowmixing
+hide empty members
+hide <<force>> stereotype
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam noteBackgroundColor #FFD6D6
+skinparam rectangle<<force>> {
+  BorderColor transparent
+  BackgroundColor transparent
+}
+title Command（命令模式）：Form
+
+rectangle "<color:green>Force-行為賦予：\n<color:green><Context> 有多個操作 (e.g., 操作1 & 2)，操作 1 & 2 都未定義行為，\n<color:green>我們希望能動態設定操作 1 & 2 的行為，設定成對 <Receiver A, B, C> 類別的操作呼叫，\n<color:green>好比設定成當 <操作 1> 執行時，要去呼叫 A 的任務 A 操作。" <<force>> as F1
+rectangle "<color:green>Force-擴充性：\n<color:green>當擴充新的<Receiver> ，並且想要動態將 <Context> 的某操作，\n<color:green>設定成呼叫新的 <Receiver> 的操作時，不必修改 <Context>，\n<color:green>以及既有 <Receiver>" <<force>> as F2
+
+class Context #FFFFCC {
+  + 操作1() : void
+  + 操作2() : void
+}
+interface Command <<interface>> #CCFFFF {
+  {abstract} + execute() : void
+}
+class CommandA #CCFFCC {
+  + execute()
+}
+class CommandB #CCFFCC {
+  + execute()
+}
+class CommandC #CCFFCC {
+  + execute()
+}
+class "Receiver A" as RA #FFFFCC {
+  + 任務 A() : void
+}
+class "Receiver B" as RB #FFFFCC {
+  + 任務 B() : void
+}
+class "Receiver C" as RC #FFFFCC {
+  + 任務 C() : void
+}
+
+Context -- "*" Command
+Command <|.. CommandA
+Command <|.. CommandB
+Command <|.. CommandC
+CommandA --> "- A" RA
+CommandB --> "- B" RB
+CommandC --> "- C" RC
+
+note "這些操作的行為未定義\n但可以綁定以下幾種行為：\n1. 呼叫 A 的任務 A 操作\n2. 呼叫 B 的任務 B 操作\n3. 呼叫 C 的任務 C 操作" as N1
+N1 .. Context::操作1
+N1 .. Context::操作2
+note right of CommandA::execute
+  A.任務 A()
+end note
+note right of CommandB::execute
+  B.任務 B()
+end note
+note right of CommandC::execute
+  C.任務 C()
+end note
+
+F1 -[hidden]right- F2
+@enduml

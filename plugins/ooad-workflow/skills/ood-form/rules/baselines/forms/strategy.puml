@@ -1,0 +1,52 @@
+@startuml strategy
+' 來源：水球軟體學院「物件導向設計 (OOD)：詳細思路圖」的 Strategy（策略模式）模式卡右格（Form），經 ood-skills-plan/ood-form/forms/strategy.puml 轉錄（取得日期 2026-11-28）
+' 轉錄方式：逐字
+' 轉錄註記：類別、成員、可見度、靜態與抽象、關係種類與方向、多重性、端名、附註、Force 都照卡上寫；顏色比照卡片
+' 轉錄註記：卡上 Context → Strategy 沒有標多重性與端名
+' 轉錄註記：卡上的綠色粗箭頭只表示 Forces 已化解，不轉錄
+' 轉錄註記：類別名稱左邊的圓形標記：I＝介面、A＝抽象類別、C＝類別；卡上沒有這個標記，加上是為了分辨介面和抽象類別
+!pragma layout smetana
+allowmixing
+hide empty members
+hide <<force>> stereotype
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam noteBackgroundColor #FFD6D6
+skinparam rectangle<<force>> {
+  BorderColor transparent
+  BackgroundColor transparent
+}
+title Strategy（策略模式）：Form
+
+rectangle "<color:green>Force-行為變動性（原始型）：\n<color:green>在 <操作> 中可抽換多種行為之一，\n<color:green>好比 <行為1>, <行為2>… （不同種行為），且未來會持續擴充新的行為。" <<force>> as F1
+rectangle "<color:green>Force-擴充性：\n<color:green>擴充新的<行為>時，\n<color:green>不必修改既有的 <Context>" <<force>> as F2
+
+class Context #FFFFCC {
+  + 操作() : void
+}
+interface Strategy <<interface>> #CCFFFF {
+  {abstract} + strategyInterface() : void
+}
+class ConcreteStrategy1 #CCFFCC {
+  + strategyInterface() : void
+}
+class ConcreteStrategy2 #CCFFCC {
+  + strategyInterface() : void
+}
+
+Context --> Strategy
+Strategy <|.. ConcreteStrategy1
+Strategy <|.. ConcreteStrategy2
+
+note left of Context::操作
+  strategy.strategyInterface()
+end note
+note right of ConcreteStrategy1::strategyInterface
+  <行為 1>
+end note
+note right of ConcreteStrategy2::strategyInterface
+  <行為 2>
+end note
+
+F1 -[hidden]right- F2
+@enduml

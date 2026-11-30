@@ -1,0 +1,6 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "ooad-workflow",
+  "description": "依物件導向分析（OOA）與設計（OOD）詳細思路圖，從需求文字產出類別圖、設計藍圖與軟體架構",
+  "author": { "name": "Ted" }
+}

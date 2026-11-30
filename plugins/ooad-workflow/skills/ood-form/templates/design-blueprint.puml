@@ -1,0 +1,68 @@
+@startuml ood-{{topic_slug}}-v{{version_number}}
+!pragma layout smetana
+' 總版本 v{{version_number}}：由 Ⓒ 後半依 Form 套用產生（{{round_cards}}）。上一版：{{previous_version_file}}
+' 衝突表：{{forces_record_file}} 第 {{forces_round}} 輪；對照表：{{mapping_file}} 第 {{mapping_round}} 輪
+' 標籤：沿用 v{{previous_version_number}} 的 [S#-L#]、[S#-P#]、[R#] 與 {{previous_cards}}；[C#] 是本輪套模式的改動，C# 的編號就是衝突編號，接續之前各輪
+' «C# 角色» 標出類別在模式卡上的角色；顏色比照模式卡：Context 黃、抽象角色藍、具體角色綠，卡上其他顏色照卡
+' 之前各輪的 {{previous_cards}}：見 {{previous_card_files}} 的檔頭與對照表的第 {{previous_rounds}} 輪
+' 重複開始：本輪每個 C# 一段
+' {{card_id}} {{pattern_name}}：{{conflict_summary}}
+' 重複開始：每行說明一行
+'     {{change_detail}}
+' 重複結束
+' 重複結束
+' 兩張卡疊在同一點：{{stacking_handling}}
+' 照 Form 而和上一版不同：{{form_differences}}
+' 卡上沒有、為了需求保留的：{{kept_for_requirements}}
+' 卡上有但沒用到的：{{unused_card_elements}}
+' 為了寬度的寫法：{{width_adjustments}}
+' 和 OOA 的關係：{{ooa_relation}}
+hide empty members
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+' 重複開始：為了寬度調整的每個版面參數一行
+skinparam {{layout_parameter}} {{layout_value}}
+' 重複結束
+title {{diagram_title}}
+
+' 重複開始：每個類別一段
+{{class_keyword}} {{class_name}} {{role_stereotypes}} {{role_color}} {
+' 重複開始：每個成員一行
+  {{member_declaration}}
+' 重複結束
+}
+' 重複結束
+
+' 重複開始：每條線一行
+{{source_class}} {{source_multiplicity}} {{relation_arrow}} {{target_multiplicity}} {{target_class}} : {{relation_label}} [{{trace_labels}}]
+' 重複結束
+' 重複開始：每條穩定版面的隱藏線一行
+{{first_class}} {{hidden_arrow}} {{second_class}}
+' 重複結束
+
+' 重複開始：每則操作的行為附註一段
+note {{note_side}} of {{class_name}}::{{operation_name}}
+' 重複開始：最後一行以外的每行行為一行
+  {{behavior_line}}
+' 重複結束
+  {{last_behavior_line}}（{{trace_sources}}）
+end note
+' 重複結束
+' 重複開始：每個具體角色一則類別附註
+note {{note_position}} of {{concrete_class_name}}
+' 重複開始：類別本身的每行說明一行
+  {{class_fact_line}}
+' 重複結束
+' 重複開始：最後一個操作以外的每個操作一段
+  {{operation_name}}：{{operation_behavior}}
+' 重複開始：同一個操作的行為接續的每行一行
+    {{operation_behavior_continuation}}
+' 重複結束
+' 重複結束
+  {{last_operation_name}}：{{last_operation_behavior}}（{{trace_sources}}）
+end note
+' 重複結束
+' 重複開始：每則單行的類別附註一行
+note {{note_position}} of {{class_name}} : {{class_note}}（{{trace_sources}}）
+' 重複結束
+@enduml

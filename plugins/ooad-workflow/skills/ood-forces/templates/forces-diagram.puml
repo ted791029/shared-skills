@@ -1,0 +1,64 @@
+@startuml ood-{{topic_slug}}-v{{version_number}}-forces
+!pragma layout smetana
+' 衝突圖：Ⓒ 前半第 {{round_number}} 輪，畫在總版本 v{{version_number}} 上。底圖：ood-{{topic_slug}}-v{{version_number}}.puml；察覺紀錄：ood-{{topic_slug}}-forces.md 第 {{round_number}} 輪
+' 重複開始：每則讀圖說明一行
+' {{reading_note}}
+' 重複結束
+allowmixing
+hide empty members
+hide <<force>> stereotype
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam nodesep {{node_separation}}
+skinparam ranksep {{rank_separation}}
+skinparam rectangle<<force>> {
+  BorderColor transparent
+  BackgroundColor transparent
+}
+title {{diagram_title}}
+
+' ===== Forces =====
+' 重複開始：察覺表的每個 Force 一個標籤；畫化解檢視時，上一輪衝突表的每個 Force 也一個標籤
+rectangle "<color:{{resolution_color}}><b>Force（衝突 {{conflict_number}}）－{{force_classification}}</b>\n<color:{{resolution_color}}>{{force_sentence_lines}}\n<color:gray><size:10>出處：{{force_sources}}" <<force>> as {{force_id}}
+' 重複結束
+
+' ===== 類別（沿用底圖） =====
+' 重複開始：底圖的每個類別、列舉
+{{base_class_block}}
+' 重複結束
+
+' ===== 關係（沿用底圖） =====
+' 重複開始：底圖的每條線
+{{base_relation_line}}
+' 重複結束
+
+' ===== 衝突點（行為改成獨立附註） =====
+' 重複開始：每個行為上的衝突點一則
+note "<color:red><b>✕ 衝突點 {{conflict_number}}：{{class_name}}.{{operation_name}}{{point_scope}}</b></color>\n{{conflict_behavior_lines}}" as {{point_id}} #FFE4E4
+' 重複結束
+' 重複開始：每則衝突點附註連到它的操作
+{{point_id}} .. {{class_name}}::{{operation_name}}
+' 重複結束
+
+' ===== Problem（每組衝突一則便條紙） =====
+' 重複開始：衝突表的每組衝突一則
+note "<b>Problem（衝突 {{conflict_number}}）</b>\n{{problem_lines}}" as {{problem_id}}
+{{problem_id}} .. {{conflict_point_or_class}}
+' 重複結束
+
+' ===== Force 射向衝突點 =====
+' 重複開始：每條固定左右順序或往下疊的隱藏線
+{{left_id}} -[hidden]{{hidden_direction}}- {{right_id}}
+' 重複結束
+' 重複開始：每個 Force 一支箭頭，射向衝突點附註或結構上的衝突點類別
+{{force_id}} -[#{{resolution_color}},thickness=5]down-> {{conflict_target}}
+' 重複結束
+' 重複開始：畫化解檢視時，上一輪的每個 Force 一支箭頭
+{{resolved_force_id}} -[#green,thickness=5]down-> {{role_class_name}}
+' 重複結束
+
+' ===== 其餘操作的行為附註（沿用底圖） =====
+' 重複開始：底圖上不是衝突點的每則附註
+{{base_note_block}}
+' 重複結束
+@enduml

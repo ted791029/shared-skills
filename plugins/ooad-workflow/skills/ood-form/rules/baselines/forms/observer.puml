@@ -1,0 +1,68 @@
+@startuml observer
+' 來源：水球軟體學院「物件導向設計 (OOD)：詳細思路圖」的 Observer（觀察者模式）模式卡右格（Form），經 ood-skills-plan/ood-form/forms/observer.puml 轉錄（取得日期 2026-11-28）
+' 轉錄方式：逐字
+' 轉錄註記：類別、成員、可見度、靜態與抽象、關係種類與方向、多重性、端名、附註、Force 都照卡上寫；顏色比照卡片
+' 轉錄註記：卡上沒有畫出「事件」類別，它只出現在參數型別
+' 轉錄註記：卡上的綠色粗箭頭只表示 Forces 已化解，不轉錄
+' 轉錄註記：類別名稱左邊的圓形標記：I＝介面、A＝抽象類別、C＝類別；卡上沒有這個標記，加上是為了分辨介面和抽象類別
+!pragma layout smetana
+allowmixing
+hide empty members
+hide <<force>> stereotype
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam noteBackgroundColor #FFD6D6
+skinparam rectangle<<force>> {
+  BorderColor transparent
+  BackgroundColor transparent
+}
+title Observer（觀察者模式）：Form
+
+rectangle "<color:green>Force-擴充性：\n<color:green>擴充新的<觀察者> or <響應式行為>時，\n<color:green>不必修改既有的 <Context>" <<force>> as F1
+rectangle "<color:green>Force-行為變動性 (響應式)：\n<color:green>於 <Context> 中 <做某件事> 而得到<某種結果> 後，\n<color:green><多個類別，如 A, B, C> 都需要處理此結果（來響應此事件），\n<color:green>好比 <A> 需要做 <響應式行為 A>……等等" <<force>> as F2
+
+class Context <<Observable>> #FFFFCC {
+  + 做某件事() : void
+  + register(o : 觀察者) : void
+  + unregister(o : 觀察者) : void
+}
+interface 觀察者 <<interface>> #CCFFFF {
+  {abstract} + 響應(e : 事件) : void
+}
+class "觀察者 A" as OA #CCFFCC {
+  + 響應(e : 事件) : void
+}
+class "觀察者 B" as OB #CCFFCC {
+  + 響應(e : 事件) : void
+}
+class "觀察者 C" as OC #CCFFCC {
+  + 響應(e : 事件) : void
+}
+
+Context --> "0..*" 觀察者
+觀察者 <|.. OA
+觀察者 <|.. OB
+觀察者 <|.. OC
+
+note left of Context::做某件事
+  處理一些事……
+
+  處理完一些事之後
+  獲得<結果>
+  稱此事以及結果為<事件>
+
+  for all o in 所有觀察者:
+      o.響應(事件)
+end note
+note right of OA::響應
+  <響應式行為 A>
+end note
+note right of OB::響應
+  <響應式行為 B>
+end note
+note right of OC::響應
+  <響應式行為 C>
+end note
+
+F1 -[hidden]right- F2
+@enduml

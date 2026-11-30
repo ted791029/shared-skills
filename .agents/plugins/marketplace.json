@@ -25,6 +25,12 @@
       "source": { "source": "local", "path": "./plugins/ui-studio" },
       "policy": { "installation": "AVAILABLE", "authentication": "ON_INSTALL" },
       "category": "Productivity"
+    },
+    {
+      "name": "ooad-workflow",
+      "source": { "source": "local", "path": "./plugins/ooad-workflow" },
+      "policy": { "installation": "AVAILABLE", "authentication": "ON_INSTALL" },
+      "category": "Productivity"
     }
   ]
 }
