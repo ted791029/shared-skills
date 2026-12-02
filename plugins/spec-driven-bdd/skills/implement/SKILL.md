@@ -36,7 +36,7 @@ description: 使用者已有任務清單（tasks.md），要依任務把功能�
 5. WRITE 依 [實作範圍規範](rules/實作範圍規範.md) 在任務沒有階段或驗證標記時實作任務。
 6. DELEGATE 依 [static_check.py](scripts/static_check.py) 與 [腳本執行規範](rules/script-執行規範.md) 以 Phase 2 決定的指令對直接實作的任務建立或修改的檔案執行語法檢查與 lint。
 7. WRITE 依 [靜態檢查規範](rules/靜態檢查規範.md) 修正靜態檢查發現的錯誤。
-8. DELEGATE 依 [dev-finding](../dev-finding/SKILL.md) 在 bdd 的說明或直接實作的任務中發現規格沒寫的行為、bdd 判斷介面文檔有誤，或認為既有的規格（需求、AC、介面文檔、feature）應該改變時，以 record 記錄這個發現。
+8. DELEGATE 依 [dev-finding](../dev-finding/SKILL.md) 在 bdd 的說明或直接實作的任務中發現規格沒寫的行為、bdd 判斷介面文檔有誤、bdd 回報主圖缺少類別或操作或列出「主圖不一致」，或認為既有的規格（需求、AC、介面文檔、feature）應該改變時，以 record 記錄這個發現。
 9. DELEGATE 依 [system-analysis](../system-analysis/SKILL.md) 與 [bdd 停下處理規範](rules/bdd停下處理規範.md) 在 bdd 的完成說明或直接實作的任務列出原始碼段以外的產品檔時，以原始碼段入口帶入這些檔案修正 plan.md 的原始碼段。
 10. DELEGATE 依 [task](../task/SKILL.md) 在 Step 9 修正了原始碼段時，以增量入口修正未勾選的任務。
 11. ASK 依 [bdd 停下處理規範](rules/bdd停下處理規範.md) 與 [停止回報.md](templates/停止回報.md) 與 [停止回報.example.md](templates/停止回報.example.md) 在 bdd 停下且未經重試完成、verify 的回歸不符合重試條件或重試後仍有回歸、verify 有未執行或無法對應的 Example、system-analysis 或 task 停下，或靜態檢查錯誤無法在任務範圍內修正時停止執行並回報。
@@ -48,6 +48,6 @@ description: 使用者已有任務清單（tasks.md），要依任務把功能�
 1. DELEGATE 依 [static_check.py](scripts/static_check.py) 與 [腳本執行規範](rules/script-執行規範.md) 以 Phase 2 決定的指令對範圍內所有任務建立或修改的檔案執行語法檢查與 lint。
 2. THINK 依 [驗證任務規範](rules/驗證任務規範.md) 決定收尾引用的 verify 結果，範圍不含 `[驗證]` 任務時寫明未執行。
 3. READ 讀取這個 plan 的 `features/涵蓋表.md`、`truth-changes.md`、`技術項.md` 與 `features/acceptance/` 中標 `@開發發現` 的 AC。
-4. THINK 依 [收尾驗證規範](rules/收尾驗證規範.md) 對照 spec.md、plan.md、`specs/truth/techstack.md`、verify 結果與涵蓋表的 AC 涵蓋表確認實作符合規格、技術計畫與各故事的驗收標準。
+4. THINK 依 [收尾驗證規範](rules/收尾驗證規範.md) 對照 spec.md、plan.md、`specs/truth/techstack.md`、`specs/truth/domain/` 的主圖、verify 結果與涵蓋表的 AC 涵蓋表確認實作符合規格、技術計畫、設計與各故事的驗收標準。
 5. WRITE 依 [完成報告.md](templates/完成報告.md) 與 [完成報告.example.md](templates/完成報告.example.md) 撰寫完成報告。
 6. DELEGATE 依 [plan-package](../plan-package/SKILL.md) 在 tasks.md 的任務全部勾選時以 deliver 交付這個 plan。

@@ -1,0 +1,111 @@
+@startuml ood-rpg
+hide empty members
+skinparam classAttributeIconSize 0
+
+' Ⓑ 初步精煉類別圖：只用設計原則精煉，不套模式。標籤 [S#-L#]、[S#-P#] 沿用 OOA 出處，[R#] 是本次精煉的改動：
+' R1 封裝：屬性一律私有
+' R2 封裝：操作只公開別的類別會呼叫的；Slime 覆寫的 die() 為 protected
+' R3 封裝：MP 檢查從 RPG.hasEnoughMp(unit, action) 移回擁有 MP 的 Unit（解 Q7）
+' R4 區分主動和被動物件：回合流程從 Unit.takeTurn() 移到 RPG.takeTurn(unit)
+' R5 去除雙向關聯：Troop — Unit 改為 Troop → Unit；召喚要用的軍隊由 RPG 傳入 perform()（關聯降為依賴）
+' R6 組合取代繼承＋依賴反轉三步驟：Hero、AI 只差在「怎麼選」，抽出 DecisionMaker 由 Unit 複合；Slime 改為直接繼承 Unit
+
+class RPG {
+  +start()
+  -takeTurn(unit: Unit)
+}
+class Troop {
+  +aliveUnits(): Unit[*]
+  +addUnit(unit: Unit)
+}
+class Unit {
+  -hp: int
+  -mp: int
+  -state: State = NORMAL
+  +chooseAction(): Action
+  +hasEnoughMp(action: Action): bool
+  +perform(action: Action, targets: Unit[*], ownTroop: Troop)
+  +takeDamage(amount: int)
+  #die()
+}
+class Slime {
+  #die()
+}
+abstract class DecisionMaker {
+  {abstract} +chooseAction(actions: Action[*]): Action
+}
+class Player {
+  +chooseAction(actions: Action[*]): Action
+}
+class AI {
+  -seed: int = 0
+  +chooseAction(actions: Action[*]): Action
+}
+enum Action {
+  BASIC_ATTACK
+  WATERBALL
+  SUMMON
+}
+enum State {
+  NORMAL
+  PETROCHEMICAL
+}
+
+RPG "1" --> "2" Troop : [S15-L1]
+Troop "1" --> "1..*" Unit : [S1-L1、S5-L1、R5]
+Unit "1" *--> "1" DecisionMaker : decisionMaker [R6]
+Slime "0..*" --> "1" Unit : 召喚者 [S38-L2]
+Unit "*" --> "1" State : state [S4-P3]
+Unit <|-- Slime : [S38-L1、R6]
+DecisionMaker <|-- Player : [R6]
+DecisionMaker <|-- AI : [S16-L1、R6]
+Unit ..> Unit : 行動目標 [S2-L1]
+Unit ..> Troop : 召喚時加入 ownTroop [R5]
+
+note left of RPG::start
+  FOR 每一回合、軍隊一再軍隊二的 aliveUnits()：takeTurn(角色)
+  直到英雄死亡或任一軍隊全滅（S17、S18、S25）
+end note
+note left of RPG::takeTurn
+  (S1) unit.chooseAction()，直到 unit.hasEnoughMp(行動)
+  (S3) unit.perform(行動, 目標, 角色所在的軍隊)（S19–S24、R4）
+end note
+note right of Troop::aliveUnits
+  依順位列出活著的角色（S18、S23）
+end note
+note right of Troop::addUnit
+  加到軍隊尾端（S38）
+end note
+note right of Unit::chooseAction
+  decisionMaker.chooseAction([BASIC_ATTACK, 技能…])（S22、R6）
+end note
+note right of Unit::hasEnoughMp
+  mp ≥ 行動的耗魔（行動表）（S22、R3）
+end note
+note right of Unit::perform
+  mp − 行動的耗魔，再依行動表對 targets 產生效果
+  召喚 → ownTroop.addUnit(建立 Slime，召喚者為本角色)（S24、S32–S38、R5）
+end note
+note right of Unit::takeDamage
+  hp − amount，IF hp ≤ 0 → die()（S12）
+end note
+note right of Unit::die
+  離開戰場（S12）
+end note
+note left of Slime::die
+  同 Unit.die()
+  IF 召喚者還活著 → 召喚者回復 30 HP（S38）
+end note
+note left of DecisionMaker::chooseAction
+  從 actions 選出一個行動（S22、R6）
+end note
+note left of Player::chooseAction
+  由玩家從 actions 選一個（S6、S22）
+end note
+note right of AI::chooseAction
+  選第 seed % 行動數量 個行動，seed + 1（S44、S45）
+end note
+
+note top of RPG : 主動物件：驅動整場戰鬥與每位角色的回合（S17–S26、R4）
+note top of Unit : 被動物件：建立時 HP、MP 設為初始值，state = NORMAL（S17）
+@enduml

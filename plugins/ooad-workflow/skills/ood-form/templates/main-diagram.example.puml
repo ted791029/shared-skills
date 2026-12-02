@@ -1,0 +1,91 @@
+@startuml ood-rpg
+!pragma layout smetana
+' 標籤：[S#-L#]、[S#-P#] 是 OOA 的出處，[R#] 是 Ⓑ 的改動，[C#] 是 Ⓒ 後半套模式的改動，C# 的編號就是衝突編號
+' «C# 角色» 標出類別在模式卡上的角色；顏色比照模式卡：Context 黃、抽象角色藍、具體角色綠，卡上其他顏色照卡
+hide empty members
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+
+class RPG {
+  -takeTurn(unit: Unit)
+}
+class Unit <<C1、C2 Context>> #FFFFCC {
+  -hp: int
+  +settleStateEffect(): bool
+  +perform(action: Action, targets: Unit[*])
+  +dealDamage(target: Unit, amount: int)
+  +takeDamage(amount: int)
+}
+interface Action <<C1 Strategy>> #CCFFFF {
+  {abstract} +perform(caster: Unit, targets: Unit[*])
+}
+class BasicAttack <<C1 ConcreteStrategy>> #CCFFCC {
+  +perform(caster: Unit, targets: Unit[*])
+}
+class Waterball <<C1 ConcreteStrategy>> #CCFFCC {
+  +perform(caster: Unit, targets: Unit[*])
+}
+abstract class State <<C2 狀態>> #CCFFFF {
+  +settleStateEffect(): bool
+  {abstract} +dealDamage(target: Unit, amount: int)
+}
+class NormalState <<C2 具體狀態>> #CCFFCC {
+  +dealDamage(target: Unit, amount: int)
+}
+class PetrochemicalState <<C2 具體狀態>> #CCFFCC {
+  +settleStateEffect(): bool
+  +dealDamage(target: Unit, amount: int)
+}
+
+RPG "1" --> "*" Unit : [S15-L1、R4]
+Unit "*" --> "1..*" Action : actions [S2-P4、C1]
+Action <|.. BasicAttack : [C1]
+Action <|.. Waterball : [C1]
+Unit <.. Action : 行動角色、目標 [C1]
+Unit "1" -- "- state\n1" State : [S4-P3、C2]
+State <|-- NormalState : [C2]
+State <|-- PetrochemicalState : [C2]
+Unit <.. State : 目標 [C2]
+
+note left of RPG::takeTurn
+  IF NOT unit.settleStateEffect() → 本回合結束
+  unit.perform(行動, 目標)（S21–S24、R4）
+end note
+note left of Unit::settleStateEffect
+  state.settleStateEffect()（S21、C2）
+end note
+note left of Unit::perform
+  action.perform(this, targets)（S24、C1）
+end note
+note left of Unit::dealDamage
+  state.dealDamage(target, amount)（S30、C2）
+end note
+note right of Unit::takeDamage
+  hp − amount（S12）
+end note
+note right of Action::perform
+  對 targets 產生本行動的效果（S24、C1）
+end note
+note left of State::settleStateEffect
+  預設行為：不結算，本回合可以行動（S21、C2）
+end note
+note right of State::dealDamage
+  對 target 造成本狀態下的傷害（S30、C2）
+end note
+note bottom of BasicAttack
+  MP 0；候選：敵軍；選 1 位
+  perform：caster.dealDamage(target, 50)（S32）
+end note
+note bottom of Waterball
+  MP 50；候選：敵軍；選 1 位
+  perform：caster.dealDamage(target, 120)（S33）
+end note
+note bottom of NormalState
+  dealDamage：target.takeDamage(amount)（S30）
+end note
+note bottom of PetrochemicalState
+  settleStateEffect：本回合無法行動
+  dealDamage：target.takeDamage(amount)（S21、S28、S30）
+end note
+note top of Unit : 被動物件：初始狀態（正常）在建立角色時由外部給定；\nactions 在建立角色時給定（S17、S22、C1、C2）
+@enduml

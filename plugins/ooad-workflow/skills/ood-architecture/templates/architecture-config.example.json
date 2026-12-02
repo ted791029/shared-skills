@@ -1,11 +1,6 @@
 {
- "base": ".",
- "blueprint": "ood-rpg-v4.puml",
- "model_out": "ood-rpg-v4-architecture-model.iuml",
- "views_out": "ood-rpg-v4-architecture.puml",
- "view_prefix": "ood-rpg-v4-architecture",
- "title_prefix": "RPG 的軟體架構（總版本 v4）",
- "overview_title": "模組總覽（Ⓓ 第 1 輪）",
+ "base": "../..",
+ "main": "ood-rpg.puml",
  "modules": [
   {
    "id": "L0",
@@ -18,10 +13,8 @@
     "DecisionMaker",
     "Player",
     "Action",
-    "AbstractAction",
     "BasicAttack",
     "StateChangingSkill",
-    "OnePunchEffect",
     "State",
     "NormalState",
     "DeathResponse"
@@ -30,56 +23,28 @@
   {
    "id": "P1",
    "title": "Level 1 技能插件（S48：可增可刪）",
-   "desc": "10 個技能、詛咒與召喚的死亡響應",
+   "desc": "技能、詛咒與召喚的死亡響應",
    "classes": [
     "Waterball",
-    "Fireball",
-    "SelfHealing",
     "Petrochemical",
     "Poison",
-    "Cheerup",
     "Summon",
-    "SelfExplosion",
     "Curse",
-    "OnePunch",
     "CurseResponse",
     "SummonResponse"
-   ],
-   "nodesep": 10,
-   "layout": [
-    "Waterball -[hidden]down- Petrochemical",
-    "Petrochemical -[hidden]down- Summon",
-    "Fireball -[hidden]down- Poison",
-    "Poison -[hidden]down- SelfExplosion",
-    "SelfHealing -[hidden]down- Cheerup",
-    "Cheerup -[hidden]down- Curse",
-    "OnePunch -[hidden]down- CurseResponse",
-    "CurseResponse -[hidden]down- SummonResponse"
    ]
   },
   {
    "id": "P2",
    "title": "Level 1 狀態插件（S49：只增）",
-   "desc": "石化、中毒、受到鼓舞",
+   "desc": "石化、中毒",
    "classes": [
     "PetrochemicalState",
-    "PoisonedState",
-    "CheerupState"
+    "PoisonedState"
    ]
   },
   {
    "id": "P3",
-   "title": "Level 1 一拳規則插件（S49、S50：只增）",
-   "desc": "一拳攻擊的 4 條規則",
-   "classes": [
-    "HighHpEffect",
-    "PoisonedOrPetrochemicalEffect",
-    "CheerupEffect",
-    "NormalEffect"
-   ]
-  },
-  {
-   "id": "P4",
    "title": "Level 1 決策插件（S47：只增）",
    "desc": "AI（依 seed 決策）",
    "classes": [
@@ -92,79 +57,29 @@
   "L0_P1": "P1",
   "L0_P2": "P2",
   "L0_P3": "P3",
-  "L0_P4": "P4",
   "P1_P2": "P1",
-  "P1_P4": "P1",
-  "P2_P3": "P3"
+  "P1_P3": "P1"
  },
  "extra_relations": [
   "PetrochemicalState <.[#gray]. Petrochemical : createState 建立 [Ⓓ]",
   "PoisonedState <.[#gray]. Poison : createState 建立 [Ⓓ]",
-  "CheerupState <.[#gray]. Cheerup : createState 建立 [Ⓓ]",
-  "AI <.[#gray]. Summon : 史萊姆的決策者（Q12）[Ⓓ]",
-  "PetrochemicalState <.[#gray]. PoisonedOrPetrochemicalEffect : 比對狀態 [Ⓓ]",
-  "PoisonedState <.[#gray]. PoisonedOrPetrochemicalEffect : 比對狀態 [Ⓓ]",
-  "CheerupState <.[#gray]. CheerupEffect : 比對狀態 [Ⓓ]"
- ],
- "model_header": [
-  "Ⓓ 第 1 輪：RPG 的模型檔（唯一的定義來源），由 ood-rpg-v4-architecture.puml 的各張檢視以 !includesub 引進",
-  "產生方式：由 gen_architecture.py 依 ood-rpg-v4-architecture.json 產生；要改內容，改藍圖或設定檔後重新產生，不要直接改本檔",
-  "內容照搬 ood-rpg-v4.puml（總版本 v4）：類別、成員、關係、標籤、行為附註都相同；只拿掉了版面用的隱藏線",
-  "本檔新增（標 [Ⓓ]）：插件之間依賴穩定的具體類別的灰色虛線。v4 只寫在行為附註裡，Ⓓ 把它們畫成線（架構紀錄第 1 輪的「插件之間的依賴」）",
-  "分段：",
-  "  C_<類別>：類別的完整定義（成員）；D_<類別>：只有宣告（stereotype、顏色），給鄰近模組用；N_<類別>：該類別的附註",
-  "  R_<模組>_<模組>：兩端落在這兩個模組的關聯（含 note on link）；每條關聯只出現在一段，所以只定義一次",
-  "模組：L0 核心概念模組；P1 技能插件；P2 狀態插件；P3 一拳規則插件；P4 決策插件",
-  "檢查：檢視引進的關聯段裡用到的類別，都要由 C_ 或 D_ 引進；否則 PlantUML 會自動生出一個空的類別"
- ],
- "views_header": [
-  "Ⓓ 軟體架構設計 第 1 輪：RPG 的最終架構。Ⓓ 是最後一步，這幾張圖就是最終版的設計",
-  "版本：總版本 v4（ood-rpg-v4.puml）分進模組的樣子；Ⓓ 不產生新的版號",
-  "檔案：一個模型檔 ood-rpg-v4-architecture-model.iuml（唯一的定義來源，照搬 ood-rpg-v4.puml），加上本檔的 6 張檢視",
-  "產生方式：由 gen_architecture.py 依 ood-rpg-v4-architecture.json 產生；要改內容，改藍圖或設定檔後重新產生，不要直接改本檔",
-  "  第 1 張是總覽：只畫模組與模組之間的依賴（UML 的 package diagram，對應思路圖 Ⓓ 的四層圖）",
-  "  第 2–6 張每個模組一張：本模組的類別（含成員、附註）、本模組往外的依賴，以及這些依賴另一端的類別",
-  "    只畫往外的依賴：誰依賴本模組，畫在依賴者那一張。所以每條關聯只出現在一張圖上；",
-  "    Level 0 那一張沒有任何插件，正好看出核心不依賴插件",
-  "    鄰近模組的類別只引進宣告（不含成員、附註），仍畫在自己的模組框裡",
-  "    本模組的附註在模組框裡面引進，框才會把附註包進去，left／right 也照模型檔的寫法排",
-  "  技能插件那一張用隱藏線把 12 個類別排成三列、nodesep 調小為 10，讓寬度在 4096 像素內（版面用，不算模型元素）",
-  "  作法依據：先畫模組總覽，再為每個模組畫一張類別圖（Agile Modeling、UML Distilled 的 package diagram 用法）；",
-  "    PlantUML 以 !includesub 分段引進，關聯只在模型檔定義一次。PlantUML 1.2021.00 的 remove * / restore 會畫出空白，所以不用 $tag 篩選",
-  "  IDE 預覽：游標停在哪一組 @startuml … @enduml，就顯示哪一張",
-  "紀錄：ood-rpg-architecture.md 的「第 1 輪」（變因表、移除判斷點、插件之間的依賴、單向依賴、方針模擬、仍存在的耦合）",
-  "作法：Ⓓ 分模組不找衝突，只用思路圖 Ⓓ 的兩個策略（封裝變化、單向依賴），再加上移除判斷點：",
-  "  把插件中需求會刪除的類別拿掉，其他程式碼都不用改；插件之間可以依賴抽象，也可以依賴穩定的具體類別",
-  "  （需求不會修改或刪除的類別），但依賴方向要朝穩定的一方，而且不能有循環（根據：DIP 的例外、SDP）",
-  "沒有 Level 2 門面（沒有「希望能夠簡化」的句子，組裝由 Client 做，相當於 Clean Architecture 的 Main）；",
-  "  沒有分出 Level 3 應用模組（沒有句子說輸入、輸出方式會變；輸出格式是 OOA 的 Q4）",
-  "類別名稱左邊的圓形標記：I＝介面、A＝抽象類別、C＝類別；顏色沿用底圖：Context 黃、抽象角色藍、具體角色綠"
+  "AI <.[#gray]. Summon : 史萊姆的決策者 [Ⓓ]"
  ],
  "overview": {
   "lines": [
    "actor Client",
-   "L0 <|.. P1 : 擴充實作（AbstractAction、StateChangingSkill、DeathResponse）",
+   "L0 <|.. P1 : 擴充實作（Action、StateChangingSkill、DeathResponse）",
    "L0 <|.. P2 : 擴充實作（State）",
-   "L0 <|.. P3 : 擴充實作（OnePunchEffect）",
-   "L0 <|.. P4 : 擴充實作（DecisionMaker）",
+   "L0 <|.. P3 : 擴充實作（DecisionMaker）",
    "P2 <.[#gray]. P1 : 建立具體狀態",
-   "P4 <.[#gray]. P1 : 召喚建立 AI",
-   "P2 <.[#gray]. P3 : 比對具體狀態",
+   "P3 <.[#gray]. P1 : 召喚建立 AI",
    "L0 <.[#green]. Client",
    "P1 <.[#green]. Client",
    "P3 <.[#green]. Client",
-   "P4 <.[#green]. Client",
-   "P2 -[hidden]right- P4",
    "note right of Client",
-   "  Client 組裝並開始一場戰鬥（相當於 Main）：",
-   "  建立每位 Unit：actions 第 0 項是 BasicAttack，其後是技能（S22、S45、C1）；",
-   "    初始狀態是 NormalState（S17、C9）；英雄用 Player，其他角色用 AI（S6、S16、C5）",
-   "  一拳規則依 S42 的順序串成鏈（C3）",
-   "  需求變化時（S47–S50），只有這裡要跟著改（架構紀錄第 1 輪的方針模擬）",
-   "end note",
-   "note bottom of P2",
-   "  灰色虛線：插件之間依賴穩定的具體類別（需求只新增、不修改也不刪除）；",
-   "  方向朝穩定的一方，沒有循環（DIP 的例外、SDP）",
+   "  Client 組裝並開始一場戰鬥（相當於 Main）：建立每位 Unit 的 actions、初始狀態 NormalState、決策者（S6、S16、S22）",
+   "  需求變化時（S47–S49），只有這裡要跟著改（架構紀錄第 1 輪的方針模擬）",
+   "  沒有 Level 2 門面：沒有「希望能夠簡化」的句子，組裝由 Client 做",
    "end note"
   ]
  }

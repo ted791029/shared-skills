@@ -9,7 +9,7 @@ description: 使用者已有 dsl-refine 產出的端點 feature、dsl.md 與涵�
 
 1. DELEGATE 依 [plan-package](../plan-package/SKILL.md) 以 check 帶入目標 plan 與本 skill 名稱，確認目標是進行中的 plan 並取得待補跑與本 skill 的輸入差異，被拒絕時停止。
 2. DELEGATE 依 [dev-finding](../dev-finding/SKILL.md) 以 review 請使用者確認標 `@開發發現` 的 AC，review 回報有 AC 被刪除或改寫、交辦了保留並取代，或回報有 task 以外的擁有者待補跑時停止（task 自己這時本來就是待補跑，不算），請使用者先依 plan-package check 列出的待補跑依序補跑。
-3. READ 讀取這個 plan 的 `truth-changes.md`、`技術項.md`、既有的 tasks.md，需求 plan 另讀 spec.md、plan.md、research.md、`features/`（acceptance 與涵蓋表）與 plan 資料夾中的介面文檔，以及 `specs/truth/` 的 techstack.md、這次異動的介面文檔與 `features/`（用語表、這次異動的 feature 與各端點資料夾的 dsl.md）。
+3. READ 讀取這個 plan 的 `truth-changes.md`、`技術項.md`、既有的 tasks.md，需求 plan 另讀 spec.md、plan.md、research.md、`features/`（acceptance 與涵蓋表）與 plan 資料夾中的介面文檔，以及 `specs/truth/` 的 techstack.md、`domain/` 的主圖與架構設定檔、這次異動的介面文檔與 `features/`（用語表、這次異動的 feature 與各端點資料夾的 dsl.md）。
 4. THINK 依 [輸入完整性規範](rules/輸入完整性規範.md) 確認這個 plan 的種類應有的輸入皆存在。
 5. THINK 依 [需求對應規範](rules/需求對應規範.md) 讀取涵蓋表與 acceptance 涵蓋註解列出的 NFR 所指的 Rule，判定每個條件都被 Rule 驗證的 NFR。
 6. DELEGATE 依 [feature_summary.py](scripts/feature_summary.py) 與 [腳本執行規範](rules/script-執行規範.md) 以各 feature 經 dsl.md 走到的介面為 `--interfaces`、以判定已被完整驗證的 NFR 為 `--verified-nfr`，統計要排的 Feature Phase、修正 Phase 與 [重跑] 任務的範疇、Rule 數、Example 數、驗收 AC、Rule 需求聯集、涵蓋的最高優先故事與 NFR 約束，並列出 tasks.md 的進度、被刪除的 feature、每一列 DEL、只刪除了 Example 的 Rule、撤回的 Rule、技術項、這次異動的技術堆疊與未驗證的 NFR。

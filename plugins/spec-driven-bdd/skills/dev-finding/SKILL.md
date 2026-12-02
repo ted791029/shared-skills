@@ -27,11 +27,11 @@ description: 工作流中 /specify 之後的任何 skill 在開發過程發現�
 
 1. DELEGATE 依 [check_findings.py](scripts/check_findings.py) 與 [腳本執行規範](rules/script-執行規範.md) 列出這個 plan 所有標 `@開發發現` 的 AC 與它們的確認狀態。
 2. WRITE 沒有標 `@開發發現` 的 AC 時回報沒有開發發現並結束。
-3. THINK 依 [開發發現 AC 規範](rules/開發發現AC規範.md) 比對每個 AC 與 PM 提出的 AC、spec.md 的 FR 與 NFR 找出矛盾之處，並依確認狀態判定這次要詢問的 AC。
-4. ASK 有要詢問的 AC 時逐一列出它們的 Example 原文、發現的 skill、依據、確認狀態與矛盾之處，不再詢問的已確認 AC 只列編號，請使用者回覆這個 plan 不處理或要修改的 AC，並寫明沒有提到的 AC 視為保留、有矛盾的 AC 保留時會以它取代矛盾的一方。
+3. THINK 依 [開發發現 AC 規範](rules/開發發現AC規範.md) 比對每個 AC 與 PM 提出的 AC、spec.md 的 FR 與 NFR 找出矛盾之處與沒有被 FR、NFR 涵蓋的 AC，並依確認狀態判定這次要詢問的 AC。
+4. ASK 有要詢問的 AC 時逐一列出它們的 Example 原文、發現的 skill、依據、確認狀態與矛盾之處，不再詢問的已確認 AC 只列編號，請使用者回覆這個 plan 不處理或要修改的 AC，並寫明沒有提到的 AC 視為保留、有矛盾的 AC 保留時會以它取代矛盾的一方、需求沒寫到的 AC 保留時會依它補寫需求。
 5. WRITE 依使用者的回覆刪除或改寫指定的 AC。
 6. DELEGATE 依 [check_findings.py](scripts/check_findings.py) 與 [腳本執行規範](rules/script-執行規範.md) 以 `--confirm` 記下這次詢問後保留或改寫的每個 AC 與它取代的對象。
-7. DELEGATE 依 [clarify-over-specs](../clarify-over-specs/SKILL.md) 在保留並取代 FR 或 NFR 時，交辦依保留的 AC 改寫那條需求。
+7. DELEGATE 依 [clarify-over-specs](../clarify-over-specs/SKILL.md) 與 [開發發現 AC 規範](rules/開發發現AC規範.md) 在保留並取代 FR 或 NFR，或保留的 AC 沒有被 FR、NFR 涵蓋時，交辦依保留的 AC 改寫或補寫需求。
 8. DELEGATE 依 [spec-by-example](../spec-by-example/SKILL.md) 在保留並取代 PM 提出的 AC 時，交辦依保留的 AC 改寫那條 AC。
 9. DELEGATE 依 [truth_changes.py](../truth-changes/scripts/truth_changes.py) 與 [腳本執行規範](rules/script-執行規範.md) 列出被刪除或改寫的 AC 造成的 truth 異動列。
 10. DELEGATE 依 [plan-package](../plan-package/SKILL.md) 在刪除或改寫了 AC 時以 record 記錄這次的結果是「改了」。

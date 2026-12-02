@@ -97,3 +97,25 @@ uv run "D:/plugins/skill-workshop/skills/plan-package/scripts/plan_state.py" che
 ```bash
 uv run .claude/skills/plan-package/scripts/plan_state.py check specs --plan 004-ranking
 ```
+
+## Rule 5 -- 參數一律加引號
+
+**強度：MUST**
+
+腳本的每個參數值（路徑、範圍、元素名稱、文字）一律以雙引號包住，值裡有 `>`、`<`、`|`、`&`、`;`、空白或中文時更不得省略。沒有引號時，shell 會把 `>`、`<` 當成重導向、把 `|`、`&`、`;` 當成另一個指令，腳本收到被截斷的參數，還會在目前目錄留下以參數後半段為名的檔案。
+
+### Good Example
+
+這個範例把含 `>` 的元素名稱加上引號，腳本收到完整的 `Extension->ExtensionSubtitle`。
+
+```bash
+uv run "D:/plugins/ooad-workflow/skills/ood-refine/scripts/refine_scope.py" "docs/ood-rpg.puml" --element "Extension->ExtensionSubtitle"
+```
+
+### Bad Example
+
+這個範例沒有加引號，shell 把 `>ExtensionSubtitle` 當成把輸出寫進檔案，腳本只收到 `Extension-`，專案根目錄多出一個名為 `ExtensionSubtitle` 的檔案。
+
+```bash
+uv run "D:/plugins/ooad-workflow/skills/ood-refine/scripts/refine_scope.py" docs/ood-rpg.puml --element Extension->ExtensionSubtitle
+```

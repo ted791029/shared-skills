@@ -13,6 +13,9 @@ import sys
 import unicodedata
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from plan_cases import group_steps, parse_steps  # noqa: E402  AC 的分組只在 plan_cases.py 實作一份
+
 STEP = re.compile(r"^\s+(Given|When|Then|And|But) (.*)$")
 BLOCK = re.compile(r"^(\s+)(Example|Scenario Outline): (.*)$")
 RULE_LINE = re.compile(r"^\s+Rule: (.*)$")
@@ -430,7 +433,7 @@ def normalize(step: str) -> str:
 
 
 def parse_acceptance_groups(acceptance: Path) -> list[dict]:
-    """讀 acceptance 的每個 AC：AC 編號、第一句 When 之前的 Given，與每組 When 的步驟。"""
+    """讀 acceptance 的每個 AC：AC 編號、第一句 When 之前的 Given，與每組的步驟；分組沿用 plan_cases.py，第一句 When 之前的斷言為第 0 組。"""
     acs = []
     for path in sorted(acceptance.glob("*.feature")):
         lines = path.read_text(encoding="utf-8").splitlines()
@@ -443,18 +446,9 @@ def parse_acceptance_groups(acceptance: Path) -> list[dict]:
                     break
             title = BLOCK.match(lines[start]).group(3).strip()
             ac_id = title.split(" ")[0]
-            steps = [(m.group(1), m.group(2).strip()) for l in lines[start + 1:end] if (m := STEP.match(l))]
-            given, groups, mode = [], [], "given"
-            for keyword, text in steps:
-                if keyword == "When":
-                    groups.append({"index": len(groups) + 1, "steps": [text]}); mode = "when"
-                elif keyword == "Then":
-                    groups[-1]["steps"].append(text); mode = "then"
-                elif keyword in ("And", "But") and mode != "given":
-                    groups[-1]["steps"].append(text)
-                else:
-                    given.append(text); mode = "given"
-            acs.append({"file": path.name, "id": ac_id, "given": given, "groups": groups})
+            given, groups = group_steps(parse_steps(lines[start + 1:end]))
+            acs.append({"file": path.name, "id": ac_id, "given": [s["text"] for s in given],
+                        "groups": [{"index": g["index"], "steps": [s["text"] for s in g["when"] + g["then"]]} for g in groups]})
     return acs
 
 

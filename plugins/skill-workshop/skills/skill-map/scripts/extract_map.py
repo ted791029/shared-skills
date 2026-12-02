@@ -17,6 +17,8 @@ EXTERNAL_PATTERN = re.compile(r"使用\s*([a-z0-9-]+)\s*skill（可由\s*([a-z0-
 RULE_PATTERN = re.compile(r"^##\s+Rule\s+\d+\s+--\s+")
 FENCE_PATTERN = re.compile(r"^\s{0,3}(`{3,}|~{3,})")
 SKILL_NAME_PATTERN = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*(?:-\*)?")
+ASCII_PHRASE_PATTERN = re.compile(r"[A-Za-z0-9.*-]+(?: [A-Za-z0-9.*-]+)*")
+KIND_WORDS = ("skill", "plugin")
 SHARED_RULE = "script-執行規範.md"
 
 
@@ -53,6 +55,19 @@ def delegations(skill_md: Path, skills_dir: Path, names: set[str]) -> list[dict]
     return result
 
 
+def skill_names(text: str) -> list[str]:
+    """取出文字中的 skill 名稱：一段英數片語去掉結尾的 skill、plugin 後須剩一個全小寫、以連字號相連的字，
+    「呼叫者 skill」「各 Planner」「truth owner」「spec.md」這類泛稱、大寫字、多字片語與檔名不算。"""
+    result = []
+    for phrase in ASCII_PHRASE_PATTERN.findall(text):
+        words = phrase.split()
+        if words and words[-1] in KIND_WORDS:
+            words.pop()
+        if len(words) == 1 and SKILL_NAME_PATTERN.fullmatch(words[0]):
+            result.append(words[0])
+    return result
+
+
 def handoffs(description: str, names: set[str]) -> list[dict]:
     result = []
     for clause in re.split(r"[，。；]", description):
@@ -60,7 +75,7 @@ def handoffs(description: str, names: set[str]) -> list[dict]:
         if not sep:
             continue
         targets = []
-        for name in SKILL_NAME_PATTERN.findall(rest):
+        for name in skill_names(rest):
             if name.endswith("-*"):
                 prefix = name[:-1]
                 targets += [{"target": n, "external": False} for n in sorted(names) if n.startswith(prefix)]

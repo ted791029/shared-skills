@@ -1,0 +1,15 @@
+{
+ "views": {
+  "value_types": [
+   "{{value_type_class}}"
+  ],
+  "areas": [
+   {
+    "name": "{{usage_scenario_name}}",
+    "classes": [
+     "{{class_name}}"
+    ]
+   }
+  ]
+ }
+}

@@ -55,55 +55,49 @@ backend/
 ├── scripts/
 │   ├── seed-large.js        # 10k 照片種子資料
 │   └── perf.js              # API p95／p99 量測
-├── storage/                 # 執行期產生（.gitignore）
-└── tests/
-    ├── unit/
-    ├── integration/
-    └── contract/
+└── storage/                 # 執行期產生（.gitignore）
 
 frontend/
 ├── package.json
 ├── vite.config.js           # /api proxy → :3000
 ├── index.html
-├── src/
-│   ├── main.js
-│   ├── router.js            # hash 路由
-│   ├── api/client.js        # fetch 包裝、錯誤轉換
-│   ├── pages/
-│   │   ├── homePage.js
-│   │   └── albumPage.js
-│   ├── components/
-│   │   ├── albumCard.js
-│   │   ├── photoGrid.js
-│   │   ├── lightbox.js
-│   │   ├── importPanel.js
-│   │   ├── confirmDialog.js
-│   │   └── toast.js
-│   ├── lib/
-│   │   ├── formatAlbumDate.js   # 「2026年10月1日（星期四）」
-│   │   ├── sortable.js          # Pointer Events 拖放 ＋ 鍵盤狀態機
-│   │   ├── thumbnail.js         # Canvas 縮圖
-│   │   ├── uploadQueue.js       # 並行數 3 的上傳佇列
-│   │   └── infiniteScroll.js
-│   └── styles/
-│       ├── tokens.css
-│       ├── base.css
-│       └── components.css
-└── tests/unit/
+└── src/
+    ├── main.js
+    ├── router.js            # hash 路由
+    ├── api/client.js        # fetch 包裝、錯誤轉換
+    ├── pages/
+    │   ├── homePage.js
+    │   └── albumPage.js
+    ├── components/
+    │   ├── albumCard.js
+    │   ├── photoGrid.js
+    │   ├── lightbox.js
+    │   ├── importPanel.js
+    │   ├── confirmDialog.js
+    │   └── toast.js
+    ├── lib/
+    │   ├── formatAlbumDate.js   # 「2026年10月1日（星期四）」
+    │   ├── sortable.js          # Pointer Events 拖放 ＋ 鍵盤狀態機
+    │   ├── thumbnail.js         # Canvas 縮圖
+    │   ├── uploadQueue.js       # 並行數 3 的上傳佇列
+    │   └── infiniteScroll.js
+    └── styles/
+        ├── tokens.css
+        ├── base.css
+        └── components.css
 
 e2e/
 ├── package.json
-├── cucumber.mjs
-├── features/                # # language: zh-TW
-│   ├── 匯入與分組.feature
-│   ├── 平鋪預覽.feature
-│   └── 相簿排序.feature
+├── cucumber.mjs             # 每個端點一個 profile：paths 指向 ../specs/truth/features/<端點資料夾>，import 指向 steps/<端點資料夾> 與 support
 ├── steps/
+│   ├── backend/
+│   └── frontend/
 ├── support/                 # Playwright world、axe、DB 重設
+│   └── drivers/
 └── fixtures/photos/
 ```
 
-**結構決策**：採用前端 ＋ 後端兩個專案的 Web 應用程式結構，並以 npm workspaces 管理，另加 `e2e` 驗收測試專案。
+**結構決策**：採用前端 ＋ 後端兩個專案的 Web 應用程式結構，並以 npm workspaces 管理，另加 `e2e` 驗收測試專案；feature 由 `e2e/cucumber.mjs` 從 `specs/truth/features/` 收集，step、Driver 與測試設定都放在 `e2e/`，不放進 `specs/`。
 後端分為路由 → 服務 → 儲存庫三層，讓核心商業邏輯（服務層）可以獨立測試，並達到 90% 覆蓋率要求。
 
 ## 分析流程規劃

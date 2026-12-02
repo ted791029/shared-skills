@@ -211,10 +211,10 @@ Given('會員 {string} 有 {int} 點', async (member, points) => {
 這個範例以各端點測試設定載入的 step 目錄加上 dsl.md 登記的相對路徑放檔，backend 與 database 的同名 Step 檔各自落在自己的 step 目錄，改答案能力的 When 與 Then 放進同一個登記的檔案。
 
 ```text
-backend：behave_runner.py suite=api → step 目錄 backend/tests/api/steps
+backend：behave_runner.py STEP_DIRS["backend"] → step 目錄 backend/tests/api/steps
   dsl.md Step 檔對照：技能｜改答案｜modules/技能/改答案.py｜{玩家} 送出新答案 {四碼}、{玩家} 的目前答案為 {四碼}
   撰寫：backend/tests/api/steps/modules/技能/改答案.py → 送出新答案、目前答案為
-database：behave_runner.py suite=database → step 目錄 backend/tests/database/steps
+database：behave_runner.py STEP_DIRS["database"] → step 目錄 backend/tests/database/steps
   dsl.md Step 檔對照：技能｜改答案｜modules/技能/改答案.py｜{玩家} 送出新答案 {四碼}、{玩家} 的答案與原答案如下：
   撰寫：backend/tests/database/steps/modules/技能/改答案.py → 送出新答案、答案與原答案如下
 ```
@@ -224,7 +224,7 @@ database：behave_runner.py suite=database → step 目錄 backend/tests/databas
 這個範例因為既有目錄已有 `modules/對戰/` 就把 dsl.md 登記在 `modules/連猜三次/猜測與回合.py` 的句型改放 `modules/對戰/猜測.py`，dsl.md 與實際位置不一致，下一個依 dsl.md 找 step 的人找不到，dsl-refine 也不知道對照需要修正。
 
 ```text
-step 目錄：backend/tests/api/steps（behave_runner.py suite=api）
+step 目錄：backend/tests/api/steps（behave_runner.py STEP_DIRS["backend"]）
 dsl.md：{玩家} 連猜第 {次數} 次 {四碼} → modules/連猜三次/猜測與回合.py
 撰寫：backend/tests/api/steps/modules/對戰/猜測.py
 ```

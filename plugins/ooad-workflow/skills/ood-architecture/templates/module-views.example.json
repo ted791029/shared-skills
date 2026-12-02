@@ -1,0 +1,81 @@
+{
+ "views": {
+  "value_types": [
+   "Language"
+  ],
+  "areas": [
+   {
+    "name": "字幕播放",
+    "classes": [
+     "VideoPage",
+     "Video",
+     "AudioTrack",
+     "Ad",
+     "SubtitleTrack",
+     "SubtitleSegment",
+     "SubtitleSentence",
+     "ExtensionSubtitle",
+     "ExtensionSwitch",
+     "Mouse",
+     "SubtitleSourceType",
+     "TranslationStatus",
+     "SwitchState"
+    ]
+   },
+   {
+    "name": "查詢解釋",
+    "classes": [
+     "Selection",
+     "Word",
+     "Phrase",
+     "BaseForm",
+     "ExplanationViewer",
+     "ExplanationPanel",
+     "Dictionary",
+     "DictionaryExplanation",
+     "AiService",
+     "AiExplanation",
+     "MachineTranslation",
+     "AiExplanationStatus"
+    ]
+   },
+   {
+    "name": "單字本",
+    "classes": [
+     "Vocabulary",
+     "VocabularyEntry",
+     "ExampleSentence",
+     "VocabularyFilter",
+     "VocabularyPage",
+     "VocabularySection",
+     "VocabularyCount",
+     "Highlight",
+     "JapaneseTokenizer",
+     "VocabularyStatus",
+     "VocabularyType"
+    ]
+   },
+   {
+    "name": "學習時間",
+    "classes": [
+     "StudyTimer",
+     "PendingStudyTime",
+     "StudyTimeRecord",
+     "StudyTimeStatistics",
+     "StatisticsPeriod"
+    ]
+   },
+   {
+    "name": "進入點與共用",
+    "classes": [
+     "User",
+     "Extension",
+     "Website",
+     "Settings",
+     "LinguaFlowService",
+     "Language"
+    ]
+   }
+  ]
+ }
+}

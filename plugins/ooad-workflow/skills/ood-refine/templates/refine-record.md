@@ -3,12 +3,12 @@
 <!-- 重複開始：每一輪一節 -->
 ## 第 {{round_number}} 輪
 
-- 看的是：{{base_diagram}}
+- 看的是：{{viewed_and_compared_versions}}
 <!-- 重複開始：重跑的輪次才有這一行 -->
 - 送回的原因：{{rerun_reason}}
 <!-- 重複結束 -->
 - 範圍：{{diagnosis_scope}}
-- 產生：{{produced_version}}
+- 產生：{{refine_ids_and_snapshot}}
 
 <!-- 重複開始：重跑的輪次才有這一小節 -->
 ### 比對表
@@ -48,8 +48,24 @@
 
 | # | 狀態 | 說明 |
 |---|---|---|
-<!-- 重複開始：每個 Q# 一列 -->
+<!-- 重複開始：OOA 與之前各步留下、本步開出的每個需求 Q# 一列 -->
 | {{question_id}} | {{question_status}} | {{question_description}} |
+<!-- 重複結束 -->
+
+### 設計決定
+
+| 要決定的事 | 原文 | 決定與理由 | 另一種做法會改什麼 | 回到哪一步 |
+|---|---|---|---|---|
+<!-- 重複開始：本步每個設計決定一列 -->
+| {{design_subject}} | {{source_sentence}} | {{design_decision}} | {{alternative_changes}} | {{step_to_return}} |
+<!-- 重複結束 -->
+
+### 推論前提
+
+| 前提 | 用在哪裡 |
+|---|---|
+<!-- 重複開始：每個推論前提一列 -->
+| {{inferred_premise}} | {{premise_usage}} |
 <!-- 重複結束 -->
 
 ### 本步的發現

@@ -1,0 +1,34 @@
+classDiagram
+  %% {{module_title}} 視圖 {{view_number}}：{{area_name}}（本區的類別含成員；其他區或其他模組的類別只畫名稱）
+  note "<b>圖例</b><br>框＝本區的類別（含成員）；灰色虛框＝其他區或其他模組的類別，只畫名稱<br>黃底粗框＝抽象（«abstract» 抽象類別、«interface» 介面）<br>列舉與值型別以屬性型別表示，不畫線；子類別不重畫父類別已有的依賴與抽象方法；已有關聯的兩個類別之間不重畫依賴<br>跨區的依賴不畫，見視圖 0 總覽；完整的類別與線見模組圖"
+  namespace {{area_namespace}} {
+    %% 重複開始：本區的每個具體類別與列舉一段
+    class {{class_name}} {
+      %% 重複開始：類別的每個屬性（含值型別改成的屬性）、操作或列舉值一行
+      {{member}}
+      %% 重複結束
+    }
+    %% 重複結束
+    %% 重複開始：本區的每個抽象類別與介面一段
+    class {{class_name}}["«{{class_kind}}»<br>{{class_name}}"] {
+      %% 重複開始：類別的每個屬性或操作一行
+      {{member}}
+      %% 重複結束
+    }
+    %% 重複結束
+  }
+  %% 重複開始：本區類別往來的其他區或其他模組的每個類別一行
+  class {{class_name}}
+  %% 重複結束
+  %% 重複開始：減線後一端在本區的每條關聯與繼承、兩端都在本區的每條依賴一行
+  {{source_class}} "{{source_multiplicity}}" {{relation_arrow}} "{{target_multiplicity}}" {{target_class}} : {{relation_label}}
+  %% 重複結束
+  %% 重複開始：本區每個具體類別與列舉一行
+  style {{class_name}} fill:#ffffff,stroke:#6b7280,stroke-width:1px,color:#111827
+  %% 重複結束
+  %% 重複開始：本區每個抽象類別與介面一行
+  style {{class_name}} fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#111827
+  %% 重複結束
+  %% 重複開始：其他區或其他模組的每個類別一行
+  style {{class_name}} fill:#f3f4f6,stroke:#9ca3af,stroke-width:1px,stroke-dasharray:4 3,color:#6b7280
+  %% 重複結束

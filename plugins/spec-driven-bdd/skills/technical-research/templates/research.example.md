@@ -165,7 +165,9 @@
 ## R-15 測試策略
 
 - **對應需求**：跨領域
-- **決策**：每個端點資料夾一層 BDD 測試，各層共用 `e2e` workspace 的 Cucumber 執行環境，並依下表分層。
+- **決策**：每個端點資料夾一層 BDD 測試，各層共用 `e2e` workspace 的 Cucumber 執行環境，並依下表分層。feature 與測試程式的接法如下：
+  - cucumber-js 沒有設定 `import` 時，會從 feature 所在目錄載入支援程式（已查閱 cucumber-js 的設定文件），因此 `e2e/cucumber.mjs` 為每個端點各設一個 profile：`paths` 指向 `../specs/truth/features/<端點資料夾>/**/*.feature`，`import` 指向 `e2e/steps/<端點資料夾>/**/*.js` 與 `e2e/support/**/*.js`。
+  - step definitions、測試支援程式（含 `e2e/support/drivers/` 的 Driver）與 `cucumber.mjs` 都放在 `e2e/`；feature 留在 `specs/truth/features/`，不複製到 `e2e/`。
 
 | 層級 | 工具 | 範圍 |
 |------|------|------|
@@ -173,7 +175,7 @@
 | 前端 BDD 測試 | `@cucumber/cucumber@^11.0.0` ＋ `playwright@^1.49.0`，`.feature` 使用 `# language: zh-TW` 關鍵字（假設／當／那麼）；無障礙掃描 `@axe-core/playwright@^4.10.0` | frontend 端點的 feature；主頁、相簿頁、燈箱、匯入對話框零嚴重違規 |
 | 效能量測 | 自寫的 Node 腳本（以 `fetch` 量測 p95／p99）；Playwright 以 `PerformanceObserver` 量測 LCP／CLS | 10,000 張照片的種子資料 |
 
-- **理由**：後端與前端端點的 feature 都由 Cucumber 直接執行，讓規格與測試一一對應，也只需維護一套步驟執行環境。
+- **理由**：後端與前端端點的 feature 都由 Cucumber 直接從 `specs/truth/features/` 執行，讓規格與測試一一對應，也只需維護一套步驟執行環境；以 `paths` 與 `import` 分開指定，測試程式不會混進規格資料夾。
 - **確定性**：每個測試前都會清空資料表；測試用照片 fixture（含／不含 EXIF、重複檔、非圖片檔）存放在 repo 內；
   不依賴外部網路。
 - **考慮過的替代方案**：後端單元測試（node:test）與前端單元測試（vitest、jsdom）不對應端點資料夾，下游不會為它們產生 feature 與任務，因此不規劃；

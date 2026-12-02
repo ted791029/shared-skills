@@ -1,11 +1,6 @@
 {
- "base": ".",
- "blueprint": "ood-{{topic_slug}}-v{{version_number}}.puml",
- "model_out": "ood-{{topic_slug}}-v{{version_number}}-architecture-model.iuml",
- "views_out": "ood-{{topic_slug}}-v{{version_number}}-architecture.puml",
- "view_prefix": "ood-{{topic_slug}}-v{{version_number}}-architecture",
- "title_prefix": "{{topic_name}} 的軟體架構（總版本 v{{version_number}}）",
- "overview_title": "模組總覽（Ⓓ 第 {{round_number}} 輪）",
+ "base": "../..",
+ "main": "ood-{{topic_slug}}.puml",
  "modules": [
   {
    "id": "{{core_module_id}}",
@@ -21,10 +16,6 @@
    "desc": "{{module_description}}",
    "classes": [
     "{{class_name}}"
-   ],
-   "nodesep": "{{node_separation}}",
-   "layout": [
-    "{{upper_class}} -[hidden]down- {{lower_class}}"
    ]
   }
  ],
@@ -33,39 +24,6 @@
  },
  "extra_relations": [
   "{{supplier_class}} <.[#gray]. {{client_class}} : {{dependency_meaning}} [Ⓓ]"
- ],
- "model_header": [
-  "Ⓓ 第 {{round_number}} 輪：{{topic_name}} 的模型檔（唯一的定義來源），由 ood-{{topic_slug}}-v{{version_number}}-architecture.puml 的各張檢視以 !includesub 引進",
-  "產生方式：由 gen_architecture.py 依 ood-{{topic_slug}}-v{{version_number}}-architecture.json 產生；要改內容，改藍圖或設定檔後重新產生，不要直接改本檔",
-  "內容照搬 ood-{{topic_slug}}-v{{version_number}}.puml（總版本 v{{version_number}}）：類別、成員、關係、標籤、行為附註都相同；只拿掉了版面用的隱藏線",
-  "本檔新增（標 [Ⓓ]）：{{extra_relations_summary}}",
-  "分段：",
-  "  C_<類別>：類別的完整定義（成員）；D_<類別>：只有宣告（stereotype、顏色），給鄰近模組用；N_<類別>：該類別的附註",
-  "  R_<模組>_<模組>：兩端落在這兩個模組的關聯（含 note on link）；每條關聯只出現在一段，所以只定義一次",
-  "模組：{{module_id_list}}",
-  "檢查：檢視引進的關聯段裡用到的類別，都要由 C_ 或 D_ 引進；否則 PlantUML 會自動生出一個空的類別"
- ],
- "views_header": [
-  "Ⓓ 軟體架構設計 第 {{round_number}} 輪：{{views_summary}}",
-  "版本：總版本 v{{version_number}}（ood-{{topic_slug}}-v{{version_number}}.puml）分進模組的樣子；Ⓓ 不產生新的版號",
-  "檔案：一個模型檔 ood-{{topic_slug}}-v{{version_number}}-architecture-model.iuml（唯一的定義來源，照搬 ood-{{topic_slug}}-v{{version_number}}.puml），加上本檔的 {{view_count}} 張檢視",
-  "產生方式：由 gen_architecture.py 依 ood-{{topic_slug}}-v{{version_number}}-architecture.json 產生；要改內容，改藍圖或設定檔後重新產生，不要直接改本檔",
-  "  第 1 張是總覽：只畫模組與模組之間的依賴（UML 的 package diagram，對應思路圖 Ⓓ 的四層圖）",
-  "  第 2–{{last_view_number}} 張每個模組一張：本模組的類別（含成員、附註）、本模組往外的依賴，以及這些依賴另一端的類別",
-  "    只畫往外的依賴：誰依賴本模組，畫在依賴者那一張。所以每條關聯只出現在一張圖上；",
-  "    Level 0 那一張沒有任何插件，正好看出核心不依賴插件",
-  "    鄰近模組的類別只引進宣告（不含成員、附註），仍畫在自己的模組框裡",
-  "    本模組的附註在模組框裡面引進，框才會把附註包進去，left／right 也照模型檔的寫法排",
-  "  {{layout_note}}",
-  "  作法依據：先畫模組總覽，再為每個模組畫一張類別圖（Agile Modeling、UML Distilled 的 package diagram 用法）；",
-  "    PlantUML 以 !includesub 分段引進，關聯只在模型檔定義一次。PlantUML 1.2021.00 的 remove * / restore 會畫出空白，所以不用 $tag 篩選",
-  "  IDE 預覽：游標停在哪一組 @startuml … @enduml，就顯示哪一張",
-  "紀錄：ood-{{topic_slug}}-architecture.md 的「第 {{round_number}} 輪」（變因表、移除判斷點、插件之間的依賴、單向依賴、方針模擬、仍存在的耦合）",
-  "作法：Ⓓ 分模組不找衝突，只用思路圖 Ⓓ 的兩個策略（封裝變化、單向依賴），再加上移除判斷點：",
-  "  把插件中需求會刪除的類別拿掉，其他程式碼都不用改；插件之間可以依賴抽象，也可以依賴穩定的具體類別",
-  "  （需求不會修改或刪除的類別），但依賴方向要朝穩定的一方，而且不能有循環（根據：DIP 的例外、SDP）",
-  "{{unsplit_levels_reason}}",
-  "類別名稱左邊的圓形標記：I＝介面、A＝抽象類別、C＝類別；顏色沿用底圖：{{color_legend}}"
  ],
  "overview": {
   "lines": [

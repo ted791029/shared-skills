@@ -2,12 +2,14 @@
 # requires-python = ">=3.10"
 # dependencies = []
 # ///
-"""列出 Ⓓ 要檢查的依賴：解析最新的總版本（設計藍圖）的類別、線與附註，列出每條線的依賴方向（誰依賴誰），
+"""列出 Ⓓ 要檢查的依賴：解析主圖 ood-<主題>.puml 的類別、線與附註，列出每條線的依賴方向（誰依賴誰），
 以及行為附註裡提到別的類別、兩者之間還沒有線的依賴候選；給 --config 時，依架構設定檔的模組表另列跨模組的依賴、
 Level 0 依賴插件的發現類型（依賴判準 Rule 5：用到的一方照 Form 畫的 → Ⓓ-3；要建立具體類別 → Ⓓ-4；其餘 → Ⓓ-2）、
 模組之間的循環、插件之間依賴的被依賴類別是不是具體類別，以及每組模組配對的依賴者（pair_owner）。
+依賴一律掃整張主圖（單向依賴要看全圖）；給 --base 時另列和那一版快照相比改過的類別（新增、刪除，或宣告、成員、線、附註有變），
+重做時只重判這些類別與上一輪沒解決的發現指到的類別（紀錄判準 Rule 1）。
 照 Form 畫的元素依線的 C# 標籤、類別的 «C# 角色» 與 Ⓒ 後半對照表的「領域元素」欄判斷，解析方式與 ood-refine 的 refine_scope.py 相同（複製，不跨 skill 引用）。
-認不得的行列在 warnings。"""
+主圖有認不得的行，或各腳本（含本 skill 的 gen_mermaid.py）讀法不一致的寫法（例如單行類別沒寫 { }）時，列出行號與改法並以 1 結束。"""
 
 import argparse
 import json
@@ -36,6 +38,57 @@ CARD = re.compile(r"C\d+")
 MEMBER_LINE = re.compile(r"^\s*(\w+)：")
 BACKTICK = re.compile(r"`([^`]+)`")
 ROUND_REF = re.compile(r"R\d+")
+
+
+# ---------- 寫法檢查：只收各 OOD skill 的腳本與本 skill 的 gen_mermaid.py 都讀得到的寫法（各 skill 各帶一份，內容相同） ----------
+
+STRICT_CLASS = re.compile(r"^(abstract\s+class|class|interface|enum)\s+[A-Za-z_]\w*(?:\s*<<[^>]*>>)*\s*(?:#[0-9A-Fa-f]{6})?\s*\{$")
+CLASS_START = re.compile(r"^(abstract\s+class|class|interface|enum)\b")
+STRICT_RELATION = re.compile(
+    r'^[A-Za-z_]\w*\s+(?:"[^"]*"\s+)?\S*?(?:--|\.\.|-\[[^\]]*\]-)\S*\s+(?:"[^"]*"\s+)?[A-Za-z_]\w*\s*(?::\s*.*)?$')
+SINGLE_LINE_NOTE = re.compile(r"^note\s+(?:(?:left|right|top|bottom)\s+(?:of\s+\w+(?:::\w+)?|on\s+link)|on\s+link)\s*:(?!:)\s*\S")
+
+
+def syntax_errors(lines: list[str]) -> list[str]:
+    """回傳主圖中各腳本讀法會不一致的寫法（每則寫出行號、原文與改法）；沒有時回傳空串列。"""
+    errors, block, note = [], None, None
+    for number, raw in enumerate(lines, 1):
+        line = raw.strip()
+        if note is not None:
+            note = None if line == "end note" else note
+            continue
+        if block is not None:
+            block = None if line == "}" else block
+            continue
+        if not line or line.startswith("'"):
+            continue
+        if CLASS_START.match(line):
+            if STRICT_CLASS.match(line):
+                block = number
+            else:
+                errors.append(f"第 {number} 行「{line}」：類別宣告要寫成「class 名稱 <<…>> #顏色 {{」，成員逐行寫，"
+                              "最後一行只有「}」；沒有成員也要寫「{」與「}」兩行，不寫單行類別")
+            continue
+        if re.match(r"^note\s+as\s+\w+\s*$", line):
+            errors.append(f"第 {number} 行「{line}」：不用浮動附註，附註要掛在類別、操作或線上（note … of 類別、note … of 類別::操作、note on link）")
+            note = number
+            continue
+        if line.startswith("note"):
+            single = bool(SINGLE_LINE_NOTE.match(line))
+            spaced = bool(re.search(r"\s:\s", line)) or " as " in line
+            if single and not spaced:
+                errors.append(f"第 {number} 行「{line}」：單行附註的冒號前後都要有空白，寫成「note … of 類別 : 內容」")
+            elif not single and not spaced:
+                note = number
+            continue
+        if RELATION.match(line) and "[hidden]" not in line and not STRICT_RELATION.match(line):
+            errors.append(f"第 {number} 行「{line}」：線要寫成「A \"多重性\" --> \"多重性\" B : 標籤」，箭頭前後留空白，"
+                          "箭頭含 --、.. 或 -[顏色]-（不寫單一的 -> 或 .>）")
+    if block is not None:
+        errors.append(f"第 {block} 行開始的類別沒有以單獨一行的「}}」結束")
+    if note is not None:
+        errors.append(f"第 {note} 行開始的附註沒有以「end note」結束")
+    return errors
 
 
 def source_tokens(text: str) -> list[str]:
@@ -169,6 +222,7 @@ def parse_blueprint(path: Path) -> dict:
             continue
         if line and not DIRECTIVE.match(line):
             model["unparsed"].append(line)
+    model["errors"] = syntax_errors(lines) + [f"認不得的行「{line}」：改成類別、成員、線或附註的寫法" for line in model["unparsed"]]
     return model
 
 
@@ -307,6 +361,11 @@ LEVEL0_CREATE = "Ⓓ-4"
 LEVEL0_USE = "Ⓓ-2"
 CREATE_WORDS = ("建立", "<<create>>", "«create»")
 CONCRETE_KINDS = ("class",)
+# 檔名約定（ooad 版本判準 Rule 1、3）：主圖不帶版號；快照在 ood-<主題>-history/主圖/；Ⓓ 的產出在 ood-<主題>-history/局部圖/
+MAIN_RE = re.compile(r"^ood-(.+)\.puml$")
+MAIN_VERSIONED = re.compile(r"^ood-.+-v\d+\.puml$")
+SNAPSHOT_RE = re.compile(r"^v(\d+)-(起點|OOA|B|C後)-第(\d+)輪\.puml$")
+LOCAL_RE = re.compile(r"^v(\d+)-(C前|D)-第(\d+)輪-(.+)$")
 
 
 class InputError(Exception):
@@ -398,7 +457,7 @@ def dependencies(model: dict, config: dict | None) -> list[dict]:
     for relation in all_relations(model, config):
         for client, supplier in dependency_pairs(relation):
             found.append({"client": client, "supplier": supplier, "line": relation["text"],
-                          "drawn_by": "Ⓓ" if relation["extra"] else "藍圖", "relation": relation})
+                          "drawn_by": "Ⓓ" if relation["extra"] else "主圖", "relation": relation})
     return found
 
 
@@ -504,9 +563,9 @@ def analyze(model: dict, config: dict | None, mapping: dict | None) -> dict:
     if not config:
         return result
     mod_of, order, cores = config["mod_of"], config["order"], set(config["level0s"])
-    blueprint_classes = set(model["classes"])
-    result["unassigned"] = sorted(blueprint_classes - set(mod_of))
-    result["not_in_blueprint"] = sorted(set(mod_of) - blueprint_classes)
+    main_classes = set(model["classes"])
+    result["unassigned"] = sorted(main_classes - set(mod_of))
+    result["not_in_main"] = sorted(set(mod_of) - main_classes)
     result["duplicated"] = config["duplicated"]
     for item in result["classes"]:
         item["module"] = mod_of.get(item["name"])
@@ -556,16 +615,44 @@ def analyze(model: dict, config: dict | None, mapping: dict | None) -> dict:
     return result
 
 
-def load_inputs(blueprint: str, config_path: str | None, mapping_path: str | None) -> tuple[dict, dict | None, dict | None]:
-    path = Path(blueprint)
+def class_signature(model: dict, name: str) -> dict[str, list[str]]:
+    """一個類別比對用的內容：宣告、成員、碰到它的線（含線上的附註）、它的類別附註與操作附註。"""
+    cls = model["classes"][name]
+    lines = [r["text"] + ("\n" + r["note"] if r.get("note") else "") for r in model["relations"]
+             if not r["hidden"] and name in (r["src"], r["dst"])]
+    notes = model["class_notes"].get(name, []) + [t for (c, _), items in model["op_notes"].items() if c == name for t in items]
+    return {"宣告": [cls["header_line"]], "成員": sorted(info["decl"] for info in cls["members"].values()) + cls["values"],
+            "線": sorted(lines), "附註": sorted(notes)}
+
+
+def changed_classes(model: dict, base: dict) -> dict:
+    """和 --base 那一版快照相比改過的類別：新增、刪除，或宣告、成員、線、附註有變。刪除的類別不在主圖上，碰到它的類別因線有變列進 changed。"""
+    added = [name for name in model["classes"] if name not in base["classes"]]
+    removed = [name for name in base["classes"] if name not in model["classes"]]
+    changed = []
+    for name in model["classes"]:
+        if name in base["classes"]:
+            now, before = class_signature(model, name), class_signature(base, name)
+            what = [part for part in now if now[part] != before[part]]
+            if what:
+                changed.append({"name": name, "what": what})
+    return {"added": added, "removed": removed, "changed": changed,
+            "classes": sorted(added + [item["name"] for item in changed])}
+
+
+def load_inputs(main_path: str, config_path: str | None, mapping_path: str | None) -> tuple[dict, dict | None, dict | None]:
+    path = Path(main_path)
     if not path.is_file():
-        raise InputError(f"錯誤：找不到藍圖 {path}。請傳入最新的總版本 ood-<主題>-v<n>.puml 的路徑。")
+        raise InputError(f"錯誤：找不到主圖 {path}。請傳入需求檔旁的 ood-<主題>.puml 的路徑。")
     model = parse_blueprint(path)
+    if model["errors"]:
+        raise InputError(f"錯誤：主圖 {path} 有各腳本讀法不一致的寫法，照下列改法修正後再執行（Ⓓ 不改主圖，寫成本步的發現交回產生它的步驟）：\n  "
+                         + "\n  ".join(model["errors"]))
     config = None
     if config_path:
         cpath = Path(config_path)
         if not cpath.is_file():
-            raise InputError(f"錯誤：找不到設定檔 {cpath}。請傳入 ood-<主題>-v<n>-architecture.json 的路徑。")
+            raise InputError(f"錯誤：找不到設定檔 {cpath}。請傳入 ood-<主題>-history/局部圖/v<n>-D-第<輪>輪-architecture.json 的路徑。")
         config = load_config(cpath)
     mapping = None
     if mapping_path:
@@ -577,10 +664,12 @@ def load_inputs(blueprint: str, config_path: str | None, mapping_path: str | Non
 
 
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="列出 Ⓓ 要檢查的依賴：線的依賴方向、附註裡的依賴候選；給 --config 時另列跨模組依賴、Level 0 依賴插件的發現類型與模組之間的循環。")
-    parser.add_argument("blueprint", help="最新的總版本 ood-<主題>-v<n>.puml")
-    parser.add_argument("--config", help="架構設定檔 ood-<主題>-v<n>-architecture.json；給了才分模組列出跨模組的依賴")
-    parser.add_argument("--mapping", help="Ⓒ 後半的對照表 ood-<主題>-form.md；判斷用到的一方是不是照 Form 畫的，藍圖有 C# 標記時建議傳入")
+    parser = argparse.ArgumentParser(description="列出 Ⓓ 要檢查的依賴：線的依賴方向、附註裡的依賴候選；給 --config 時另列跨模組依賴、Level 0 依賴插件的發現類型與模組之間的循環；給 --base 時另列和那一版快照相比改過的類別。")
+    parser.add_argument("main", help="主圖 ood-<主題>.puml（需求檔旁）")
+    parser.add_argument("--config", help="架構設定檔 ood-<主題>-history/局部圖/v<n>-D-第<輪>輪-architecture.json；給了才分模組列出跨模組的依賴")
+    parser.add_argument("--mapping", help="Ⓒ 後半的對照表 ood-<主題>-form.md；判斷用到的一方是不是照 Form 畫的，主圖有 C# 標記時建議傳入")
+    parser.add_argument("--base", help="重做時給：Ⓓ 上一次看的那一版快照 ood-<主題>-history/主圖/v<k>-<步驟>-第<輪>輪.puml；"
+                                       "另列和它相比改過的類別（changed_since_base）。第 1 輪不給")
     return parser.parse_args()
 
 
@@ -589,20 +678,38 @@ def main() -> int:
     sys.stderr.reconfigure(encoding="utf-8")
     args = parse_args()
     try:
-        model, config, mapping = load_inputs(args.blueprint, args.config, args.mapping)
+        model, config, mapping = load_inputs(args.main, args.config, args.mapping)
     except InputError as error:
         print(str(error), file=sys.stderr)
         return 1
+    warnings = []
+    if MAIN_VERSIONED.match(Path(args.main).name):
+        warnings.append(f"{Path(args.main).name} 帶有版號：主圖是不帶版本的 ood-<主題>.puml，快照在 ood-<主題>-history/主圖/")
+    changed = None
+    if args.base:
+        base_path = Path(args.base)
+        if not base_path.is_file():
+            print(f"錯誤：找不到 --base 快照 {base_path}。請傳入 Ⓓ 上一次看的那一版 ood-<主題>-history/主圖/v<k>-<步驟>-第<輪>輪.puml；"
+                  "第 1 輪不給 --base。", file=sys.stderr)
+            return 1
+        if not SNAPSHOT_RE.match(base_path.name):
+            warnings.append(f"--base {base_path.name} 不是快照的檔名 v<n>-<起點|OOA|B|C後>-第<輪>輪.puml：確認傳的是 ood-<主題>-history/主圖/ 裡的那一版")
+        changed = {"base": str(base_path), **changed_classes(model, parse_blueprint(base_path))}
+        if not changed["classes"] and not changed["removed"]:
+            warnings.append("主圖和 --base 相同，沒有改過的類別：範圍只有上一輪沒解決的發現指到的類別，或依重做的原因定")
     result = analyze(model, config, mapping)
-    warnings = [f"藍圖有認不得的行，依賴可能漏列，請確認 PlantUML 寫法：{line}" for line in model["unparsed"]]
     if config and mapping is None and has_cards(model) and result["level0_to_plugin"]:
-        warnings.append("藍圖有 C# 標記，但沒有給 --mapping：Level 0 依賴插件的發現類型只依線的標籤與類別的 «C#» 判斷，請傳入對照表再列一次")
+        warnings.append("主圖有 C# 標記，但沒有給 --mapping：Level 0 依賴插件的發現類型只依線的標籤與類別的 «C#» 判斷，請傳入對照表再列一次")
     for warning in warnings:
         print(warning, file=sys.stderr)
-    print(f"{len(result['classes'])} 個類別、{len(result['dependencies'])} 條依賴、{len(result['note_candidates'])} 個附註裡的依賴候選",
-          file=sys.stderr)
-    print(json.dumps({"blueprint": args.blueprint, "config": args.config, **result, "warnings": warnings},
-                     ensure_ascii=False, indent=2))
+    summary = f"{len(result['classes'])} 個類別、{len(result['dependencies'])} 條依賴、{len(result['note_candidates'])} 個附註裡的依賴候選"
+    if changed is not None:
+        summary += f"；和 --base 相比改過 {len(changed['classes'])} 個類別、刪除 {len(changed['removed'])} 個"
+    print(summary, file=sys.stderr)
+    output = {"main": args.main, "config": args.config, **result}
+    if changed is not None:
+        output["changed_since_base"] = changed
+    print(json.dumps({**output, "warnings": warnings}, ensure_ascii=False, indent=2))
     return 0
 
 

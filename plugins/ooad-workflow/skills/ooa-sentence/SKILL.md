@@ -1,17 +1,18 @@
 ---
 name: ooa-sentence
-description: ooa 逐句委派，要對需求中的一句話（含重跑時送回的句子）依物件導向分析（OOA）詳細思路圖萃取點與線並寫入本句紀錄時使用此 skill。整份需求的前處理、重跑範圍的界定、最終模型的彙整與檢查交由 ooa。
+description: ooa 逐句委派，要對需求中的一句話（含重跑時送回的句子）依物件導向分析（OOA）詳細思路圖萃取點與線並寫入本句紀錄時使用此 skill。整份需求的前處理、重跑範圍的界定、主圖的彙整與檢查交由 ooa。
 ---
 
 ## SOP
 
 ### Phase 1 --- 點的萃取
 
-1. THINK 依 [詞彙辨識判準](rules/詞彙辨識判準.md) 與 [OOA 詳細思路圖](../ooa/rules/baselines/ooa-詳細思路圖.md) 辨識本句中具特定意義的詞彙。
-2. THINK 依 [實體判準](rules/實體判準.md) 判斷每個詞彙是實體、描述實體特徵的值，或兩者皆非。
-3. THINK 依 [類別判準](rules/類別判準.md) 與 [OOA 詳細思路圖](../ooa/rules/baselines/ooa-詳細思路圖.md) 為每個實體開新類別或開新物件並歸類。
-4. THINK 依 [屬性判準](rules/屬性判準.md) 為每個描述實體特徵的值開新屬性。
-5. THINK 依 [結構行為侷限判準](rules/結構行為侷限判準.md) 與 [OOA 詳細思路圖](../ooa/rules/baselines/ooa-詳細思路圖.md) 把其餘詞彙與相關描述區分為職責、行為、侷限或互動。
+1. READ 讀取委派交代的本批句子、附上的被引用句原文與命名對照 `ooa-<主題>.names.md`；重跑時另讀 `ooa-<主題>.md` 的既有紀錄。
+2. THINK 依 [詞彙辨識判準](rules/詞彙辨識判準.md) 與 [OOA 詳細思路圖](../ooa/rules/baselines/ooa-詳細思路圖.md) 依句號順序辨識每一句中具特定意義的詞彙，並為有兩種讀法的地方判斷預設讀法。
+3. THINK 依 [實體判準](rules/實體判準.md) 判斷每個詞彙是實體、描述實體特徵的值，或兩者皆非。
+4. THINK 依 [類別判準](rules/類別判準.md) 與 [OOA 詳細思路圖](../ooa/rules/baselines/ooa-詳細思路圖.md) 為每個實體開新類別或開新物件並歸類。
+5. THINK 依 [屬性判準](rules/屬性判準.md) 為每個描述實體特徵的值開新屬性。
+6. THINK 依 [結構行為侷限判準](rules/結構行為侷限判準.md) 與 [OOA 詳細思路圖](../ooa/rules/baselines/ooa-詳細思路圖.md) 把其餘詞彙與相關描述區分為職責、行為、侷限或互動。
 
 ### Phase 2 --- 線的萃取
 
@@ -23,5 +24,10 @@ description: ooa 逐句委派，要對需求中的一句話（含重跑時送回
 
 ### Phase 3 --- 寫入紀錄
 
-1. WRITE 依 [紀錄撰寫判準](rules/紀錄撰寫判準.md) 與 [OOA 詳細思路圖](../ooa/rules/baselines/ooa-詳細思路圖.md) 與 [ooa-analysis.md](../ooa/templates/ooa-analysis.md) 與 [ooa-analysis.example.md](../ooa/templates/ooa-analysis.example.md) 在 `ooa-<主題>.md` 寫入本句紀錄。
-2. WRITE 回報本句新增的點、線、待確認問題與寫入的位置。
+1. WRITE 依 [紀錄撰寫判準](rules/紀錄撰寫判準.md) 與 [OOA 詳細思路圖](../ooa/rules/baselines/ooa-詳細思路圖.md) 與 [ooa-analysis.md](../ooa/templates/ooa-analysis.md) 與 [ooa-analysis.example.md](../ooa/templates/ooa-analysis.example.md) 在委派交代指定的檔案寫入本批每一句的紀錄：第一次萃取寫入片段檔 `ooa-<主題>.part-<k>.md`，重跑時直接寫入 `ooa-<主題>.md`。
+
+### Phase 4 --- 檢查與回報
+
+1. DELEGATE 依 [check_ooa.py](../ooa/scripts/check_ooa.py) 與 [腳本執行規範](../ooa/rules/script-執行規範.md) 以委派交代的 `--partial` 範圍與命名對照檢查片段檔，以腳本的輸出為準，不讀腳本原始碼；重跑時跳過，由 ooa 檢查整份紀錄。
+2. WRITE 修正檢查發現的問題後回到 Step 1，直到檢查通過。
+3. WRITE 回報寫入的檔案、每句新增的點與線、待確認問題（Q#、狀態、問題、預設、另一個答案會改什麼）、推論前提與檢查輸出的跨批補充列。

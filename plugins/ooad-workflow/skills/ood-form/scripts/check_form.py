@@ -2,10 +2,13 @@
 # requires-python = ">=3.10"
 # dependencies = []
 # ///
-"""檢查 Ⓒ 後半的新版設計藍圖與對照表：«C# 角色» 都在 Form 裡、種類與顏色和卡上相同、卡上的關係都畫出來、
-抽象操作與預設行為照卡、Context 只認得抽象、和底圖相比的每個改動都被本輪的 C# 涵蓋且舊標籤保留、
-抽象角色與 Context 的操作都有附註、版次沿革與檔頭、對照表的識別字格式與涵蓋、對照表的輪次結構，
-以及藍圖每一行都認得、PlantUML 能編譯且寬度在 4096 像素以內（轉檔只到暫存目錄）。
+"""檢查 Ⓒ 後半改過的主圖與對照表（--base 是本輪開始時的最新一版快照，當作改之前）：«C# 角色» 都在 Form 裡、種類與顏色和卡上相同
+（例外寫在對照表本輪「本輪改了什麼」的「和卡上不同」）、卡上的關係都畫出來、
+抽象操作與預設行為照卡（兼任而成為另一張卡樣板方法的抽象操作可改為一般操作，「本輪改了什麼」要寫明）、Context 只認得抽象、
+和快照相比的每個改動都被本輪的 C# 涵蓋且舊標籤保留（線的一端改指到別的類別、或兩端都還在而刪除的線，對照表或「本輪改了什麼」以反引號寫出那條線即算涵蓋）、抽象角色與 Context 的操作都有附註、主圖的名稱不帶版本且檔頭不寫版次沿革、
+對照表的識別字格式與涵蓋、對照表的輪次結構（沒有改圖的輪次不要求 C# 表；含節首的版號、「本輪改了什麼」每個 C# 一行、設計決定每列五欄都寫），
+以及主圖每一行都認得且寫法各腳本讀得一致（例如單行類別沒寫 { } 會報錯）、PlantUML 語法正確（只做語法檢查，不轉檔、不量寬度：
+看圖用的是 ood-architecture 每一輪產生的 Mermaid 圖，使用者補充，2026-12-01）。同一個 C# 有兩張卡都有同名角色時，依對照表裡該類別寫在哪張卡的表分辨，分辨不出來時報錯。
 只比到受檢的那一輪：本輪的 C# 取自對照表第 n 輪的節，之後的節不看。Form 取自本 skill 的 rules/baselines/forms/。
 找不到 PlantUML 時編譯檢查標未驗證、ok 為 false；加 --allow-unverified 時不阻擋 ok，輸出仍標未驗證。
 每則問題括號裡的「<判準> Rule n」指向本 skill rules/ 底下的判準。"""
@@ -17,16 +20,18 @@ import re
 import shutil
 import subprocess
 import sys
-import tempfile
 from pathlib import Path
 
 sys.dont_write_bytecode = True
 
 FORMS_DIR = Path(__file__).resolve().parent.parent / "rules" / "baselines" / "forms"
-MAX_WIDTH = 4096
 MAPPING_COLUMNS = ["卡上角色", "領域元素", "和 Form 不同之處", "卡上沒有、為了需求保留的"]
 FINDING_HEADING = "### 本步的發現"
 FINDING_COLUMNS = ["發現", "發現類型"]
+# 每一輪在本步的發現之前的兩張表（依據與發現判準 Rule 2、Rule 6）
+EXTRA_TABLES = {"設計決定": ["要決定的事", "原文", "決定與理由", "另一種做法會改什麼", "回到哪一步"], "推論前提": ["前提", "用在哪裡"]}
+# 設計決定的「回到哪一步」只能寫這五步之一（form-mapping 樣板；ooad 的審查摘要照這一欄找回頭路）
+RETURN_STEPS = ("OOA", "Ⓑ", "Ⓒ 前半", "Ⓒ 後半", "Ⓓ")
 # 本 skill 的發現類型代碼（取自 ooad 出口表的「發現」欄；依據與發現判準 Rule 3，改代碼時兩處一起改）
 FINDING_CODES = {
     "Ⓒ後-1": "圖改完",
@@ -35,9 +40,15 @@ FINDING_CODES = {
     "分流-7": "卡上的角色找不到對應，或兩張卡互相抵觸到沒辦法都照卡",
 }
 NO_NEW_VERSION_CODES = ("Ⓒ後-2", "分流-7")
+NO_CHANGE = "沒有改圖"
+CHANGES_HEADING = "本輪改了什麼"
+MAIN_RE = re.compile(r"^ood-(.+)\.puml$")
+SNAPSHOT_RE = re.compile(r"^v(\d+)-(起點|OOA|B|C後)-第(\d+)輪\.puml$")
 GREEN, YELLOW, BLUE = "#CCFFCC", "#FFFFCC", "#CCFFFF"
+# 樣板方法在 Form 裡的位置：Form 檔、角色、操作（套用判準 Rule 4 的兼任副作用）
+TEMPLATE_FORM, TEMPLATE_ROLE, TEMPLATE_MEMBER = "template-method.puml", "AbstractClass", "templateMethod"
 
-# ---------- 藍圖解析：和 ood-refine 的 refine_scope.py 同一套寫法（各 skill 各帶一份） ----------
+# ---------- 主圖解析：和 ood-refine 的 refine_scope.py 同一套寫法（各 skill 各帶一份） ----------
 
 CLASS_HEADER = re.compile(r"^(abstract\s+class|class|interface|enum)\s+(\w+)\b(.*?)(\{)?\s*$")
 STEREOTYPE = re.compile(r"<<(.+?)>>")
@@ -59,6 +70,57 @@ MEMBER_LINE = re.compile(r"^\s*(\w+)：")
 BACKTICK = re.compile(r"`([^`]+)`")
 COLOR = re.compile(r"#[0-9A-Fa-f]{6}\b")
 ROLE_STEREO = re.compile(r"^((?:C\d+\s*[、,]\s*)*C\d+)\s+(.+)$")
+
+
+# ---------- 寫法檢查：只收各 OOD skill 的腳本與 ood-architecture 的 gen_mermaid.py 都讀得到的寫法（各 skill 各帶一份，內容相同） ----------
+
+STRICT_CLASS = re.compile(r"^(abstract\s+class|class|interface|enum)\s+[A-Za-z_]\w*(?:\s*<<[^>]*>>)*\s*(?:#[0-9A-Fa-f]{6})?\s*\{$")
+CLASS_START = re.compile(r"^(abstract\s+class|class|interface|enum)\b")
+STRICT_RELATION = re.compile(
+    r'^[A-Za-z_]\w*\s+(?:"[^"]*"\s+)?\S*?(?:--|\.\.|-\[[^\]]*\]-)\S*\s+(?:"[^"]*"\s+)?[A-Za-z_]\w*\s*(?::\s*.*)?$')
+SINGLE_LINE_NOTE = re.compile(r"^note\s+(?:(?:left|right|top|bottom)\s+(?:of\s+\w+(?:::\w+)?|on\s+link)|on\s+link)\s*:(?!:)\s*\S")
+
+
+def syntax_errors(lines: list[str]) -> list[str]:
+    """回傳主圖中各腳本讀法會不一致的寫法（每則寫出行號、原文與改法）；沒有時回傳空串列。"""
+    errors, block, note = [], None, None
+    for number, raw in enumerate(lines, 1):
+        line = raw.strip()
+        if note is not None:
+            note = None if line == "end note" else note
+            continue
+        if block is not None:
+            block = None if line == "}" else block
+            continue
+        if not line or line.startswith("'"):
+            continue
+        if CLASS_START.match(line):
+            if STRICT_CLASS.match(line):
+                block = number
+            else:
+                errors.append(f"第 {number} 行「{line}」：類別宣告要寫成「class 名稱 <<…>> #顏色 {{」，成員逐行寫，"
+                              "最後一行只有「}」；沒有成員也要寫「{」與「}」兩行，不寫單行類別")
+            continue
+        if re.match(r"^note\s+as\s+\w+\s*$", line):
+            errors.append(f"第 {number} 行「{line}」：不用浮動附註，附註要掛在類別、操作或線上（note … of 類別、note … of 類別::操作、note on link）")
+            note = number
+            continue
+        if line.startswith("note"):
+            single = bool(SINGLE_LINE_NOTE.match(line))
+            spaced = bool(re.search(r"\s:\s", line)) or " as " in line
+            if single and not spaced:
+                errors.append(f"第 {number} 行「{line}」：單行附註的冒號前後都要有空白，寫成「note … of 類別 : 內容」")
+            elif not single and not spaced:
+                note = number
+            continue
+        if RELATION.match(line) and "[hidden]" not in line and not STRICT_RELATION.match(line):
+            errors.append(f"第 {number} 行「{line}」：線要寫成「A \"多重性\" --> \"多重性\" B : 標籤」，箭頭前後留空白，"
+                          "箭頭含 --、.. 或 -[顏色]-（不寫單一的 -> 或 .>）")
+    if block is not None:
+        errors.append(f"第 {block} 行開始的類別沒有以單獨一行的「}}」結束")
+    if note is not None:
+        errors.append(f"第 {note} 行開始的附註沒有以「end note」結束")
+    return errors
 
 
 def source_tokens(text: str) -> list[str]:
@@ -169,6 +231,7 @@ def parse_blueprint(path: Path) -> dict:
             continue
         if line and not DIRECTIVE.match(line):
             model["unparsed"].append(line)
+    model["errors"] = syntax_errors(lines) + [f"認不得的行「{line}」：改成類別、成員、線或附註的寫法" for line in model["unparsed"]]
     return model
 
 
@@ -465,21 +528,30 @@ def split_cells(line: str) -> list[str]:
 
 
 def parse_record(path: Path) -> list[dict]:
-    rounds, current, table, in_exit = [], None, None, False
+    rounds, current, table, in_exit, in_changes = [], None, None, False, False
     for raw in path.read_text(encoding="utf-8").splitlines():
         line = raw.strip()
         if match := SECTION.match(line):
-            current = {"number": int(match.group(1)), "bullets": [], "tables": [], "exit": None, "texts": []}
+            current = {"number": int(match.group(1)), "bullets": [], "tables": [], "exit": None, "texts": [], "extra": {},
+                       "h3": [], "changes": []}
             rounds.append(current)
-            table, in_exit = None, False
+            table, in_exit, extra, in_changes = None, False, None, False
             continue
         if current is None:
             continue
         if line.startswith("### "):
-            table = None
+            table, extra = None, None
+            current["h3"].append(line[4:].strip())
+            in_changes = line[4:].strip() == CHANGES_HEADING
             in_exit = line == FINDING_HEADING
             if in_exit:
                 current["exit"] = {"columns": None, "rows": []}
+            elif line[4:].strip() in EXTRA_TABLES:
+                extra = current["extra"].setdefault(line[4:].strip(), [])
+            continue
+        if extra is not None:
+            if line.startswith("|") and not set(line) <= set("|-: "):
+                extra.append(split_cells(line))
             continue
         if in_exit:
             if line.startswith("|"):
@@ -488,6 +560,9 @@ def parse_record(path: Path) -> list[dict]:
                     current["exit"]["columns"] = cells
                 elif not set(line) <= set("|-: "):
                     current["exit"]["rows"].append(cells)
+            continue
+        if in_changes and line.startswith("- "):
+            current["changes"].append(line[2:].strip())
             continue
         if match := BULLET.match(line):
             current["bullets"].append((match.group(1), match.group(2)))
@@ -553,23 +628,49 @@ class Context:
                         self.card_forms[t["card"]].append(forms[f])
         self.index = element_index(model)
         self.base_index = element_index(base) if base else {}
-        self.header_text = "\n".join(model["header"])
+        self.notes = target.get("changes", [])
+        self.notes_text = "\n".join(self.notes)
         self.players = {}
+        self.ambiguous = {}
         for name, cls in model["classes"].items():
             for card, alias in role_stereotypes(cls):
-                role = self.resolve(card, alias)
-                if role:
-                    self.players.setdefault((card, role[0]["file"], role[1]), set()).add(name)
+                for form, role_id in self.resolve_all(card, alias, name):
+                    self.players.setdefault((card, form["file"], role_id), set()).add(name)
         self.rows = [(t, row) for t in target["tables"] for row in t["rows"]]
         self.listed = {i for _, row in self.rows for i in row_domain(row)}
         self.row_text = "\n".join(" ".join(row.values()) for _, row in self.rows)
 
     def resolve(self, card: str, alias: str):
-        for form in self.card_forms.get(card, []):
-            role_id = form["alias"].get(squash(alias))
-            if role_id:
-                return form, role_id
-        return None
+        """«C# 角色» 的角色名在這個 C# 的某張卡上就回傳第一個對到的 (Form, 角色)；只用來判斷角色名對不對。"""
+        found = self.resolve_all(card, alias)
+        return found[0] if found else None
+
+    def resolve_all(self, card: str, alias: str, class_name: str | None = None) -> list[tuple[dict, str]]:
+        """回傳 class_name 標的 «card alias» 對到的 (Form, 角色)。同一個 C# 有兩張卡都有這個角色名時，
+        依對照表裡 class_name 寫在哪張卡的表、卡上角色是這個角色的列來分辨（兩張表都寫就是兩張卡都擔任）；
+        對照表分辨不出來時記進 self.ambiguous，不猜。"""
+        found = [(form, form["alias"][squash(alias)]) for form in self.card_forms.get(card, []) if squash(alias) in form["alias"]]
+        if len(found) <= 1 or class_name is None:
+            return found if class_name is not None else found[:1]
+        listed = [(form, role_id) for form, role_id in found if self.listed_as(class_name, card, form, role_id)]
+        if not listed:
+            self.ambiguous.setdefault((card, squash(alias)), {})[class_name] = [form["file"] for form, _ in found]
+        return listed
+
+    def listed_as(self, class_name: str, card: str, form: dict, role_id: str) -> bool:
+        """對照表裡最近一次寫到這個 C# 的那一輪，form 那張卡的表有沒有一列的卡上角色是 role_id、領域元素有 class_name。"""
+        rounds = [r for r in self.seen if any(t["card"] == card for t in r["tables"])]
+        if not rounds:
+            return False
+        names = {squash(a) for a in form["roles"][role_id]["aliases"]} | {squash(role_id)}
+        for table in rounds[-1]["tables"]:
+            if table["card"] != card or form["file"] not in table["forms"]:
+                continue
+            for row in table["rows"]:
+                items = {squash(item) for item in BACKTICK.findall(row.get("卡上角色", ""))}
+                if items & names and class_name in row_domain(row):
+                    return True
+        return False
 
     def roles_of(self, class_name: str, card: str | None = None) -> list[tuple[str, dict, str]]:
         found = []
@@ -579,22 +680,21 @@ class Context:
         for c, alias in role_stereotypes(cls):
             if card and c != card:
                 continue
-            role = self.resolve(c, alias)
-            if role:
-                found.append((c, role[0], role[1]))
+            found += [(c, form, role_id) for form, role_id in self.resolve_all(c, alias, class_name)]
         return found
 
     def plays(self, class_name: str, card: str, form: dict, role_id: str) -> bool:
         return class_name in self.players.get((card, form["file"], role_id), set())
 
     def header_says(self, name: str) -> bool:
-        return any("和卡上不同" in line and name_in(name, line) for line in self.model["header"])
+        """對照表本輪「本輪改了什麼」有一行同時寫出 name 與「和卡上不同」。"""
+        return any("和卡上不同" in line and name_in(name, line) for line in self.notes)
 
     def documented(self, identifier: str, names: list[str]) -> bool:
         for _, row in self.rows:
             if identifier in row_domain(row) and row_documented(row):
                 return True
-        return any("和卡上不同" in line and all(name_in(n, line) for n in names) for line in self.model["header"])
+        return any("和卡上不同" in line and all(name_in(n, line) for n in names) for line in self.notes)
 
 
 def card_relation_of(rel: dict, form: dict, a_roles: set[str], b_roles: set[str]) -> bool:
@@ -614,16 +714,23 @@ def check_roles(ctx: Context) -> list[str]:
             elif not ctx.resolve(card, alias):
                 names = "、".join(role_label(r) for f in ctx.card_forms[card] for r in f["roles"].values())
                 problems.append(f"{name} 的 «{card} {alias}» 不是 {card} 的 Form 上的角色（命名與追溯判準 Rule 2）；卡上的角色有：{names}")
+            elif name in ctx.ambiguous.get((card, squash(alias)), {}):
+                files = "、".join(ctx.ambiguous[(card, squash(alias))][name])
+                problems.append(f"{name} 標了 «{card} {alias}»，但 {card} 的 {files} 都有角色 {alias}，對照表分不出 {name} 是哪一張卡的 {alias}："
+                                f"在對照表第 {ctx.target['number']} 輪 {card} 那張卡的表裡，把 {name} 寫在卡上角色為 `{alias}` 那一列的領域元素"
+                                "（兩張卡都由它擔任時兩張表都寫）（對照表判準 Rule 3）")
     for card in ctx.cur:
         for form in ctx.card_forms.get(card, []):
             for role_id, role in form["roles"].items():
                 if (card, form["file"], role_id) in ctx.players:
                     continue
+                if any(squash(a) in {key[1] for key in ctx.ambiguous if key[0] == card} for a in role["aliases"] | {role_id}):
+                    continue
                 if any("沒用到" in line and any(name_in(a, squash(line)) for a in role["aliases"] | {squash(role_id)})
-                       for line in ctx.model["header"]):
+                       for line in ctx.notes):
                     continue
                 problems.append(f"{card} 的 Form（{form['file']}）的角色 {role_label(role)} 沒有類別擔任：標上 «{card} {role_label(role)}»（命名與追溯判準 Rule 2），"
-                                "或依套用判準 Rule 2 在檔頭「卡上有但沒用到的」寫出它")
+                                "或依套用判準 Rule 2 在對照表本輪「本輪改了什麼」的「卡上有但沒用到的」寫出它")
     return problems
 
 
@@ -637,14 +744,14 @@ def check_kinds(ctx: Context) -> list[str]:
         for card, form, role_id in here:
             role = form["roles"][role_id]
             if role["kind"] != "actor" and role["kind"] != cls["kind"] and not ctx.header_says(name):
-                problems.append(f"{name} 擔任 {card} 的 {role_label(role)}，卡上是 {role['kind']}，藍圖是 {cls['kind']}："
-                                "照卡改（套用判準 Rule 1）；例外依藍圖判準 Rule 3 寫在檔頭")
+                problems.append(f"{name} 擔任 {card} 的 {role_label(role)}，卡上是 {role['kind']}，主圖是 {cls['kind']}："
+                                "照卡改（套用判準 Rule 1）；例外依主圖判準 Rule 2 寫在對照表本輪「本輪改了什麼」的「和卡上不同」")
             for stereo in role["stereotypes"]:
                 if stereo not in cls["stereotypes"]:
-                    problems.append(f"{name} 擔任 {card} 的 {role_label(role)}，卡上有 «{stereo}»，藍圖沒有標（套用判準 Rule 1）")
+                    problems.append(f"{name} 擔任 {card} 的 {role_label(role)}，卡上有 «{stereo}»，主圖沒有標（套用判準 Rule 1）")
         colors = {form["roles"][role_id]["color"] for _, form, role_id in roles if form["roles"][role_id]["color"]}
         if colors and cls["color"] not in colors and not ctx.header_says(name):
-            problems.append(f"{name} 的顏色 {cls['color'] or '（沒有）'} 不是它所擔任角色在卡上的顏色 {'、'.join(sorted(colors))}（套用判準 Rule 1；例外依藍圖判準 Rule 3）")
+            problems.append(f"{name} 的顏色 {cls['color'] or '（沒有）'} 不是它所擔任角色在卡上的顏色 {'、'.join(sorted(colors))}（套用判準 Rule 1；例外依主圖判準 Rule 2）")
     return problems
 
 
@@ -680,7 +787,7 @@ def check_relations(ctx: Context) -> list[str]:
                 for r in others:
                     if not ctx.documented(r["key"], [r["a"], r["b"]]):
                         problems.append(f"{r['text']} 對到 {card} 卡上的 {crel['text']}，但線的種類或方向不同"
-                                        f"（卡上是 {crel['kind']}，藍圖是 {r['kind']}）：照卡改（套用判準 Rule 1），或在對照表該列寫出和 Form 不同之處")
+                                        f"（卡上是 {crel['kind']}，主圖是 {r['kind']}）：照卡改（套用判準 Rule 1），或在對照表該列寫出和 Form 不同之處")
                 ok = matched + [r for r in others if ctx.documented(r["key"], [r["a"], r["b"]])]
                 inst_a, inst_b = form["roles"][crel["a"]]["instanced"], form["roles"][crel["b"]]["instanced"]
                 need = sorted(a_players) if inst_a else sorted(b_players) if inst_b else []
@@ -729,6 +836,33 @@ def oriented_mult(r: dict, crel: dict) -> tuple[str, str]:
     return r["ma"], r["mb"]
 
 
+def template_method_cards(ctx: Context, identifier: str, class_name: str) -> list[str]:
+    """identifier 在哪些 C# 是樣板方法：該 C# 最近一次的 Template Method 對照表把它寫在 AbstractClass.templateMethod 那一列，
+    且主圖上它的類別擔任同一個 C# 的 AbstractClass。"""
+    form = ctx.forms.get(TEMPLATE_FORM)
+    if not form:
+        return []
+    latest = {t["card"]: r["number"] for r in ctx.seen for t in r["tables"]}
+    found = []
+    for r in ctx.seen:
+        for t in r["tables"]:
+            if (r["number"] != latest[t["card"]] or TEMPLATE_FORM not in t["forms"]
+                    or not ctx.plays(class_name, t["card"], form, TEMPLATE_ROLE)):
+                continue
+            for row in t["rows"]:
+                hits = [card_identifier([form], item) for item in BACKTICK.findall(row.get("卡上角色", ""))]
+                if identifier in row_domain(row) and any(
+                        hit and hit[1] == ("member", TEMPLATE_ROLE, TEMPLATE_MEMBER) for hit in hits):
+                    found.append(t["card"])
+    return found
+
+
+def header_says_template(ctx: Context, identifier: str) -> bool:
+    """對照表本輪「本輪改了什麼」有沒有同一句（以分號或句號分句）寫出 identifier 成為樣板方法後改為一般操作。"""
+    return any(name_in(identifier, clause) and "樣板方法" in clause and "一般操作" in clause
+               for line in ctx.notes for clause in re.split(r"[；;。]", line))
+
+
 def check_abstract(ctx: Context) -> list[str]:
     problems = []
     for table, row in ctx.rows:
@@ -753,17 +887,26 @@ def check_abstract(ctx: Context) -> list[str]:
             if not info or info["kind"] != "operation":
                 continue
             cls = ctx.model["classes"][info["class"]]
-            mine = [m for form, role_id, m in card_members if ctx.plays(info["class"], table["card"], form, role_id)]
+            mine = [(form, m) for form, role_id, m in card_members if ctx.plays(info["class"], table["card"], form, role_id)]
             if not mine:
                 continue
             decl_abstract = cls["kind"] == "interface" or info["decl"].strip().startswith("{abstract}")
-            if len({m["abstract"] for m in mine}) > 1:
+            if len({m["abstract"] for _, m in mine}) > 1:
                 problems.append(f"對照表 {table['card']} 有一列同時放了卡上的抽象與非抽象操作：拆成兩列")
                 continue
-            if mine[0]["abstract"] != decl_abstract:
-                problems.append(f"{identifier} 對到卡上{'抽象' if mine[0]['abstract'] else '非抽象'}的操作，藍圖卻是"
-                                f"{'抽象' if decl_abstract else '非抽象'}：照卡改（套用判準 Rule 1）")
-            if any(m["default"] for m in mine):
+            card_abstract = mine[0][1]["abstract"]
+            if card_abstract != decl_abstract:
+                # 例外只有一個方向：卡上抽象、主圖非抽象，且它是另一張卡（另一個 C# 或另一個 Form）的樣板方法
+                template = card_abstract and any(
+                    all((card, TEMPLATE_FORM) != (table["card"], form["file"]) for form, _ in mine)
+                    for card in template_method_cards(ctx, identifier, info["class"]))
+                if not template:
+                    problems.append(f"{identifier} 對到卡上{'抽象' if card_abstract else '非抽象'}的操作，主圖卻是"
+                                    f"{'抽象' if decl_abstract else '非抽象'}：照卡改（套用判準 Rule 1）")
+                elif not header_says_template(ctx, identifier):
+                    problems.append(f"{identifier} 對到卡上抽象的操作，又是另一張卡的樣板方法而畫成非抽象：兼任造成的副作用要寫進對照表本輪「本輪改了什麼」，"
+                                    f"同一句寫出「{identifier} 成為樣板方法後改為一般操作」（套用判準 Rule 4）")
+            if any(m["default"] for _, m in mine):
                 notes = ctx.model["op_notes"].get((info["class"], info["member"]), [])
                 if not notes or not notes[0].strip().startswith("預設行為："):
                     problems.append(f"{identifier} 對到卡上有預設行為的操作：行為附註要以「預設行為：」開頭（套用判準 Rule 1）")
@@ -829,25 +972,49 @@ def newly_gained(ctx: Context, name: str) -> bool:
     return old is None or not set(old["cards"]) & set(ctx.cur)
 
 
+def relation_mentioned(oc: dict, text: str) -> bool:
+    """text 裡有一段反引號寫出同種類、同兩端的線（多重性與標籤不比）：對照表或「本輪改了什麼」寫明了這條線的刪除或改指向。"""
+    for span in BACKTICK.findall(text):
+        match = RELATION.match(span.replace("\\|", "|").strip())
+        if not match:
+            continue
+        c = canonical(match.group("arrow"), match.group("src"), match.group("dst"), match.group("m1"), match.group("m2"))
+        if c["kind"] == oc["kind"] and (c["a"], c["b"]) == (oc["a"], oc["b"]):
+            return True
+    return False
+
+
 def check_diff(ctx: Context) -> list[str]:
     if ctx.base is None:
-        return ["沒有底圖：以 --base 傳入這一輪的底圖（最新的總版本）"]
+        return ["沒有改之前的圖：以 --base 傳入本輪開始時的最新一版快照"]
     cur, old, new = set(ctx.cur), ctx.base_index, ctx.index
     problems = []
+    mentioned = ctx.notes_text + "\n" + ctx.row_text
     removed_rel = {k: v for k, v in old.items() if k not in new and v["kind"] == "relation"}
     added_rel = {k: v for k, v in new.items() if k not in old and v["kind"] == "relation"}
-    rewritten = set()
+    rewritten, redirected = set(), set()
     fields = ("kind", "a", "b", "ma", "mb", "color")
     for ok_, ov in removed_rel.items():
         oc = relation_info(ctx, ov["relation"])
-        same = [(nk, nv, relation_info(ctx, nv["relation"])) for nk, nv in added_rel.items()]
-        same = [(nk, nv, nc) for nk, nv, nc in same if {oc["a"], oc["b"]} == {nc["a"], nc["b"]}]
+        added = [(nk, nv, relation_info(ctx, nv["relation"])) for nk, nv in added_rel.items()]
+        same = [(nk, nv, nc) for nk, nv, nc in added if {oc["a"], oc["b"]} == {nc["a"], nc["b"]}]
         for nk, nv, nc in same:
             if all(oc[k] == nc[k] for k in fields) and ov["sources"] == nv["sources"]:
                 rewritten |= {ok_, nk}
         if same and not any(set(ov["sources"]) <= set(nv["sources"]) for _, nv, _ in same):
             problems.append(f"改畫的線 {' 或 '.join(nv['decl'] for _, nv, _ in same)} 拿掉了舊線 {ov['decl']} 的標籤："
                             "保留原標籤再加本輪的 C#（命名與追溯判準 Rule 3）")
+        if same:
+            continue
+        # 線的一端改指到別的類別：同種類、一端相同，新線沿用舊線的出處，或對照表寫明了舊線
+        moved = [(nk, nv) for nk, nv, nc in added if nc["kind"] == oc["kind"]
+                 and ((nc["a"] == oc["a"]) != (nc["b"] == oc["b"]))
+                 and ((ov["sources"] and set(ov["sources"]) & set(nv["sources"])) or relation_mentioned(oc, mentioned))]
+        if moved:
+            redirected.add(ok_)
+            if ov["sources"] and not any(set(ov["sources"]) <= set(nv["sources"]) for _, nv in moved):
+                problems.append(f"改指向的線 {' 或 '.join(nv['decl'] for _, nv in moved)} 拿掉了舊線 {ov['decl']} 的標籤："
+                                "保留原標籤再加本輪的 C#（命名與追溯判準 Rule 3）")
 
     def covered_new(element_id, info):
         if set(info["sources"]) & cur or element_id in ctx.listed:
@@ -873,20 +1040,22 @@ def check_diff(ctx: Context) -> list[str]:
         if not covered_new(element_id, n):
             problems.append(f"改動的 {element_id} 沒有被本輪的 C#（{'、'.join(ctx.cur)}）涵蓋：出處加上本輪的 C#（命名與追溯判準 Rule 3），"
                             "或列進本輪的對照表；不是本輪衝突點的改動依依據與發現判準 Rule 1 處理")
-    mentioned = ctx.header_text + "\n" + ctx.row_text
     removed_classes = {k for k in set(old) - set(new) if old[k]["kind"] == "class" and name_in(k, mentioned)}
     for element_id in sorted(set(old) - set(new) - rewritten):
         info = old[element_id]
         if info["kind"] == "class":
             ok = element_id in removed_classes
         elif info["kind"] == "relation":
-            ok = any(newly_gained(ctx, end) or end in removed_classes for end in (info["src"], info["dst"]))
+            # 改指向的線、或兩端都還在而對照表寫明刪除的線，都算涵蓋
+            ok = (element_id in redirected
+                  or any(newly_gained(ctx, end) or end in removed_classes for end in (info["src"], info["dst"]))
+                  or relation_mentioned(relation_info(ctx, info["relation"]), mentioned))
         else:
             ok = (newly_gained(ctx, info["class"]) or info["class"] in removed_classes
                   or name_in(f"{info['class']}.{info['member']}", mentioned))
         if not ok:
             problems.append(f"刪除的 {element_id} 沒有被本輪的 C# 涵蓋（依據與發現判準 Rule 1）；"
-                            "照 Form 拿掉的要寫進對照表「和 Form 不同之處」或檔頭")
+                            "照 Form 拿掉的要寫進對照表「和 Form 不同之處」或「本輪改了什麼」")
     return problems
 
 
@@ -903,76 +1072,38 @@ def check_notes(ctx: Context) -> list[str]:
         class_note = "\n".join(ctx.model["class_notes"].get(name, []))
         if concrete:
             if any(f["roles"][rid]["instanced"] or f["roles"][rid]["color"] == GREEN for _, f, rid in here) and not class_note:
-                problems.append(f"具體類別 {name} 沒有類別附註：照 templates/design-blueprint.puml 的具體角色類別附註，每個操作一行「操作名：行為」")
+                problems.append(f"具體類別 {name} 沒有類別附註：照 templates/main-diagram.puml 的具體角色類別附註，每個操作一行「操作名：行為」")
             continue
         if abstract_or_context:
             for member, info in cls["members"].items():
                 if info["kind"] == "operation" and (name, member) not in ctx.model["op_notes"]:
-                    problems.append(f"{name}.{member} 沒有行為附註：照 templates/design-blueprint.puml，抽象角色與 Context 的每個操作各一則 note … of {name}::{member}")
+                    problems.append(f"{name}.{member} 沒有行為附註：照 templates/main-diagram.puml，抽象角色與 Context 的每個操作各一則 note … of {name}::{member}")
     return problems
 
 
-def card_numbers(text: str) -> set[str]:
-    """把 C1、C6–C9 這類寫法展開成 {"C1", "C6", "C7", "C8", "C9"}。"""
-    cards = set()
-    for match in re.finditer(r"C(\d+)(?:[-–]C?(\d+))?", text):
-        start = int(match.group(1))
-        end = int(match.group(2)) if match.group(2) else start
-        cards.update(f"C{n}" for n in range(start, end + 1))
-    return cards
-
-
-def version_of(model: dict, path: Path | None) -> int | None:
-    if model and model["header"] and (m := re.search(r"總版本 v(\d+)", model["header"][0])):
-        return int(m.group(1))
-    if path and (m := re.search(r"-v(\d+)$", path.stem)):
-        return int(m.group(1))
-    return None
-
-
-def check_format(ctx: Context, blueprint: Path, base_path: Path | None) -> list[str]:
+def check_format(ctx: Context, blueprint: Path) -> list[str]:
+    """主圖判準 Rule 1：直接改主圖，@startuml 名稱與檔名相同、不帶版本，檔頭不寫版次沿革與各輪的 C# 段（改寫在對照表本輪一節）。"""
     problems = []
     model = ctx.model
-    first = model["header"][0] if model["header"] else ""
-    match = re.match(r"^總版本 v(\d+)：由 Ⓒ 後半依 Form 套用產生（([^（）]*)）。上一版：(.+)$", first)
-    if not match:
-        problems.append(f"檔頭第一則註解要寫「總版本 v<n>：由 Ⓒ 後半依 Form 套用產生（<本輪的 C#>）。上一版：<底圖檔名>」（藍圖判準 Rule 1），現在是「{first}」")
-    else:
-        number, previous = int(match.group(1)), match.group(3).strip()
-        listed = card_numbers(match.group(2))
-        if listed != set(ctx.cur):
-            problems.append(f"檔頭第一則註解的括號要寫本輪的 C#（{'、'.join(ctx.cur)}），現在是「{match.group(2)}」（藍圖判準 Rule 1）")
-        if not re.fullmatch(r"ood-.+-v\d+", blueprint.stem):
-            problems.append(f"檔名要是 ood-<主題>-v<n>.puml，現在是 {blueprint.name}（藍圖判準 Rule 1）")
-        if model["name"] != blueprint.stem:
-            problems.append(f"@startuml 的名稱 {model['name'] or '（空）'} 和檔名 {blueprint.stem} 不一致（藍圖判準 Rule 1）")
-        name_version = re.search(r"-v(\d+)$", model["name"])
-        if not name_version or int(name_version.group(1)) != number:
-            problems.append(f"@startuml 的名稱 {model['name']} 和檔頭的版號 v{number} 不一致（藍圖判準 Rule 1）")
-        if base_path:
-            if previous != base_path.name:
-                problems.append(f"上一版要寫底圖的檔名 {base_path.name}，現在是「{previous}」（藍圖判準 Rule 1）")
-            base_version = version_of(ctx.base, base_path)
-            if base_version is not None and number != base_version + 1:
-                problems.append(f"新版的版號要是底圖 v{base_version} 加 1，現在是 v{number}（藍圖判準 Rule 1）")
-        if base_path and blueprint.resolve() == base_path.resolve():
-            problems.append("新版和底圖是同一個檔：另存一版，底圖不改（藍圖判準 Rule 1）")
-    header_cards = {m.group(1) for line in model["header"] if (m := re.match(r"^(C\d+)\s", line))}
-    for card in ctx.cur:
-        if card not in header_cards:
-            problems.append(f"檔頭沒有本輪 {card} 的一段「{card} 模式：改了什麼」（藍圖判準 Rule 2）")
-    for card in sorted(header_cards - set(ctx.cur), key=lambda c: int(c[1:])):
-        problems.append(f"檔頭列了 {card}，但它不是本輪對照表的 C#：之前各輪的 C# 不重抄（藍圖判準 Rule 2）")
+    if "-history" in blueprint.parent.as_posix() or not MAIN_RE.match(blueprint.name):
+        problems.append(f"{blueprint} 不是主圖：要檢查需求檔旁的 ood-<主題>.puml，快照只用 --base 傳入（主圖判準 Rule 1）")
+    if model["name"] != blueprint.stem:
+        problems.append(f"@startuml 的名稱「{model['name'] or '（空）'}」要和主圖檔名 {blueprint.stem} 相同，不帶版本或階段（主圖判準 Rule 1）")
+    for line in model["header"]:
+        if re.match(r"^總版本 v\d+", line) or "上一版：" in line:
+            problems.append(f"檔頭「{line}」是版次沿革：主圖不寫版次沿革，刪掉這一行（主圖判準 Rule 1）")
+        elif re.match(r"^C\d+\s", line) or "和卡上不同" in line:
+            problems.append(f"檔頭「{line}」是某一輪的改動：寫進對照表本輪「本輪改了什麼」，從主圖拿掉（主圖判準 Rule 1、Rule 2）")
     for raw in model["raw"]:
         line = raw.strip()
         if re.match(r"^hide\s+(circle|.*stereotype)", line):
-            problems.append(f"「{line}」會讓 interface 和抽象類別看不出差別：拿掉（藍圖判準 Rule 4）")
+            problems.append(f"「{line}」會讓 interface 和抽象類別看不出差別：拿掉（主圖判準 Rule 3）")
     known = {t["card"] for r in ctx.seen for t in r["tables"]}
     used = {c for cls in model["classes"].values() for c in cls["cards"]}
     used |= {t for info in ctx.index.values() for t in info["sources"] if CARD.fullmatch(t)}
     for card in sorted(used - known, key=lambda c: int(c[1:])):
-        problems.append(f"藍圖用了 {card}，但對照表第 1–{ctx.target['number']} 輪都沒有它")
-    problems += [f"認不得的行：{line}（差異比對可能漏掉元素，請改成類別、成員、線或附註的寫法）" for line in model["unparsed"]]
+        problems.append(f"主圖用了 {card}，但對照表第 1–{ctx.target['number']} 輪都沒有它")
+    problems += model["errors"]
     return problems
 
 
@@ -1018,18 +1149,21 @@ def check_plantuml(blueprint: Path, jar: str | None) -> tuple[list[str], str | N
     if base_cmd is None:
         return [], source
     print(f"PlantUML：{source}", file=sys.stderr)
-    with tempfile.TemporaryDirectory() as out_dir:
-        completed = subprocess.run([*base_cmd, "-charset", "UTF-8", "-tsvg", "-o", out_dir, str(blueprint.resolve())],
-                                   capture_output=True, text=True, encoding="utf-8", errors="replace")
-        svgs = list(Path(out_dir).glob("*.svg"))
-        if completed.returncode != 0 or not svgs:
-            return [f"PlantUML 編譯失敗：{(completed.stderr or completed.stdout).strip()[:500]}"], None
-        problems = []
-        for svg in svgs:
-            match = re.search(r'<svg[^>]*\bwidth="(\d+)px"', svg.read_text(encoding="utf-8", errors="replace"))
-            if match and int(match.group(1)) > MAX_WIDTH:
-                problems.append(f"{svg.stem} 寬 {match.group(1)} 像素，超過 {MAX_WIDTH}：依藍圖判準 Rule 6 的順序縮減")
-        return problems, None
+    return check_syntax_only(base_cmd, blueprint), None
+
+
+def check_syntax_only(base_cmd: list[str], blueprint: Path) -> list[str]:
+    """只做 PlantUML 的語法檢查（-checkonly），不轉檔、不量寬度；有錯時再以 -syntax 取得出錯的行。"""
+    completed = subprocess.run([*base_cmd, "-charset", "UTF-8", "-checkonly", str(blueprint.resolve())],
+                               capture_output=True, text=True, encoding="utf-8", errors="replace")
+    if completed.returncode == 0:
+        return []
+    detail = subprocess.run([*base_cmd, "-charset", "UTF-8", "-syntax"], input=blueprint.read_text(encoding="utf-8"),
+                            capture_output=True, text=True, encoding="utf-8", errors="replace")
+    lines = [line.strip() for line in detail.stdout.splitlines() if line.strip()]
+    if len(lines) >= 2 and lines[0] == "ERROR" and lines[1].isdigit():
+        return [f"PlantUML 語法錯誤：從 @startuml 算起第 {int(lines[1]) + 1} 行附近，{' '.join(lines[2:]) or '請用 PlantUML 預覽查看'}"]
+    return [f"PlantUML 語法錯誤：{(completed.stderr or completed.stdout).strip()[:500]}"]
 
 
 def protect_roles(form: dict, text: str) -> tuple[str, dict[str, str]]:
@@ -1101,8 +1235,8 @@ def check_mapping(ctx: Context) -> list[str]:
         for item in BACKTICK.findall(cell):
             identifier = normalize_identifier(item)
             if identifier not in ctx.index:
-                problems.append(f"{table['card']} 的領域元素 `{item}` 在新版藍圖上找不到：類別寫類別名，成員寫 `類別.成員`，"
-                                "線照藍圖的寫法（不含標籤）（對照表判準 Rule 2）")
+                problems.append(f"{table['card']} 的領域元素 `{item}` 在主圖上找不到：類別寫類別名，成員寫 `類別.成員`，"
+                                "線照主圖的寫法（不含標籤）（對照表判準 Rule 2）")
         if row_extra(row):
             continue
         role_cell = row.get("卡上角色", "")
@@ -1121,15 +1255,15 @@ def check_mapping(ctx: Context) -> list[str]:
             if unused:
                 names = unused_names(form, element)
                 if not any("沒用到" in line and any(name_in(n, line) or n in squash(line) for n in names)
-                           for line in ctx.model["header"]):
-                    problems.append(f"{table['card']} 卡上的 `{item}` 沒有用到：檔頭「卡上有但沒用到的」要寫出它（套用判準 Rule 2）")
+                           for line in ctx.notes):
+                    problems.append(f"{table['card']} 卡上的 `{item}` 沒有用到：對照表本輪「本輪改了什麼」的「卡上有但沒用到的」要寫出它（套用判準 Rule 2）")
     for card in ctx.cur:
         for form in ctx.card_forms.get(card, []):
             have = covered.get((card, form["file"]), set())
             for element in card_elements(form):
                 if element_key(element) not in have:
                     problems.append(f"{card} 卡上（{form['file']}）的 {describe(form, element)} 在對照表沒有對應："
-                                    "寫一列對到領域元素，沒用到的「領域元素」寫 —，並記進檔頭（對照表判準 Rule 3）")
+                                    "寫一列對到領域元素，沒用到的「領域元素」寫 —，並記進「本輪改了什麼」（對照表判準 Rule 3）")
     cur = set(ctx.cur)
     for element_id, info in ctx.index.items():
         if element_id in ctx.listed:
@@ -1185,7 +1319,7 @@ def unused_names(form: dict, element) -> list[str]:
 
 
 def check_findings(r: dict) -> list[str]:
-    """本步的發現：表頭固定、每列的發現類型是本 skill 的代碼，且和「產生」有沒有新版相符。"""
+    """本步的發現：表頭固定、每列的發現類型是本 skill 的代碼，且和「產生」有沒有改圖相符。"""
     n = r["number"]
     codes_text = "、".join(FINDING_CODES)
     found = r["exit"]
@@ -1210,18 +1344,18 @@ def check_findings(r: dict) -> list[str]:
             problems.append(f"第 {n} 輪的發現「{finding}」的發現類型「{code}」不是本 skill 的代碼：只能寫 {codes_text} "
                             "其中一個（依據與發現判準 Rule 3）")
     produced = dict(r["bullets"]).get("產生", "")
-    if "沒有產生新版" in produced:
+    if NO_CHANGE in produced:
         if "Ⓒ後-1" in codes:
-            problems.append(f"第 {n} 輪的「產生」寫沒有產生新版，發現卻有 Ⓒ後-1（圖改完）：沒有另存新版就不是圖改完（依據與發現判準 Rule 3）")
+            problems.append(f"第 {n} 輪的「產生」寫沒有改圖，發現卻有 Ⓒ後-1（圖改完）：沒有改主圖就不是圖改完（依據與發現判準 Rule 3）")
         if not any(c in codes for c in NO_NEW_VERSION_CODES):
-            problems.append(f"第 {n} 輪沒有產生新版，發現要有一列寫出原因，發現類型 {' 或 '.join(NO_NEW_VERSION_CODES)}（依據與發現判準 Rule 3）")
+            problems.append(f"第 {n} 輪沒有改圖，發現要有一列寫出原因，發現類型 {' 或 '.join(NO_NEW_VERSION_CODES)}（依據與發現判準 Rule 3）")
     elif produced:
         if "Ⓒ後-1" not in codes:
-            problems.append(f"第 {n} 輪產生了新版，發現要有一列「圖改完」，發現類型 Ⓒ後-1（依據與發現判準 Rule 3）")
+            problems.append(f"第 {n} 輪改了主圖，發現要有一列「圖改完」，發現類型 Ⓒ後-1（依據與發現判準 Rule 3）")
         for c in NO_NEW_VERSION_CODES:
             if c in codes:
-                problems.append(f"第 {n} 輪有發現類型 {c}（{FINDING_CODES[c]}），這兩種發現時不另存新版（依據與發現判準 Rule 3）："
-                                "「產生」改寫「沒有產生新版」並拿掉新版，或改正發現")
+                problems.append(f"第 {n} 輪有發現類型 {c}（{FINDING_CODES[c]}），這兩種發現時不改主圖（依據與發現判準 Rule 3）："
+                                "把主圖還原成本輪開始時的快照，「產生」改寫「沒有改圖，不存快照」，或改正發現")
     return problems
 
 
@@ -1240,7 +1374,7 @@ def check_shared_roles(ctx: Context) -> list[str]:
     return problems
 
 
-def check_record(ctx: Context, rounds: list[dict], blueprint: Path, base_path: Path | None) -> list[str]:
+def check_record(ctx: Context, rounds: list[dict], base_path: Path) -> list[str]:
     problems = []
     numbers = [r["number"] for r in ctx.seen]
     if numbers != list(range(1, len(ctx.seen) + 1)):
@@ -1253,7 +1387,8 @@ def check_record(ctx: Context, rounds: list[dict], blueprint: Path, base_path: P
         corrected = corrected_cards(dict(r["bullets"]).get("修正", ""))
         if "修正" in keys and not corrected:
             problems.append(f"第 {r['number']} 輪的「修正」要在括號說明之前寫出重套哪些 C#，例如「修正：C1（Ⓑ-5：…）」（對照表判準 Rule 1）")
-        if not r["tables"]:
+        if not r["tables"] and NO_CHANGE not in dict(r["bullets"]).get("產生", ""):
+            # 沒有改圖的輪次（例如只回報 Ⓒ後-2、分流-7）沒有套用模式，不要求 C# 表
             problems.append(f"第 {r['number']} 輪沒有任何 C# 的對照表：每個 C# 一張「**C# 模式：主題**（Form：`<模式>.puml`；衝突 #）」")
         problems += check_findings(r)
         round_cards = []
@@ -1271,18 +1406,83 @@ def check_record(ctx: Context, rounds: list[dict], blueprint: Path, base_path: P
         for card in round_cards:
             if card in corrected:
                 if card not in earlier:
-                    problems.append(f"第 {r['number']} 輪「修正」列了 {card}，但之前的輪次沒有套過它：修正只用在 Ⓑ 送回、要重套既有的 C#（對照表判準 Rule 1）")
+                    problems.append(f"第 {r['number']} 輪「修正」列了 {card}，但之前的輪次沒有套過它：修正只用在 Ⓑ-5、Ⓓ-6 送回或使用者指定、要重套既有的 C#（對照表判準 Rule 1）")
                 continue
             if card in earlier:
                 problems.append(f"第 {r['number']} 輪的 {card} 在之前的輪次用過了：C# 是衝突編號，跨輪接續，不重複（對照表判準 Rule 1）")
             elif earlier and int(card[1:]) < max(int(c[1:]) for c in earlier):
                 problems.append(f"第 {r['number']} 輪的 {card} 比之前各輪的 C# 小：C# 跨輪接續編號（對照表判準 Rule 1）")
         seen_cards += round_cards
-    bullets = dict(ctx.target["bullets"])
-    if base_path and "看的是" in bullets and base_path.name not in bullets["看的是"]:
-        problems.append(f"第 {ctx.target['number']} 輪的「看的是」要寫底圖 {base_path.name}，現在是「{bullets['看的是']}」（對照表判準 Rule 1）")
-    if "產生" in bullets and blueprint.name not in bullets["產生"]:
-        problems.append(f"第 {ctx.target['number']} 輪的「產生」要寫新版 {blueprint.name}，現在是「{bullets['產生']}」（對照表判準 Rule 1）")
+    for r in ctx.seen:
+        problems += check_extra_tables(r)
+    problems += check_round_versions(ctx.target, base_path)
+    problems += check_changes(ctx)
+    return problems
+
+
+def check_round_versions(r: dict, base_path: Path) -> list[str]:
+    """對照表判準 Rule 1：看的是寫本輪開始時最新一版的 v<n>；改了主圖時產生寫「存成 v<n+1>」，沒改圖時寫「沒有改圖，不存快照」。"""
+    match = SNAPSHOT_RE.match(base_path.name)
+    if not match:
+        return [f"--base 的檔名 {base_path.name} 不是快照 v<n>-<步驟>-第<輪>輪.puml：傳入 ood-<主題>-history/主圖/ 裡本輪開始時的最新一版"]
+    number = int(match.group(1))
+    bullets = dict(r["bullets"])
+    viewed, produced = bullets.get("看的是", ""), bullets.get("產生", "")
+    problems = []
+    if not re.search(rf"(?<![0-9])v{number}(?![0-9])", viewed):
+        problems.append(f"第 {r['number']} 輪的「看的是」要寫本輪開始時的最新一版 v{number}，現在是「{viewed}」（對照表判準 Rule 1）")
+    if NO_CHANGE not in produced and f"存成 v{number + 1}" not in produced:
+        problems.append(f"第 {r['number']} 輪的「產生」改了主圖時寫「存成 v{number + 1}」，沒改圖時寫「{NO_CHANGE}，不存快照」，"
+                        f"現在是「{produced}」（對照表判準 Rule 1）")
+    return problems
+
+
+def check_changes(ctx: Context) -> list[str]:
+    """主圖判準 Rule 1 與 form-mapping 樣板：改了主圖的一輪有「### 本輪改了什麼」，本輪每個 C# 一行以 C# 開頭寫改了什麼，之前各輪的 C# 不重寫。"""
+    r = ctx.target
+    if NO_CHANGE in dict(r["bullets"]).get("產生", ""):
+        return []
+    if CHANGES_HEADING not in r["h3"]:
+        return [f"第 {r['number']} 輪沒有「### {CHANGES_HEADING}」：節首之後每個 C# 一行寫改了什麼（主圖判準 Rule 1）"]
+    problems = []
+    listed = {m.group(1) for line in r["changes"] if (m := re.match(r"^(C\d+)\s", line))}
+    for card in ctx.cur:
+        if card not in listed:
+            problems.append(f"第 {r['number']} 輪「{CHANGES_HEADING}」沒有 {card} 的一行「{card} 模式：衝突 → 改了什麼」（主圖判準 Rule 1）")
+    for card in sorted(listed - set(ctx.cur), key=lambda c: int(c[1:])):
+        problems.append(f"第 {r['number']} 輪「{CHANGES_HEADING}」列了 {card}，但它不是本輪對照表的 C#：之前各輪的 C# 不重寫（主圖判準 Rule 1）")
+    return problems
+
+
+def check_extra_tables(r: dict) -> list[str]:
+    """每一輪在本步的發現之前依序有「設計決定」「推論前提」兩張表（沒有內容也保留表頭）；設計決定的每一列五個欄位都要寫，
+    「回到哪一步」是五步之一。"""
+    problems = []
+    tail = [h for h in r["h3"] if h in EXTRA_TABLES or h == FINDING_HEADING[4:]]
+    if tail != ["設計決定", "推論前提", FINDING_HEADING[4:]]:
+        hint = ("；「### 預設」已改成「### 設計決定」：找不到依據的角色對應不開 Q#，每個決定寫一列 要決定的事、原文、決定與理由、"
+                "另一種做法會改什麼、回到哪一步") if "預設" in r["h3"] else ""
+        problems.append(f"第 {r['number']} 輪的小節要依序有 設計決定、推論前提、本步的發現，現在是 {'、'.join(tail) or '（沒有）'}"
+                        f"（依據與發現判準 Rule 2、Rule 6；沒有內容也保留表頭）{hint}")
+    for name, columns in EXTRA_TABLES.items():
+        rows = r["extra"].get(name)
+        if rows is not None and (not rows or rows[0] != columns):
+            problems.append(f"第 {r['number']} 輪的「{name}」要保留表頭 | {' | '.join(columns)} |")
+    for row in (r["extra"].get("設計決定") or [])[1:]:
+        if len(row) < 5:
+            problems.append(f"第 {r['number']} 輪設計決定的列少了欄位：| {' | '.join(row)} |；要寫 要決定的事、原文、決定與理由、"
+                            "另一種做法會改什麼、回到哪一步（依據與發現判準 Rule 2）")
+            continue
+        subject, source, decision, other, back = row[:5]
+        label_of = subject.strip() or "（沒有寫要決定的事）"
+        if re.fullmatch(r"Q\d+", subject.strip()):
+            problems.append(f"第 {r['number']} 輪設計決定「{subject}」寫成 Q#：設計的事不開 Q#，「要決定的事」寫想做的改動與元素（依據與發現判準 Rule 2）")
+        for label, value in (("要決定的事", subject), ("原文", source), ("決定與理由", decision), ("另一種做法會改什麼", other)):
+            if value.strip() in ("", "—"):
+                problems.append(f"第 {r['number']} 輪設計決定「{label_of}」的「{label}」沒有寫；原文沒有相關需求句時寫「無」（依據與發現判準 Rule 2）")
+        if back.strip() not in RETURN_STEPS:
+            problems.append(f"第 {r['number']} 輪設計決定「{label_of}」的「回到哪一步」要寫 {'、'.join(RETURN_STEPS)} 之一，現在是「{back}」"
+                            "（依據與發現判準 Rule 2）")
     return problems
 
 
@@ -1291,11 +1491,11 @@ def load_forms() -> dict[str, dict]:
 
 
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="檢查 Ⓒ 後半的新版設計藍圖與對照表。")
-    parser.add_argument("blueprint", help="這一輪產生的新版 ood-<主題>-v<n+1>.puml")
-    parser.add_argument("--base", required=True, help="這一輪的底圖：最新的總版本 ood-<主題>-v<n>.puml（可能是 Ⓑ 重跑另存的版本）")
+    parser = argparse.ArgumentParser(description="檢查 Ⓒ 後半改過的主圖與對照表。")
+    parser.add_argument("diagram", help="主圖 ood-<主題>.puml（需求檔旁，不是快照）")
+    parser.add_argument("--base", required=True, help="改之前：本輪開始時的最新一版快照 ood-<主題>-history/主圖/v<n>-<步驟>-第<輪>輪.puml")
     parser.add_argument("--mapping", required=True, help="對照表 ood-<主題>-form.md")
-    parser.add_argument("--round", type=int, help="要檢查對照表的第幾輪；預設最後一輪。回頭重檢較早一輪時，傳入那一輪的新版與底圖")
+    parser.add_argument("--round", type=int, help="要檢查對照表的第幾輪；預設最後一輪。回頭重檢較早一輪時，主圖傳那一輪存的快照、--base 傳它的上一版")
     parser.add_argument("--plantuml-jar", help="plantuml.jar（或 plantuml 執行檔）的路徑；未給時依序找環境變數 PLANTUML_JAR、"
                         "PATH 上的 plantuml、~/.vscode 或 ~/.cursor 擴充套件 jebbs.plantuml-* 附的 plantuml.jar（取版本最新），都找不到時編譯檢查標未驗證且不通過")
     parser.add_argument("--allow-unverified", action="store_true",
@@ -1308,14 +1508,14 @@ def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     sys.stderr.reconfigure(encoding="utf-8")
     args = parse_args()
-    for label, value in (("新版藍圖", args.blueprint), ("底圖", args.base), ("對照表", args.mapping)):
+    for label, value in (("主圖", args.diagram), ("快照", args.base), ("對照表", args.mapping)):
         if not Path(value).is_file():
             print(f"錯誤：找不到{label} {value}，請確認路徑（以專案根目錄為基準）。", file=sys.stderr)
             return 1
     if not FORMS_DIR.is_dir():
         print(f"錯誤：找不到 Form 資料夾 {FORMS_DIR}；本腳本要放在 skill 的 scripts/ 底下。", file=sys.stderr)
         return 1
-    blueprint, base_path = Path(args.blueprint), Path(args.base)
+    blueprint, base_path = Path(args.diagram), Path(args.base)
     rounds = parse_record(Path(args.mapping))
     if not rounds:
         print("錯誤：對照表沒有任何「## 第 n 輪」的節。", file=sys.stderr)
@@ -1331,16 +1531,19 @@ def main() -> int:
     if unverified and not args.allow_unverified:
         compile_problems.append(f"未驗證（PlantUML 編譯沒有執行，不算通過）：{unverified_reason}")
     checks = [
-        (1, "每個 «C# 角色» 都在該模式的 Form 裡，Form 的每個角色都有類別擔任或列在檔頭", check_roles(ctx)),
-        (2, "擔任角色的類別，種類、stereotype、顏色和卡上相同（例外在檔頭寫「和卡上不同」）", check_kinds(ctx)),
+        (1, "每個 «C# 角色» 都在該模式的 Form 裡，Form 的每個角色都有類別擔任或列在「本輪改了什麼」", check_roles(ctx)),
+        (2, "擔任角色的類別，種類、stereotype、顏色和卡上相同（例外在對照表「本輪改了什麼」寫「和卡上不同」）", check_kinds(ctx)),
         (3, "卡上的每條關係都畫出來，種類、方向、多重性、端名、線色相同", check_relations(ctx)),
-        (4, "卡上抽象的操作對到抽象；有預設行為的附註以「預設行為：」開頭", check_abstract(ctx)),
+        (4, "卡上抽象的操作對到抽象（成為另一張卡的樣板方法且「本輪改了什麼」寫明者可為一般操作）；有預設行為的附註以「預設行為：」開頭",
+         check_abstract(ctx)),
         (5, "Context 只認得抽象：關係、簽名、附註不出現同一個 C# 的具體角色", check_context(ctx)),
-        (6, "和底圖相比的每個改動都被本輪的 C# 涵蓋，舊的標籤保留", check_diff(ctx)),
+        (6, "和快照相比的每個改動都被本輪的 C# 涵蓋，舊的標籤保留", check_diff(ctx)),
         (7, "抽象角色與 Context 的每個操作都有附註，具體類別都有類別附註", check_notes(ctx)),
-        (8, "檔名、版次沿革、檔頭只列本輪的 C#；能編譯且寬度在 4096 以內", check_format(ctx, blueprint, base_path) + compile_problems),
-        (9, "對照表的識別字照格式且都在新版上；卡上每個元素都有對應；本輪帶 C# 的新元素都在對照表；跨 C# 兼任的列寫出兼任理由", check_mapping(ctx) + check_shared_roles(ctx)),
-        (10, "對照表的輪次連續、C# 跨輪接續、每輪的節首完整、本步的發現都寫本 skill 的代碼且和有沒有新版相符", check_record(ctx, rounds, blueprint, base_path)),
+        (8, "主圖的名稱不帶版本、檔頭不寫版次沿革與各輪的 C# 段；寫法各腳本讀得一致；PlantUML 語法正確",
+         check_format(ctx, blueprint) + compile_problems),
+        (9, "對照表的識別字照格式且都在主圖上；卡上每個元素都有對應；本輪帶 C# 的新元素都在對照表；跨 C# 兼任的列寫出兼任理由", check_mapping(ctx) + check_shared_roles(ctx)),
+        (10, "對照表的輪次連續、C# 跨輪接續、每輪的節首完整且版號和快照相符、「本輪改了什麼」每個 C# 一行、本步的發現都寫本 skill 的代碼且和有沒有改圖相符",
+         check_record(ctx, rounds, base_path)),
     ]
     result = [{"no": no, "check": name, "ok": not problems, "problems": list(dict.fromkeys(problems))}
               for no, name, problems in checks]
@@ -1350,7 +1553,7 @@ def main() -> int:
         note = ("（--allow-unverified：不阻擋 ok）" if args.allow_unverified
                 else "（不算通過）")
         print(f"未驗證：PlantUML 編譯沒有執行{note}：{unverified_reason}", file=sys.stderr)
-    print(json.dumps({"ok": not failed, "blueprint": str(blueprint), "base": str(base_path), "mapping": args.mapping,
+    print(json.dumps({"ok": not failed, "diagram": str(blueprint), "base": str(base_path), "mapping": args.mapping,
                       "round": target["number"], "cards": ctx.cur, "checks": result,
                       "unverified": unverified, "allow_unverified": args.allow_unverified}, ensure_ascii=False, indent=2))
     return 1 if failed else 0

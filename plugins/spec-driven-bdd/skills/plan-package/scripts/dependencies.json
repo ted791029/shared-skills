@@ -102,6 +102,26 @@
       ]
     },
     {
+      "path": "truth:domain/",
+      "sections": [
+        {
+          "name": "主圖、架構設定檔、每張模組圖與視圖",
+          "writers": "domain-design（完整模式委派 ooad、快速模式自己畫並委派 ood-architecture 產出模組圖與視圖）",
+          "home": "整個系統的業務類別設計：類別、操作、關係與模組劃分；不標由前端或後端實作，畫面與元件以 UI 契約為準"
+        }
+      ]
+    },
+    {
+      "path": "plan:domain/",
+      "sections": [
+        {
+          "name": "整份",
+          "writers": "domain-design（完整模式時 ooad 的 OOA 紀錄、迴圈紀錄、各步紀錄、快照與審查摘要也在這裡）",
+          "home": "本 plan 的需求檔與選定的模式、OOAD 的過程紀錄；不是任何擁有者的輸入，下游以 truth:domain/ 為準"
+        }
+      ]
+    },
+    {
       "path": "plan:plan.md",
       "sections": [
         {
@@ -317,6 +337,22 @@
       "via": "/ui-direction"
     },
     {
+      "name": "domain-design",
+      "order": 38,
+      "inputs": [
+        "spec.requirements",
+        "acceptance",
+        "tech-items:self",
+        "findings-cited:self",
+        "constitution:self"
+      ],
+      "outputs": [
+        "plan:domain/",
+        "truth:domain/"
+      ],
+      "via": "/domain-design"
+    },
+    {
       "name": "system-analysis",
       "order": 40,
       "inputs": [
@@ -325,6 +361,8 @@
         "research",
         "techstack",
         "truth-changes:technical-research",
+        "domain",
+        "truth-changes:domain-design",
         "tech-items:self",
         "findings-cited:self",
         "constitution:system-analysis"
@@ -493,6 +531,7 @@
         "glossary",
         "contracts",
         "data",
+        "domain",
         "constitution:task"
       ],
       "outputs": [

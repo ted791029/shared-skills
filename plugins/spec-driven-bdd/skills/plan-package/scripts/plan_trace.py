@@ -4,7 +4,9 @@
 # ///
 """串接器：依相依表（同目錄的 dependencies.json）以內容計算每個擁有者輸入的摘要（以節為單位）。
 record 在擁有者跑完、結果是「改了」或「不用改」時把它目前的輸入摘要寫入 plan 的 .plan-trace.json；
-status 列出待補跑的擁有者、順序與變了的輸入單位（本 plan 沒有紀錄的擁有者以基準 commit 時的輸入比較）；
+分流（--source 分流）時一次替多個待補跑的擁有者記錄「不用改」，並記下每個擁有者的理由；
+status 列出待補跑的擁有者、順序與變了的輸入單位（本 plan 沒有紀錄的擁有者以基準 commit 時的輸入比較），
+以及目前的紀錄是由分流判定的擁有者；--detail 時每個待補跑的擁有者都列出變了的單位（分流用）；
 deps 輸出相依表（產物的節、寫入者、事實的家與直接依據它的擁有者）。"""
 
 import argparse
@@ -27,6 +29,9 @@ LOCK_FILE = ".plan-trace.lock"
 IN_PROGRESS = "進行中"
 KIND_DEFAULT = "需求"
 RESULTS = ("改了", "不用改")
+SOURCE_OWNER = "擁有者"
+SOURCE_TRIAGE = "分流"
+SOURCES = (SOURCE_OWNER, SOURCE_TRIAGE)
 SEP = "＞"
 SAMPLE_LIMIT = 20
 
@@ -593,6 +598,8 @@ def select(source, ctx: dict, owner: dict, expr: str) -> dict[str, str]:
         return file_units(source, "truth", "contracts")
     if name == "data":
         return file_units(source, "truth", "data")
+    if name == "domain":
+        return file_units(source, "truth", "domain")
     if name == "coverage":
         return keyed("plan", "features/涵蓋表.md", md_artifact(source, "plan", "features/涵蓋表.md"))
     if name == "acceptance":
@@ -876,11 +883,13 @@ def public(status: dict, limit: int | None, detail: bool = False) -> dict:
     return result
 
 
-def run_status(plan_arg: str, owner_name: str | None) -> dict:
+def run_status(plan_arg: str, owner_name: str | None, detail: bool = False) -> dict:
     tracker = Tracker(plan_arg)
     statuses = tracker.all_status()
-    pending = [public(item, SAMPLE_LIMIT) for item in statuses if item["pending"]]
-    result = {"plan": tracker.plan_dir.name, "kind": tracker.kind, "base": tracker.base, "pending": pending}
+    pending = [public(item, None if detail else SAMPLE_LIMIT, detail=detail) for item in statuses if item["pending"]]
+    triaged = [{"owner": name, "recorded_at": entry.get("recorded_at"), "reason": entry.get("reason", "")}
+               for name, entry in sorted(tracker.trace["owners"].items()) if entry.get("source") == SOURCE_TRIAGE]
+    result = {"plan": tracker.plan_dir.name, "kind": tracker.kind, "base": tracker.base, "pending": pending, "triaged": triaged}
     if owner_name:
         owner = tracker.owner(owner_name)
         mine = next((item for item in statuses if item["owner"] == owner["name"]), None) or tracker.status_of(owner)
@@ -891,28 +900,82 @@ def run_status(plan_arg: str, owner_name: str | None) -> dict:
     return result
 
 
-def run_record(plan_arg: str, owner_name: str, result_text: str) -> dict:
+def parse_reasons(owner_names: list[str], reasons: list[str]) -> dict[str, str]:
+    """分流的理由寫成「擁有者：理由」，每個擁有者一則。"""
+    parsed: dict[str, str] = {}
+    for item in reasons:
+        name, sep, text = item.replace(":", "：", 1).partition("：")
+        name, text = name.strip(), text.strip()
+        if not sep or not text:
+            raise Abort(f"--reason「{item}」要寫成「擁有者：理由」，理由寫出產出中哪一段和變了的單位無關。")
+        if name not in owner_names:
+            raise Abort(f"--reason 的擁有者「{name}」不在這次的 --owner 中。")
+        parsed[name] = text
+    missing = [name for name in owner_names if name not in parsed]
+    if missing:
+        raise Abort(f"分流時每個擁有者都要有 --reason，缺少：{'、'.join(missing)}。拿不準的擁有者不要記錄，留給它自己補跑。")
+    return parsed
+
+
+def run_record(plan_arg: str, owner_names: list[str], result_text: str, source: str = SOURCE_OWNER,
+               reasons: list[str] | None = None) -> dict:
     if result_text not in RESULTS:
         raise Abort(f"--result 只接受「改了」或「不用改」，收到「{result_text}」。結果是「不能改」時不記錄：停下回報擋住的規則或上游與交辦對象，該擁有者會維持待補跑。")
+    if source not in SOURCES:
+        raise Abort(f"--source 只接受「{SOURCE_OWNER}」或「{SOURCE_TRIAGE}」，收到「{source}」。")
+    if len(set(owner_names)) != len(owner_names):
+        raise Abort("--owner 重複了同一個擁有者。")
+    if source == SOURCE_OWNER:
+        if len(owner_names) != 1:
+            raise Abort("擁有者自己記錄時只能帶一個 --owner。一次記錄多個擁有者只用於分流（--source 分流）。")
+        if reasons:
+            raise Abort("--reason 只用於分流（--source 分流）。")
+    elif result_text != "不用改":
+        raise Abort("分流只能記錄「不用改」。有連帶異動的擁有者要由它自己補跑。")
+    parsed = parse_reasons(owner_names, reasons or []) if source == SOURCE_TRIAGE else {}
+
     tracker = Tracker(plan_arg)
-    owner = tracker.owner(owner_name)
-    status = tracker.status_of(owner, recording=True)
+    owners = [tracker.owner(name) for name in owner_names]
+    statuses = [tracker.status_of(owner, recording=True) for owner in owners]
+    if source == SOURCE_TRIAGE:
+        for status in statuses:
+            if not status["pending"]:
+                raise Abort(f"{status['owner']} 不是待補跑，不用分流。沒有記錄任何擁有者。")
+            if status["unfinished"]:
+                raise Abort(f"{status['owner']} 上次執行沒有完成（開始後沒有 record），產出可能只改了一半，要由它自己補跑。沒有記錄任何擁有者。")
     now = datetime.datetime.now().astimezone().isoformat(timespec="seconds")
-    entry = {"recorded_at": now, "result": result_text, "inputs": status["current"]}
-    if status["scheduled"] is not None:
-        entry["scheduled"] = status["scheduled"]
+    entries = {}
+    for owner, status in zip(owners, statuses):
+        entry = {"recorded_at": now, "result": result_text, "inputs": status["current"]}
+        if status["scheduled"] is not None:
+            entry["scheduled"] = status["scheduled"]
+        if source == SOURCE_TRIAGE:
+            entry["source"] = SOURCE_TRIAGE
+            entry["reason"] = parsed[owner["name"]]
+        entries[owner["name"]] = (entry, status)
 
     def apply(trace: dict) -> None:
-        trace["owners"][owner["name"]] = entry
-        trace.setdefault("started", {}).pop(owner["name"], None)
-        trace["history"].append({"at": now, "owner": owner["name"], "result": result_text,
-                                 "was_pending": status["pending"], "changed_units": len(status["changes"])})
+        for name, (entry, status) in entries.items():
+            trace["owners"][name] = entry
+            trace.setdefault("started", {}).pop(name, None)
+            event = {"at": now, "owner": name, "result": result_text,
+                     "was_pending": status["pending"], "changed_units": len(status["changes"])}
+            if source == SOURCE_TRIAGE:
+                event["source"] = SOURCE_TRIAGE
+                event["reason"] = entry["reason"]
+            trace["history"].append(event)
 
     update_trace(tracker.plan_dir, apply)
     after = Tracker(plan_arg)
     still = [item["owner"] for item in after.all_status() if item["pending"]]
-    return {"ok": True, "plan": tracker.plan_dir.name, "owner": owner["name"], "result": result_text,
-            "inputs": len(status["current"]), "pending_now": still}
+    if source == SOURCE_OWNER:
+        name = owners[0]["name"]
+        return {"ok": True, "plan": tracker.plan_dir.name, "owner": name, "result": result_text,
+                "inputs": len(statuses[0]["current"]), "pending_now": still}
+    return {"ok": True, "plan": tracker.plan_dir.name, "source": SOURCE_TRIAGE, "result": result_text,
+            "owners": [{"owner": name, "inputs": len(status["current"]), "reason": entry["reason"]}
+                       for name, (entry, status) in entries.items()],
+            "pending_now": still}
 
 
 def mark_started(plan_arg: str, owner_name: str) -> None:
@@ -973,10 +1036,13 @@ def parse_args() -> argparse.Namespace:
     status = commands.add_parser("status", help="列出待補跑的擁有者、順序與變了的輸入單位")
     status.add_argument("plan_dir", help="plan 資料夾，例如 specs/plans/004-ranking")
     status.add_argument("--owner", help="呼叫者的 skill 名稱；有帶時另輸出它自己的輸入差異（self）與上游的待補跑")
+    status.add_argument("--detail", action="store_true", help="每個待補跑的擁有者都列出變了的單位（不截斷），分流時用")
     record = commands.add_parser("record", help="擁有者跑完、結果是改了或不用改時，記錄它目前的輸入摘要")
     record.add_argument("plan_dir", help="plan 資料夾，例如 specs/plans/004-ranking")
-    record.add_argument("--owner", required=True, help="擁有者的 skill 名稱，例如 api-plan")
-    record.add_argument("--result", required=True, help="這次的結果：改了 或 不用改（不能改不記錄）")
+    record.add_argument("--owner", required=True, action="append", help="擁有者的 skill 名稱，例如 api-plan；分流時可重複，一次記錄多個")
+    record.add_argument("--result", required=True, help="這次的結果：改了 或 不用改（不能改不記錄）；分流只能是不用改")
+    record.add_argument("--source", default=SOURCE_OWNER, help="判定來源：擁有者（預設，擁有者自己跑完）或 分流（plan-package 判定所有變了的單位都不受影響）")
+    record.add_argument("--reason", action="append", default=[], help="分流時每個擁有者一則，寫成「擁有者：理由」，理由寫出產出中哪一段和變了的單位無關")
     deps = commands.add_parser("deps", help="輸出相依表")
     deps.add_argument("--format", choices=("markdown", "json"), default="markdown", help="輸出格式（預設 markdown）")
     return parser.parse_args()
@@ -991,14 +1057,11 @@ def main() -> int:
             print(run_deps(args.format))
             return 0
         if args.command == "status":
-            result = run_status(args.plan_dir, args.owner)
+            result = run_status(args.plan_dir, args.owner, args.detail)
             print(json.dumps(result, ensure_ascii=False, indent=2))
-            names = "、".join(item["owner"] for item in result["pending"]) or "無"
-            print(f"待補跑：{names}", file=sys.stderr)
             return 0
-        result = run_record(args.plan_dir, args.owner, args.result)
+        result = run_record(args.plan_dir, args.owner, args.result, args.source, args.reason)
         print(json.dumps(result, ensure_ascii=False, indent=2))
-        print(f"已記錄 {result['owner']}（{result['result']}），輸入 {result['inputs']} 個單位；目前待補跑：{'、'.join(result['pending_now']) or '無'}", file=sys.stderr)
         return 0
     except Abort as error:
         print(f"錯誤：{error}", file=sys.stderr)

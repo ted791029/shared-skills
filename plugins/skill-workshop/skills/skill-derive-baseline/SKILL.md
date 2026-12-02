@@ -1,6 +1,6 @@
 ---
 name: skill-derive-baseline
-description: 給定一個已寫好 RuleFile 的 skill，要把其中某條 Rule 對照的型錄（條目清單、句型、外部來源的原文）抽成基準，或 skill-derive-rule 委派抽出基準時使用此 skill。從 SOP 的 Step 展開 RuleFile 交由 skill-derive-rule，只撰寫基準檔交由 skill-form-baseline。
+description: 給定一個已寫好 RuleFile 的 skill，要把其中某條 Rule 對照的型錄（條目清單、句型、外部來源的原文）抽成基準，或 skill-engineering 委派抽出基準時使用此 skill。從 SOP 的 Step 展開 RuleFile 交由 skill-derive-rule，只撰寫基準檔交由 skill-form-baseline。
 ---
 
 ## SOP

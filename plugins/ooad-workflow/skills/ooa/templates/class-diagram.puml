@@ -1,4 +1,4 @@
-@startuml ooa-{{topic}}
+@startuml ood-{{topic}}
 hide empty members
 skinparam classAttributeIconSize 0
 

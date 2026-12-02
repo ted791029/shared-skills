@@ -2,10 +2,12 @@
 # requires-python = ">=3.10"
 # dependencies = []
 # ///
-"""列出 Ⓑ 本輪要診斷的元素：解析類別圖（OOA 類別圖或總版本藍圖）的類別、屬性、操作、線與附註出處，
-依被改動的 S#（或指定的元素）界定範圍，再依線的 C# 標籤、類別的 «C# 角色» 與 Ⓒ 後半對照表的「領域元素」欄，
-把照 Form 畫的元素分開列出；給 --changed 時，另依 OOA 類別圖與 OOA 紀錄的追溯索引列出 OOA 新抽出、底圖還沒有的元素（ooa_new）。
-沒有給 --changed 與 --element 時，整張圖都是範圍（第 1 輪）。認不得的行列在 warnings。"""
+"""列出 Ⓑ 本輪要診斷的元素：解析主圖 ood-<主題>.puml 的類別、屬性、操作、線與附註出處，
+範圍是和 --base 快照（這一步上一次做完時的最新一版）相比改過的元素（新增、宣告或附註或出處有變；刪掉的元素列在 removed，
+它所屬的類別或線兩端的類別列進範圍），加上送回的發現指到的 S#（--changed）與元素（--element）；
+再依線的 C# 標籤、類別的 «C# 角色» 與 Ⓒ 後半對照表的「領域元素」欄，把範圍內照 Form 畫的元素分開列出。
+沒有給 --base、--changed 與 --element 時，整張圖都是範圍（第 1 輪）。
+圖上有認不得的行，或各腳本（含 ood-architecture 的 gen_mermaid.py）讀法不一致的寫法（例如單行類別沒寫 { }）時，列出行號與改法並以 1 結束。"""
 
 import argparse
 import json
@@ -33,6 +35,57 @@ CARD = re.compile(r"C\d+")
 MEMBER_LINE = re.compile(r"^\s*(\w+)：")
 BACKTICK = re.compile(r"`([^`]+)`")
 ROUND_REF = re.compile(r"R\d+")
+
+
+# ---------- 寫法檢查：只收各 OOD skill 的腳本與 ood-architecture 的 gen_mermaid.py 都讀得到的寫法（各 skill 各帶一份，內容相同） ----------
+
+STRICT_CLASS = re.compile(r"^(abstract\s+class|class|interface|enum)\s+[A-Za-z_]\w*(?:\s*<<[^>]*>>)*\s*(?:#[0-9A-Fa-f]{6})?\s*\{$")
+CLASS_START = re.compile(r"^(abstract\s+class|class|interface|enum)\b")
+STRICT_RELATION = re.compile(
+    r'^[A-Za-z_]\w*\s+(?:"[^"]*"\s+)?\S*?(?:--|\.\.|-\[[^\]]*\]-)\S*\s+(?:"[^"]*"\s+)?[A-Za-z_]\w*\s*(?::\s*.*)?$')
+SINGLE_LINE_NOTE = re.compile(r"^note\s+(?:(?:left|right|top|bottom)\s+(?:of\s+\w+(?:::\w+)?|on\s+link)|on\s+link)\s*:(?!:)\s*\S")
+
+
+def syntax_errors(lines: list[str]) -> list[str]:
+    """回傳主圖中各腳本讀法會不一致的寫法（每則寫出行號、原文與改法）；沒有時回傳空串列。"""
+    errors, block, note = [], None, None
+    for number, raw in enumerate(lines, 1):
+        line = raw.strip()
+        if note is not None:
+            note = None if line == "end note" else note
+            continue
+        if block is not None:
+            block = None if line == "}" else block
+            continue
+        if not line or line.startswith("'"):
+            continue
+        if CLASS_START.match(line):
+            if STRICT_CLASS.match(line):
+                block = number
+            else:
+                errors.append(f"第 {number} 行「{line}」：類別宣告要寫成「class 名稱 <<…>> #顏色 {{」，成員逐行寫，"
+                              "最後一行只有「}」；沒有成員也要寫「{」與「}」兩行，不寫單行類別")
+            continue
+        if re.match(r"^note\s+as\s+\w+\s*$", line):
+            errors.append(f"第 {number} 行「{line}」：不用浮動附註，附註要掛在類別、操作或線上（note … of 類別、note … of 類別::操作、note on link）")
+            note = number
+            continue
+        if line.startswith("note"):
+            single = bool(SINGLE_LINE_NOTE.match(line))
+            spaced = bool(re.search(r"\s:\s", line)) or " as " in line
+            if single and not spaced:
+                errors.append(f"第 {number} 行「{line}」：單行附註的冒號前後都要有空白，寫成「note … of 類別 : 內容」")
+            elif not single and not spaced:
+                note = number
+            continue
+        if RELATION.match(line) and "[hidden]" not in line and not STRICT_RELATION.match(line):
+            errors.append(f"第 {number} 行「{line}」：線要寫成「A \"多重性\" --> \"多重性\" B : 標籤」，箭頭前後留空白，"
+                          "箭頭含 --、.. 或 -[顏色]-（不寫單一的 -> 或 .>）")
+    if block is not None:
+        errors.append(f"第 {block} 行開始的類別沒有以單獨一行的「}}」結束")
+    if note is not None:
+        errors.append(f"第 {note} 行開始的附註沒有以「end note」結束")
+    return errors
 
 
 def source_tokens(text: str) -> list[str]:
@@ -166,6 +219,7 @@ def parse_blueprint(path: Path) -> dict:
             continue
         if line and not DIRECTIVE.match(line):
             model["unparsed"].append(line)
+    model["errors"] = syntax_errors(lines) + [f"認不得的行「{line}」：改成類別、成員、線或附註的寫法" for line in model["unparsed"]]
     return model
 
 
@@ -298,27 +352,54 @@ def is_form(element_id: str, info: dict, model: dict, mapping: dict | None) -> l
     return []
 
 
+LINE_TARGET = re.compile(r"^\s*(\w+)\s*(?:->|-)\s*(\w+)\s*$")   # A-B（建議，不含 shell 特殊符號）或舊寫法 A->B
+
+
 def requested(element_id: str, info: dict, targets: list[str]) -> bool:
     for target in targets:
-        if "->" in target:
-            a, b = [part.strip() for part in target.split("->", 1)]
-            if info["kind"] == "relation" and {info["src"], info["dst"]} == {a, b}:
+        if match := LINE_TARGET.match(target):
+            if info["kind"] == "relation" and {info["src"], info["dst"]} == {match.group(1), match.group(2)}:
                 return True
         elif element_id == target:
             return True
     return False
 
 
-def classify(model: dict, mapping: dict | None, changed: set[int] | None, targets: list[str]) -> dict:
+def element_owner(info: dict) -> list[str]:
+    """元素所屬的類別：成員是它的類別，線是兩端的類別。"""
+    if info["kind"] == "relation":
+        return [info["src"], info["dst"]]
+    return [info["class"]]
+
+
+def diff_snapshot(base: dict, model: dict) -> tuple[set[str], list[dict]]:
+    """和快照相比：回傳（改過的元素 id, 刪掉的元素）。改過＝新增，或宣告、附註、出處有變；
+    成員、線或附註有變的類別本身也算改過；刪掉的元素所屬的類別（線是兩端）若還在圖上也算改過。"""
+    old, new = element_index(base), element_index(model)
+    changed = {element_id for element_id, info in new.items()
+               if element_id not in old
+               or (old[element_id].get("decl"), old[element_id].get("note"), old[element_id]["sources"])
+               != (info.get("decl"), info.get("note"), info["sources"])}
+    removed = [{"kind": info["kind"], "id": element_id} for element_id, info in old.items() if element_id not in new]
+    owners = {owner for element_id in changed for owner in element_owner(new[element_id])}
+    owners |= {owner for element_id, info in old.items() if element_id not in new for owner in element_owner(info)}
+    changed |= {owner for owner in owners if owner in new}
+    return changed, removed
+
+
+def classify(model: dict, mapping: dict | None, changed: set[int] | None, targets: list[str],
+             changed_ids: set[str] | None = None) -> dict:
+    """changed：送回的發現指到的 S#；targets：送回的發現指到的元素；changed_ids：和快照相比改過的元素。三者都沒有時整張圖都是範圍。"""
     index = element_index(model)
     diagnose, form, requested_form = [], [], []
     for element_id, info in index.items():
         hit_changed = changed is not None and bool(sentence_numbers(info["sources"]) & changed)
         hit_target = requested(element_id, info, targets)
-        if changed is None and not targets:
+        hit_snapshot = changed_ids is not None and element_id in changed_ids
+        if changed is None and not targets and changed_ids is None:
             in_scope = True
         else:
-            in_scope = hit_changed or hit_target
+            in_scope = hit_changed or hit_target or hit_snapshot
         if not in_scope:
             continue
         cards = is_form(element_id, info, model, mapping)
@@ -337,61 +418,6 @@ def classify(model: dict, mapping: dict | None, changed: set[int] | None, target
     return {"diagnose": diagnose, "form": form, "requested_form": requested_form}
 
 
-def parse_trace_index(path: Path, ooa_model: dict) -> dict[str, list[str]]:
-    """讀 OOA 紀錄的「## 追溯索引」：每列的反引號元素對到 OOA 圖上的類別或成員，出處取該列出處欄的所有 S#（含括號裡的補充句）。
-    只寫成員名、沒寫類別時，對到 OOA 圖上所有有這個成員的類別；線不從這裡取，沿用圖上的 [S#-L#]。"""
-    sources: dict[str, list[str]] = {}
-    in_index, columns = False, None
-    for raw in path.read_text(encoding="utf-8").splitlines():
-        line = raw.strip()
-        if line.startswith("## "):
-            in_index, columns = line == "## 追溯索引", None
-            continue
-        if not in_index or not line.startswith("|"):
-            continue
-        cells = [cell.strip() for cell in re.split(r"(?<!\\)\|", line.strip("|"))]
-        if columns is None:
-            columns = cells
-            continue
-        if set(line) <= set("|-: ") or len(cells) < 2:
-            continue
-        tokens = TOKEN.findall(cells[-1])
-        for item in BACKTICK.findall(cells[0]):
-            for element_id in trace_targets(item, ooa_model):
-                sources.setdefault(element_id, []).extend(tokens)
-    return sources
-
-
-def trace_targets(item: str, ooa_model: dict) -> list[str]:
-    name = re.sub(r"\(.*\)$", "", item.strip()).strip()
-    if "." in name:
-        return [name]
-    if name in ooa_model["classes"]:
-        return [name]
-    return [f"{cls}.{name}" for cls, info in ooa_model["classes"].items() if name in info["members"]]
-
-
-def ooa_index(ooa_model: dict, trace: dict[str, list[str]]) -> dict[str, dict]:
-    index = element_index(ooa_model)
-    for element_id, tokens in trace.items():
-        if element_id in index:
-            index[element_id]["sources"] = index[element_id]["sources"] + tokens
-    return index
-
-
-def ooa_new(ooa: dict[str, dict], base: dict[str, dict], changed: set[int]) -> list[dict]:
-    """OOA 新元素：OOA 上出處含被改動 S#、底圖上沒有同名元素（類別、類別.成員，或同兩端、同箭頭、同多重性的線）。"""
-    found = []
-    for element_id, info in ooa.items():
-        if element_id in base or not sentence_numbers(info["sources"]) & changed:
-            continue
-        item = {"kind": info["kind"], "id": element_id, "sources": info["sources"]}
-        if info.get("note"):
-            item["note"] = info["note"]
-        found.append(item)
-    return found
-
-
 def parse_changed(text: str | None) -> set[int] | None:
     if not text:
         return None
@@ -404,38 +430,52 @@ def parse_changed(text: str | None) -> set[int] | None:
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="列出 Ⓑ 本輪要診斷的元素，並把照 Form 畫的元素分開列出。")
-    parser.add_argument("base", help="底圖：第 1 輪是 OOA 類別圖 ooa-<主題>.puml，重跑是最新的總版本 ood-<主題>-v<n>.puml")
-    parser.add_argument("--changed", help="被改動的 S#，以逗號分隔，例如 S3,S7；不給且不給 --element 時整張圖都是範圍")
-    parser.add_argument("--element", action="append", default=[], help="Ⓓ 指出的元素：類別、類別.成員，或 A->B 表示兩個類別之間的線；可重複")
-    parser.add_argument("--mapping", help="Ⓒ 後半的對照表 ood-<主題>-form.md；底圖有 C# 標記時必填")
-    parser.add_argument("--ooa", help="OOA 類別圖 ooa-<主題>.puml；給 --changed 時必填，用來列出 OOA 新元素")
-    parser.add_argument("--ooa-record", help="OOA 紀錄 ooa-<主題>.md；給 --changed 時必填，OOA 元素的出處取它的追溯索引")
+    parser.add_argument("diagram", help="主圖 ood-<主題>.puml")
+    parser.add_argument("--base", help="重跑時比對的快照：這一步上一次做完時的最新一版 ood-<主題>-history/主圖/v<n>-<步驟>-第<輪>輪.puml"
+                        "（上一次存了快照就是那一版，沒存就是上一次看的那一版）；第 1 輪不給")
+    parser.add_argument("--changed", help="送回的發現指到的 S#，以逗號分隔，例如 S3,S7")
+    parser.add_argument("--element", action="append", default=[], help="送回的發現指到的元素（例如 Ⓓ 指出的依賴）：類別、類別.成員，或 A-B 表示兩個類別之間的線"
+                        "（不含 > 等 shell 特殊符號；舊寫法 A->B 仍可用，但要加引號）；可重複")
+    parser.add_argument("--mapping", help="Ⓒ 後半的對照表 ood-<主題>-form.md；主圖有 C# 標記時必填")
     return parser.parse_args()
 
 
-def load_ooa(ooa_path: str | None, record_path: str | None) -> tuple[dict | None, str | None]:
-    """回傳（OOA 元素索引, 錯誤訊息）。"""
-    for label, value in (("OOA 類別圖", ooa_path), ("OOA 紀錄", record_path)):
-        if not value or not Path(value).is_file():
-            return None, f"錯誤：找不到{label} {value}。給 --changed 時必須同時傳入 --ooa 與 --ooa-record，才列得出 OOA 新抽出的元素。"
-    ooa_model = parse_blueprint(Path(ooa_path))
-    return ooa_index(ooa_model, parse_trace_index(Path(record_path), ooa_model)), None
+def load_diagram(path: Path, label: str) -> dict | None:
+    """讀圖並檢查寫法；有問題時印出改法並回傳 None。"""
+    if not path.is_file():
+        print(f"錯誤：找不到{label} {path}，請確認路徑。", file=sys.stderr)
+        return None
+    model = parse_blueprint(path)
+    if model["errors"]:
+        print(f"錯誤：{label} {path} 有各腳本讀法不一致的寫法，照下列改法修正後再執行：", file=sys.stderr)
+        for error in model["errors"]:
+            print(f"  {error}", file=sys.stderr)
+        return None
+    return model
 
 
 def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     sys.stderr.reconfigure(encoding="utf-8")
     args = parse_args()
-    base = Path(args.base)
-    if not base.is_file():
-        print(f"錯誤：找不到底圖 {base}。請傳入 OOA 類別圖或最新的總版本 .puml 的路徑。", file=sys.stderr)
+    diagram = Path(args.diagram)
+    if diagram.is_file() and "-history" in diagram.parent.as_posix():
+        print(f"錯誤：{diagram} 是快照，不是主圖。第一個參數傳需求檔旁的 ood-<主題>.puml，快照用 --base 傳入。", file=sys.stderr)
         return 1
     try:
         changed = parse_changed(args.changed)
     except ValueError:
         print(f"錯誤：--changed 要寫 S#，例如 S3,S7；收到 {args.changed}。", file=sys.stderr)
         return 1
-    model = parse_blueprint(base)
+    model = load_diagram(diagram, "主圖")
+    if model is None:
+        return 1
+    changed_ids, removed = None, []
+    if args.base:
+        base = load_diagram(Path(args.base), "快照")
+        if base is None:
+            return 1
+        changed_ids, removed = diff_snapshot(base, model)
     mapping = None
     if args.mapping:
         mapping_path = Path(args.mapping)
@@ -443,29 +483,22 @@ def main() -> int:
             print(f"錯誤：找不到對照表 {mapping_path}。請傳入 Ⓒ 後半的 ood-<主題>-form.md。", file=sys.stderr)
             return 1
         mapping = parse_mapping(mapping_path)
-    elif has_cards(model) and (changed is not None or args.element):
-        print("錯誤：底圖有 C# 標記，但沒有給 --mapping。重跑時必須傳入 Ⓒ 後半的對照表，才分得出照 Form 畫的成員。", file=sys.stderr)
+    elif has_cards(model) and (changed is not None or args.element or changed_ids is not None):
+        print("錯誤：主圖有 C# 標記，但沒有給 --mapping。重跑時必須傳入 Ⓒ 後半的對照表，才分得出照 Form 畫的成員。", file=sys.stderr)
         return 1
-    result = classify(model, mapping, changed, args.element)
-    result["ooa_new"] = []
-    if changed is not None:
-        ooa, error = load_ooa(args.ooa, args.ooa_record)
-        if error:
-            print(error, file=sys.stderr)
-            return 1
-        result["ooa_new"] = ooa_new(ooa, element_index(model), changed)
-    warnings = [f"底圖有認不得的行，範圍可能漏列，請確認 PlantUML 寫法：{line}" for line in model["unparsed"]]
-    for warning in warnings:
-        print(warning, file=sys.stderr)
-    print(f"範圍內 {len(result['diagnose'])} 個要診斷、{len(result['form'])} 個照 Form 畫的元素、"
-          f"{len(result['ooa_new'])} 個 OOA 新元素", file=sys.stderr)
+    result = classify(model, mapping, changed, args.element, changed_ids)
+    whole = changed is None and not args.element and changed_ids is None
+    print(f"範圍內 {len(result['diagnose'])} 個要診斷、{len(result['form'])} 個照 Form 畫的元素"
+          + ("" if changed_ids is None else f"；和快照相比改過 {len(changed_ids)} 個、刪掉 {len(removed)} 個"), file=sys.stderr)
     output = {
-        "base": str(base),
-        "scope": "整張圖" if changed is None and not args.element else "被改動的 S# 與指定的元素",
+        "diagram": str(diagram),
+        "base": args.base,
+        "scope": "整張圖" if whole else "和快照相比改過的元素與送回的發現指到的 S#、元素",
+        "snapshot_changed": sorted(changed_ids) if changed_ids is not None else [],
+        "removed": removed,
         "changed": sorted(changed) if changed else [],
         "elements": args.element,
         **result,
-        "warnings": warnings,
     }
     print(json.dumps(output, ensure_ascii=False, indent=2))
     return 0
