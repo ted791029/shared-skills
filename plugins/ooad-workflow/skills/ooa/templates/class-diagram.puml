@@ -1,4 +1,4 @@
-@startuml ooa-{{topic}}
+@startuml ood-{{topic}}
 hide empty members
 skinparam classAttributeIconSize 0
 
@@ -50,9 +50,10 @@ enum {{enumeration_name}} {
 
 ' 重複開始：每個操作一段行為附註
 note {{note_side}} of {{class_name}}::{{operation_name}}
-' 重複開始：每行行為一行
+' 重複開始：每行行為一行，整則附註最多 6 行
   {{operation_behavior_line}}
 ' 重複結束
+  {{last_behavior_line}}（{{source_sentence_ids}}）
 end note
 ' 重複結束
 

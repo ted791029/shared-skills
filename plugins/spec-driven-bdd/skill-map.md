@@ -1,0 +1,597 @@
+# spec-driven-bdd 能力地圖
+
+## 1. 總覽：誰委派誰
+
+實線是 SOP 中交給其他 skill 做的步驟，標籤是委派時機；虛線是 description 寫的「交由」，代表責任邊界。
+
+```mermaid
+flowchart LR
+  spec([specify<br/>流程起點的規格書])
+  cos([clarify-over-specs<br/>規格盲點與需求變更])
+  sbe([spec-by-example<br/>定義 PM 驗收旅程])
+  tr([technical-research<br/>技術選型與堆疊維護])
+  uidir([ui-direction<br/>視覺定調與設計系統])
+  dd([domain-design<br/>業務類別設計主圖])
+  sa([system-analysis<br/>盤點介面與排 Wave])
+  pp([planner-provisioning<br/>分析前補齊規劃者])
+  uxp([ui-ux-plan<br/>前端介面契約與原型])
+  api([api-plan<br/>設計後端 API 契約])
+  data([data-plan<br/>資料表設計與遷移])
+  dsl([dsl-refine<br/>衍生端點測試規格])
+  task([task<br/>排紅綠燈實作順序])
+  ana([analyze<br/>實作前一致性體檢])
+  impl([implement<br/>逐任務實作與收尾驗收])
+  bdd([bdd<br/>紅綠燈與回歸驗證])
+  pkg([plan-package<br/>迭代開立、串接與交付])
+  tc([truth-changes<br/>現況規格的變更帳])
+  df([dev-finding<br/>開發中缺口的分流])
+  con([constitution<br/>專案層級產出約束])
+
+  spec -->|開立 plan| pkg
+  cos -->|確認、記錄| pkg
+  sbe -->|確認、記錄| pkg
+  tr -->|確認、記錄| pkg
+  uidir -->|確認、記錄| pkg
+  dd -->|確認、記錄| pkg
+  sa -->|確認、記錄| pkg
+  pp -->|確認 plan| pkg
+  uxp -->|確認、記錄| pkg
+  api -->|確認、記錄| pkg
+  data -->|確認、記錄| pkg
+  dsl -->|確認、記錄| pkg
+  task -->|確認、記錄| pkg
+  ana -->|確認 plan| pkg
+  impl -->|確認、交付| pkg
+  df -->|確認、記錄| pkg
+  pkg -->|交付前確認 AC| df
+
+  tr -->|盤點、記錄| tc
+  uidir -->|有異動時、記錄| tc
+  dd -->|盤點、記錄| tc
+  sa -->|查上游異動| tc
+  api -->|盤點、記錄| tc
+  data -->|盤點、記錄| tc
+  dsl -->|查詢、盤點、記錄| tc
+
+  tr -->|發現缺漏| df
+  uidir -->|spec 缺口| df
+  dd -->|缺口、需求答案| df
+  sa -->|衝突需上游修| df
+  uxp -->|缺漏、衝突| df
+  api -->|缺漏、衝突| df
+  data -->|缺漏、衝突| df
+  dsl -->|缺漏、端點回報| df
+  task -->|拆任務前確認| df
+  impl -->|發現缺漏| df
+  df -->|取代或補寫需求| cos
+  df -->|取代 AC| sbe
+
+  spec -->|完成後建議| cos
+  spec -->|完成後建議| sbe
+  sbe -->|沒有 spec.md| spec
+
+  sa -->|新排進 Wave| pp
+  sa -->|前端 Wave| uxp
+  sa -->|後端 Wave| api
+  sa -->|資料庫 Wave| data
+  impl -->|燈號、驗證、重試| bdd
+  impl -->|原始碼段外的檔| sa
+  impl -->|改了原始碼段| task
+
+  subgraph 外部
+    clarify[[clarify]]
+    uid[[ui-design]]
+    a2s[[artifact-to-skill-engineering]]
+    se[[skill-engineering]]
+    ska[[speckit-analyze]]
+    ooad[[ooad]]
+    ooda[[ood-architecture]]
+  end
+  spec -->|描述有缺口| clarify
+  cos -->|有面向可問| clarify
+  sbe -->|有澄清標籤| clarify
+  tr -->|架構缺口、限制| clarify
+  sa -->|端點有疑慮| clarify
+  con -->|條款缺口| clarify
+  uidir -->|需方向、有異動| uid
+  dd -->|完整模式、套模式| ooad
+  dd -->|快速模式| ooda
+  uxp -->|畫面變動、重測| uid
+  pp -->|缺 Planner| a2s
+  df -.->|需求缺口訪談| clarify
+  con -.->|改內建規則| se
+  pp -.->|優化 Planner| se
+  ana -.->|原版 spec-kit| ska
+```
+
+## 2. 各 skill 一張圖
+
+每張圖只放三件事：能力、關鍵判斷（從規則中挑出最能代表這個 skill 的幾條）、不做什麼與交給誰。完整規則看 SKILL.md。
+
+### specify：流程起點的規格書
+
+```mermaid
+mindmap
+  root((specify))
+    能力
+      開立新 plan，把一段功能描述寫成功能規格書 spec.md
+    關鍵判斷
+      每個使用者故事單獨完成就要對使用者有價值，不把一個流程切成前後兩半
+      只寫使用者觀察得到的行為，不指定語言、框架、資料庫或 API
+      AI 自己選的預設值要同時列在「假設」，讓使用者看得到並推翻
+      每個驗收情境的結果都要有一條功能或品質需求推導得出來
+    不做
+      不開立、追蹤或交付 plan → plan-package
+      不自行訪談需求 → clarify
+      不掃描規格盲點、不處理需求變更 → clarify-over-specs
+      不做技術規劃與任務拆解 → technical-research、system-analysis、task
+```
+
+規則 3 份、13 條
+
+### clarify-over-specs：規格盲點與需求變更
+
+```mermaid
+mindmap
+  root((clarify-over-specs))
+    能力
+      掃描規格盲點，澄清後寫回規格書
+      plan 進行中套用使用者或 PM 的需求變更
+      依交辦改寫或補寫需求，讓規格書跟上保留的驗收案例
+    關鍵判斷
+      只問答案會改變需求或驗收結果的缺口，技術與實作問題標為延後處理
+      依「影響範圍 × 可能的解讀數」排序，一輪最多 5 題
+      只為改需求而來時，只檢查變更波及的章節，不順便翻整份規格
+      新增的行為能單獨交付才開新使用者故事，否則併入既有故事
+    不做
+      沒有 spec.md 時從頭產出規格書 → specify
+      不寫問題、不主持問答 → clarify
+      不改驗收 feature → spec-by-example
+      技術選型、實作方式與任務拆解的缺口 → technical-research、system-analysis、task
+      不檢查 plan 狀態、不決定接下來跑哪些 skill → plan-package
+```
+
+規則 3 份、18 條
+
+### spec-by-example：定義 PM 驗收旅程
+
+```mermaid
+mindmap
+  root((spec-by-example))
+    能力
+      和 PM 用 Gherkin 寫出要 Demo 的驗收旅程
+      規格變更後只增修受影響的驗收案例
+      依 PM 保留的開發發現案例，改寫和它衝突的驗收案例
+    關鍵判斷
+      每個功能只挑 2–3 段 PM Demo 時非看不可的完整旅程，不追求涵蓋每條需求
+      結果只寫 PM 現場看得到的，不寫請求次數或資料表內容
+      規格沒寫清楚又會改變結果的地方，先照暫定假設寫完再標出待澄清，全部合計最多 10 處
+      規格變動讓既有旅程變錯才算衝突、請使用者確認，其餘旅程連 PM 手改的內容都原樣保留
+    不做
+      不寫 spec.md → specify
+      不掃描規格盲點、不改寫與驗收案例矛盾的需求 → clarify-over-specs
+      不主持問答訪談 → clarify
+      開發中發現的驗收案例與它們的去留 → dev-finding
+      不衍生端點 feature，旅程沒驗到的需求細節也不補 → dsl-refine
+      不檢查與記錄 plan 狀態 → plan-package
+```
+
+規則 7 份、35 條
+
+### technical-research：技術選型與堆疊維護
+
+```mermaid
+mindmap
+  root((technical-research))
+    能力
+      依技術方向選定技術，寫研究紀錄並更新技術堆疊
+      依上游差異只重研受影響的決策
+      修正開發中記下、指定由它修的技術問題，包括只做技術修正的 plan
+    關鍵判斷
+      只為有兩種以上合理做法的需求立研究議題，純業務規則不研究
+      使用者給的限制內找不到做法時，不自己放寬，回頭問使用者
+      測試只規劃下游會為各端點產生的測試層，元件、單元測試直接移除；規定了依賴方向時可另列檢查依賴方向的工具
+      要改已交付 plan 的決策時不動原檔，在本 plan 新增一項並寫明取代哪部分
+    不做
+      不寫功能規格 → specify
+      不盤點、不記錄系統現況文件的異動 → truth-changes
+      研究中發現的規格缺漏或不一致 → dev-finding
+      不寫介面文檔 → system-analysis
+      不拆任務 → task
+      不檢查與記錄 plan 狀態 → plan-package
+```
+
+規則 4 份、26 條
+
+### ui-direction：視覺定調與設計系統
+
+```mermaid
+mindmap
+  root((ui-direction))
+    能力
+      系統分析前決定或延伸設計方向，更新產品背景與設計系統
+      上游變更後依差異補跑，只改連帶受影響的部分
+      修正開發中記下、指定由它修的設計問題
+    關鍵判斷
+      還沒有設計系統才建立新方向，只是加畫面就沿用既有方向補值，需求或使用者明說要換外觀才整個取代
+      這次需求沒有使用者看得到的畫面時，不產出任何設計
+      產品背景只記使用者族群、產品用途、能力邊界這類產品層級的事實，單一畫面的操作與欄位不寫
+      規格缺少會影響設計的使用者或使用情境時不自己推測補上，只有品牌個性、設計禁區這類不屬於需求的事才問使用者
+    不做
+      不擬候選方向、不寫產品背景與設計系統的內容 → ui-design
+      不替使用者挑方向，由使用者在選擇頁選定
+      需求缺口不自己補 → dev-finding
+      不檢查與記錄 plan 狀態 → plan-package
+      不盤點、不記錄系統現況文件的異動 → truth-changes
+      不寫 UI 契約與原型 → ui-ux-plan
+```
+
+規則 2 份、10 條
+
+### domain-design：業務類別設計主圖
+
+```mermaid
+mindmap
+  root((domain-design))
+    能力
+      系統分析前建立或增修整個系統的主圖、架構設定檔與模組圖
+      需求變更後只重跑變動的需求
+      修正開發中記下、指定由它修的設計問題
+    關鍵判斷
+      設計用的需求收業務概念、規則與設計需求（要能抽換、各自獨立或分層的部分），畫面版面、文案、效能與驗收案例都不收
+      快速畫圖只動這次需求用到的類別、不預留擴充，需求要求擴充時照字面畫並建議改跑完整 OOAD
+      完整設計時需求沒有設計需求、也沒確認過這次範圍時，先問有沒有要抽換、獨立或分層的部分再設計
+      主圖走不通驗收旅程時只補主圖或送回設計，不為了走通改寫或略過驗收案例
+    不做
+      OOAD 迴圈本身 → ooad
+      模組由哪一端實作、原始碼目錄 → system-analysis
+      畫面與元件 → ui-ux-plan
+      API 契約與資料表 → api-plan、data-plan
+      需求缺口、會改變行為的需求答案、驗收案例與規格矛盾 → dev-finding
+      不檢查與記錄 plan 狀態 → plan-package
+      不盤點、不記錄系統現況文件的異動 → truth-changes
+```
+
+規則 5 份、9 條
+
+### system-analysis：盤點介面與排 Wave
+
+```mermaid
+mindmap
+  root((system-analysis))
+    能力
+      規劃 plan.md，依分析 Wave 委派各端點產出介面文檔
+      依待補跑只重跑受影響的介面列與端點
+      修正端點 Planner 回報的 plan.md 問題
+      依實作補上 plan.md 的原始碼目錄與結構決策
+    關鍵判斷
+      端點是能獨立運作或保存資料的系統，程式分層不算端點
+      由外而內分批分析：先前端，再後端，最後資料庫與檔案系統
+      介面文檔一律開子代理，完整執行各端點的規劃 skill，改動再小也不自己寫
+      主圖的每個模組只對到一個端點的一個原始碼目錄
+    不做
+      不寫功能規格 → specify
+      不做技術研究 → technical-research
+      不寫各端點介面文檔 → ui-ux-plan、api-plan、data-plan 等各端點 Planner
+      不配對、不補建 Planner → planner-provisioning
+      設計方向與設計系統還沒備妥時不畫前端 → ui-direction
+      開發發現與技術項的記錄 → dev-finding
+      不拆任務 → task
+      Planner 產出不合樣板時的優化 → skill-engineering
+      不檢查與記錄 plan 狀態 → plan-package
+      憲法條款與驗收案例無法並存時，由使用者或 PM 決定
+```
+
+規則 6 份、31 條
+
+### planner-provisioning：分析前補齊規劃者
+
+```mermaid
+mindmap
+  root((planner-provisioning))
+    能力
+      核對每個端點負責分析的 Planner 是否存在，為缺少的寫委派簡報並補建
+    關鍵判斷
+      Planner 名稱依介面編號的前綴（UI、API、DB、FS）對照，不依中文端點名稱
+      已有與否看 skill 說明寫的負責端點，同名但負責別種端點算不符
+      簡報除了範例素材，不寫特定功能的名詞與編號，Planner 才能套用到任何功能
+      每份文檔先定好只屬這次迭代，還是之後持續增修的系統現況文件，不留給 Planner 自己判斷
+    不做
+      不規劃 plan.md、不執行分析批次 → system-analysis
+      不檢查 plan 狀態 → plan-package
+      不自己建立 Planner → artifact-to-skill-engineering
+      已存在或職責不符的 Planner 的優化 → skill-engineering
+      不寫進 plugin 安裝副本，改建在原始 repo，由使用者更新 plugin 後再分析
+```
+
+規則 2 份、12 條
+
+### ui-ux-plan：前端介面契約與原型
+
+```mermaid
+mindmap
+  root((ui-ux-plan))
+    能力
+      分析前端介面，產出 UI 契約與可開啟的 HTML 原型
+      上游變更後依差異補跑，只改連帶受影響的介面
+      依技術項或開發發現的回覆修正，例如補上測試擬定的元素定位
+    關鍵判斷
+      每個介面都要寫出成功、載入中、沒資料、出錯四種畫面，不能留空
+      交給後端規劃的需求只寫要哪些資料與動作，不寫 API 路徑與欄位型別
+      畫面必須讓涵蓋的驗收案例走得通，驗收案例和需求矛盾時不自己選邊
+      修改既有介面只寫這次的改變，沒變的部分指回最近一次描述它的計畫
+    不做
+      計畫中的介面清單與分析順序有問題只回報 → system-analysis
+      設計方向、設計系統與 tokens，含設計系統還沒建立時 → ui-direction
+      原型的視覺設計與實測檢查 → ui-design
+      不寫端點 feature 與 dsl.md → dsl-refine
+      規格沒寫的行為，以及其他文件和 UI 契約不一致 → dev-finding
+```
+
+規則 3 份、15 條
+
+### api-plan：設計後端 API 契約
+
+```mermaid
+mindmap
+  root((api-plan))
+    能力
+      分析後端介面，增修 API 契約（OpenAPI）
+      依上游差異只改受影響的契約
+      修正技術項或開發發現點名的契約問題，包括只做技術修正的 plan
+    關鍵判斷
+      前端需要的每項資料與動作都要有 API，前端說不需要的就不開
+      每個操作只列出讀寫哪些資料與儲存區、不列欄位，讓資料庫端照著設計
+      契約要讓驗收案例走得通，不能只照需求字面，例如驗收要清單保留已取消的預約，取消就不能設計成刪除
+      只做技術修正時，不改使用者看得到的行為，例如畫面上的錯誤訊息
+    不做
+      plan.md 的介面列與 Wave 有問題只回報 → system-analysis
+      前端產出錯缺、規格沒寫的行為、驗收案例與需求矛盾 → dev-finding
+      不盤點、不記錄系統現況文件的異動 → truth-changes
+      會改變使用者可見行為的修正，留給有需求的 plan 處理
+```
+
+規則 3 份、14 條
+
+### data-plan：資料表設計與遷移
+
+```mermaid
+mindmap
+  root((data-plan))
+    能力
+      分析資料庫端，增修資料模型（DBML）並寫遷移步驟
+      依上游差異重新判斷，包括沒排進 Wave 但 API 契約有變時
+      修正技術項或開發發現點名的資料模型與遷移問題，包括只做技術修正的 plan
+    關鍵判斷
+      只為 API 要保存的資料建表與欄位，前面沒要求的不建
+      每個索引都要對得到一個實際查詢，例如分頁、排序或去重
+      一次寫多筆時寫出交易範圍、失敗時怎麼回滾，以及檔案在交易前還是後處理
+      每項結構異動都寫遷移步驟，並交代既有資料怎麼填入、回填或刪除
+    不做
+      plan.md 的介面列與 Wave 有問題只回報 → system-analysis
+      API 契約缺操作等前一層產出的錯缺、規格沒寫的行為 → dev-finding
+      不盤點、不記錄系統現況文件的異動 → truth-changes
+      會改變使用者可見限制的修正，留給有需求的 plan 處理
+```
+
+規則 4 份、15 條
+
+### dsl-refine：衍生端點測試規格
+
+```mermaid
+mindmap
+  root((dsl-refine))
+    能力
+      把驗收案例衍生成各端點可直接寫成測試的 feature 與句型說明 dsl.md
+      驗收 feature 或介面文檔改了時，只更新受波及的端點 feature
+      修正被交辦的規則、句型或技術項，含技術修正 plan
+    關鍵判斷
+      同一組操作在前端照順序全部保留，後端只留要驗的那一個動作，其餘改寫成前提；第一個操作之前的預期結果自成一組，各端點只補一個看得到它的動作
+      驗收案例只分給畫面與 API 端點，資料庫端點只測資料表的結構與約束
+      驗收沒寫到的失敗與邊界案例只能從 spec.md 的需求補，並和驗收衍生的案例分開列
+      每句預期結果都要同時驗這次操作的回應，再從另一個管道查證一次
+    不做
+      不寫或澄清驗收 feature → spec-by-example
+      不改 plan.md 與介面文檔 → system-analysis、各端點 Planner
+      規格沒寫的行為與上游的錯漏不自行補上 → dev-finding
+      不盤點、不記錄系統現況文件的異動 → truth-changes
+      不寫 step 程式、不執行測試 → bdd
+      不檢查與記錄 plan 狀態 → plan-package
+      技術修正不改使用者看得到的行為，要改時由使用者另開有需求的 plan
+```
+
+規則 12 份、86 條
+
+### task：排紅綠燈實作順序
+
+```mermaid
+mindmap
+  root((task))
+    能力
+      把端點測試規格與介面文檔拆成實作任務清單
+      上游改了時依差異補排任務
+      修正 implement 交回的未勾選任務
+      為只修技術問題的 plan 排修正任務
+      規定了依賴方向時，在收尾排設定並執行架構檢查的任務
+    關鍵判斷
+      同一功能先排資料庫、再後端、最後前端，讓每層測試失敗都只因本層還沒做
+      已打勾的任務原樣保留，只為之後改過的規則另排修正
+      只改說明或只刪案例的改動只排重新執行，不重做紅燈綠燈
+      有介面或程式檔沒有測試案例驅動時停下，不自己補任務
+    不做
+      不寫測試規格與測試句型，缺案例時退回 → dsl-refine
+      不改實作計畫與介面文檔 → system-analysis
+      不確認開發中發現的驗收案例 → dev-finding
+      不檢查與記錄 plan 狀態 → plan-package
+      不寫產品程式 → implement
+      不寫測試步驟、不跑紅燈綠燈 → bdd
+```
+
+規則 7 份、41 條
+
+### analyze：實作前一致性體檢
+
+```mermaid
+mindmap
+  root((analyze))
+    能力
+      實作前檢查這次 plan 各產物的一致性與覆蓋缺口，只出報告
+    關鍵判斷
+      只有產物缺漏才停，腳本回報的問題或要重跑的 skill 都繼續分析並列進報告
+      需求的每個操作、條件和門檻都有任務承接才算覆蓋，候選任務要讀過測試規則確認
+      只有最高優先（P1）故事的需求沒覆蓋才算擋實作的最嚴重問題
+      成功標準看量測對象：系統決定的列入檢查，取決於真實使用者行為的排除
+    不做
+      不修改任何產物，修正與缺漏都交給產出它的 skill
+      原版 spec-kit 專案的分析 → speckit-analyze
+      不重跑 skill、不重做交叉檢查 → plan-package
+      不掃描 spec.md 盲點並寫回 → clarify-over-specs
+```
+
+規則 6 份、29 條
+
+### implement：逐任務實作與收尾驗收
+
+```mermaid
+mindmap
+  root((implement))
+    能力
+      依任務清單把功能實作成程式碼，收尾驗收後交付
+    關鍵判斷
+      照任務清單的順序一次只做一個，前面有任務沒完成就停，不自己跳過或補做
+      標了紅燈、綠燈、重構、重跑的任務整個交給 bdd，bdd 停下就停，只有綠燈因測試程式寫錯停下時自動補跑一次紅燈再綠燈
+      產品檔放到計畫原始碼目錄沒列的位置時，先請 system-analysis 補進計畫、再請 task 修正後續任務，這個任務才算完成
+      所有端點的回歸測試只在標「驗證」的任務執行，其他任務做完不自己跑
+    不做
+      不拆任務、不自己改未勾選的任務 → task
+      不自己跑紅燈、綠燈、重構、重跑與全端點驗證 → bdd
+      不改 feature 與 dsl.md → dsl-refine
+      不改 plan.md 的原始碼段 → system-analysis
+      開發中發現的問題，或認為規格、契約該改 → dev-finding
+      不檢查 plan 狀態、不自己交付 → plan-package
+      收尾發現不符合時不修，寫進報告由使用者決定
+```
+
+規則 10 份、41 條
+
+### bdd：紅綠燈與回歸驗證
+
+```mermaid
+mindmap
+  root((bdd))
+    能力
+      對指定範圍執行紅燈、綠燈或重構其中一個階段
+      句型只改說明時，確認既有測試步驟不用改並重跑範圍
+      執行所有端點的測試，和上次結果比對找出回歸
+    關鍵判斷
+      紅燈時測試一跑就通過，要故意改壞對應的產品程式，證明測試抓得到，改壞處留到綠燈才還原
+      綠燈只能改產品程式，發現測試程式寫錯不自己修，停下來請先重跑紅燈
+      上次通過、這次失敗才算回歸，而且要先單獨重跑一次，排除偶發失敗
+      重構時把程式對齊業務類別主圖，主圖本身缺漏時不改主圖、程式也不偏離，只列出不一致
+    不做
+      不產生或修正 feature、dsl.md 與用語表 → dsl-refine
+      介面文檔有錯、規格沒寫的行為 → dev-finding
+      不依任務清單逐項執行 → implement
+      不拆任務，句型要改測試寫法時改排紅燈 → task
+      測試環境或測試設定沒就緒時（包括 step、Driver 或測試設定落在 specs/ 底下）不自己安裝、改設定或往 specs/ 寫測試程式，交給使用者處理
+```
+
+規則 9 份、66 條
+
+### plan-package：迭代開立、串接與交付
+
+```mermaid
+mindmap
+  root((plan-package))
+    能力
+      開立新的 plan 資料夾與異動紀錄
+      確認目標是進行中的 plan，列出輸入變了、要重跑的 skill
+      記錄各 skill 這次跑完是改了還是不用改
+      一次看完多個要重跑的 skill，替全部不受影響的記下不用改
+      條件齊全後把這次迭代交付成一個 commit
+      列出放棄 plan 的還原步驟
+    關鍵判斷
+      被上游擋住、改不了時不記錄，讓它一直列為要重跑
+      重跑時只依變了的輸入逐項判斷，不整份重做
+      任務全勾、測試全過、異動紀錄相符、沒有要重跑的 skill、交叉檢查通過，五項都成立才問要不要交付
+      一次看完多個 skill 時，拿不準、有連帶異動或要用到該 skill 的專門知識就留給它自己重跑
+    不做
+      不替使用者重跑各 skill，由使用者依序執行
+      不執行還原指令也不推送，由使用者自己做
+      不寫 spec.md，已交付的 plan 要修也改開新的 → specify
+      不拆任務也不實作 → task、implement
+      不記錄或核對系統現況文件的異動 → truth-changes
+      不記錄或確認開發發現 → dev-finding
+      不跑測試 → bdd
+```
+
+規則 3 份、21 條
+
+### truth-changes：現況規格的變更帳
+
+```mermaid
+mindmap
+  root((truth-changes))
+    能力
+      改系統現況文件（truth）前，盤點這次要新增、修改、刪除什麼
+      改完把異動記進 plan 的異動紀錄，並和 git 的實際變動核對
+      讓下游查出上游改了哪些現況文件
+    關鍵判斷
+      先在既有現況文件找描述同一對象的內容，找得到就算修改，不另寫一份
+      上游每一項改動都要標出會不會波及，不受影響也要寫理由
+      對不到需求編號或技術必要的改動不列，需求以外的問題不自己定原因
+      規則改名記成同一條的修改並寫出原名，不記成刪舊加新，以免已實作的程式被排去移除
+    不做
+      不決定改什麼、不動手改現況文件 → 各負責的 skill，如 technical-research、api-plan、data-plan、dsl-refine
+      需求以外發現的問題 → dev-finding
+      不開立、不交付 plan → plan-package
+      驗收案例對測試規則的涵蓋表 → dsl-refine
+```
+
+規則 2 份、16 條
+
+### dev-finding：開發中缺口的分流
+
+```mermaid
+mindmap
+  root((dev-finding))
+    能力
+      把開發中發現的規格缺口、不一致或缺陷記下，並指出誰來修
+      在只修技術問題的 plan 記下使用者要修的技術問題
+      拆任務前與交付前請 PM 確認開發中新增的驗收案例
+    關鍵判斷
+      依 PM 操作產品看不看得出差異分類：看得出就加驗收案例，看不出就記成技術項，拿不準時當看得出
+      違反已核准需求的直接交修，不再加驗收案例讓 PM 重確認
+      交給出錯那份資料的負責人修，不是發現的人，多份都錯時只交最上游那份
+      PM 保留的發現和原需求矛盾或原需求沒寫到時，交需求的負責人改寫或補寫，不讓兩者並存
+    不做
+      不修正問題，由出錯資料的負責 skill 修
+      不訪談需求缺口 → clarify
+      不寫也不改 PM 提的驗收案例 → spec-by-example
+      不改寫需求 → clarify-over-specs
+      不記錄或查詢系統現況文件的異動 → truth-changes
+      不開立、記錄或交付 plan → plan-package
+      只修技術問題的 plan 裡 PM 看得出的發現不處理，改開有需求的 plan → specify
+```
+
+規則 3 份、20 條
+
+### constitution：專案層級產出約束
+
+```mermaid
+mindmap
+  root((constitution))
+    能力
+      訂立或增修專案憲法，約束各 skill 產出物的內容與格式
+    關鍵判斷
+      只為這次需求涉及的產出物寫條款，其他產出物看起來也適用也只列建議
+      要指得出寫在哪份產出物的哪一段、寫成什麼樣，才寫成條款
+      與既有條款重複或衝突時改既有條款，不另寫一條「優先於」它的新條款
+      只有照條款寫就一定違反的內建規則才列為被覆寫，能同時遵守的寫成增補
+    不做
+      不改 skill 本身的內建規則或流程步驟 → skill-engineering
+      不檢查產物之間的一致性 → analyze
+      其他產出物的條款不順手補寫，由使用者決定下次再增修
+```
+
+規則 5 份、25 條

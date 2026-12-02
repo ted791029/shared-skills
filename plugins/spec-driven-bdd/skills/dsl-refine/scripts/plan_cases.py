@@ -2,7 +2,7 @@
 # requires-python = ">=3.10"
 # dependencies = []
 # ///
-"""列出 plan 的 acceptance 每個 AC（起點、When 組與斷言）、plan.md 的介面前綴與異動、techstack.md 的測試工具與 spec.md 的需求編號，
+"""列出 plan 的 acceptance 每個 AC（起點、When 組與斷言；第一句 When 之前的斷言為第 0 組）、plan.md 的介面前綴與異動、techstack.md 的測試工具與 spec.md 的需求編號，
 比對或寫入產生紀錄：plan 的紀錄記 acceptance 與涵蓋表，truth 的紀錄記每個 Example。技術修正 plan 沒有 acceptance、plan.md 與 spec.md，
 AC 視為沒有，仍比對與寫入 truth 的 Example 紀錄。"""
 import argparse
@@ -52,14 +52,17 @@ def parse_steps(body: list[str]) -> list[dict]:
 
 
 def group_steps(steps: list[dict]) -> tuple[list[dict], list[dict]]:
-    """依 When 分組：第一句 When 之前為 AC 的 Given，之後每句 When 開一組，And 依前一個關鍵字歸入 when 或 then。"""
+    """依 When 分組：第一句 When 之前的 Given 為 AC 的 Given，每句 When 依序開第 1、2…組；第一句 When 之前的 Then
+    （與接在它後面的 And、But）為第 0 組，沒有 When。And、But 依前一個關鍵字歸入 given、when 或 then。"""
     given, groups, mode = [], [], "given"
     for step in steps:
         keyword = step["keyword"]
         if keyword == "When":
-            groups.append({"index": len(groups) + 1, "when": [step], "then": []})
+            groups.append({"index": groups[-1]["index"] + 1 if groups else 1, "when": [step], "then": []})
             mode = "when"
         elif keyword == "Then":
+            if not groups:
+                groups.append({"index": 0, "when": [], "then": []})
             mode = "then"
             groups[-1]["then"].append(step)
         elif keyword in ("And", "But"):

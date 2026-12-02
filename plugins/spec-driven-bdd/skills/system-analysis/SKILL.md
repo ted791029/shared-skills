@@ -9,7 +9,7 @@ description: 使用者已有功能規格書（spec.md）與技術研究產物（
 
 1. READ 讀取呼叫者指定的入口與交辦內容：原始碼段入口帶入的原始碼段以外的產品檔，或依差異時轉交的上游問題與要重跑的端點。
 2. DELEGATE 依 [plan-package](../plan-package/SKILL.md) 以 check 帶入目標 plan 與本 skill 名稱，確認目標是進行中的 plan 並取得待補跑與本 skill 的輸入差異，被拒絕時停止。
-3. READ 讀取這個 plan 的 spec.md、`features/acceptance/`、research.md、已有的 `技術項.md`、plan.md 與 wave-report.md，以及 `specs/truth/techstack.md`。
+3. READ 讀取這個 plan 的 spec.md、`features/acceptance/`、research.md、已有的 `技術項.md`、plan.md 與 wave-report.md，以及 `specs/truth/techstack.md` 與 `specs/truth/domain/` 的架構設定檔。
 4. DELEGATE 依 [truth-changes](../truth-changes/SKILL.md) 以 query 取得上游已記錄的 truth 異動。
 5. THINK 依 [串接規範](../plan-package/rules/串接規範.md) 與 [依差異範圍規範](rules/依差異範圍規範.md) 判定這次是完整流程或依差異；依差異時對每個差異判斷 plan.md 的介面列、Wave 與原始碼段是連帶異動或不受影響，只把連帶異動與要重跑的端點列為這次的範圍。
 6. READ 讀取 `specs/truth/` 中範圍內的需求、「受影響的既有功能」與端點涉及的既有介面文檔與 feature。

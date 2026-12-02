@@ -119,7 +119,7 @@ def main() -> int:
     sys.stderr.reconfigure(encoding="utf-8")
     args = parse_args()
     if not args.step:
-        print("錯誤：沒有傳入任何 --step。\n用法：uv run scripts/run_suite.py --out $TMP/bdd-verify --step backend backend 600 \"uv run --no-sync python -m behave -D suite=api -f json -o {out}/backend.json\"", file=sys.stderr)
+        print("錯誤：沒有傳入任何 --step。\n用法：uv run scripts/run_suite.py --out $TMP/bdd-verify --step backend backend 600 \"uv run --no-sync python tests/behave_runner.py ../specs/truth/features/backend -f json -o {out}/backend.json\"", file=sys.stderr)
         return 1
     names = [step[0] for step in args.step]
     if len(set(names)) != len(names):

@@ -119,7 +119,7 @@ abandon 只把腳本輸出的還原步驟、將被捨棄的變更與提醒轉述
 
 **強度：MUST**
 
-check 必須以 `--plan` 帶入呼叫者的目標 plan 資料夾名稱（Planner 是呼叫參數指定的 plan.md 所在的資料夾），呼叫者是相依表中的擁有者、而且是要開始執行它的 SOP 時另以 `--owner` 帶入它的 skill 名稱（帶 `--owner` 會記下開始時間，之後要以 record 結束；只想查詢狀態時改用 `plan_trace.py status`）；不是擁有者的 skill（例如 implement、analyze、planner-provisioning）不帶 `--owner`。不得省略 `--plan` 而依賴唯一進行中的 plan，否則呼叫者指定的已交付 plan 會被換成另一個進行中的 plan。以下 Example 皆對照此呼叫：
+check 必須以 `--plan` 帶入呼叫者的目標 plan 資料夾名稱（Planner 是呼叫參數指定的 plan.md 所在的資料夾），呼叫者是相依表中的擁有者、而且是要開始執行它的 SOP 時另以 `--owner` 帶入它的 skill 名稱（帶 `--owner` 會記下開始時間，之後要以 record 結束）；只想查詢狀態或某個擁有者的輸入差異、不是要開始執行它的 SOP 時（例如使用者呼叫 /plan-package check 查看待補跑），必須另加 `--peek`，否則這個擁有者在 record 之前會一直列為待補跑；不是擁有者的 skill（例如 implement、analyze、planner-provisioning）不帶 `--owner`。不得省略 `--plan` 而依賴唯一進行中的 plan，否則呼叫者指定的已交付 plan 會被換成另一個進行中的 plan。以下 Example 皆對照此呼叫：
 
 ```text
 api-plan 由 system-analysis 委派，呼叫參數指定 specs/plans/004-ranking/plan.md

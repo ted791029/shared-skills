@@ -1,5 +1,4 @@
-@startuml ood-{{topic_slug}}-v{{version_number}}
-' 總版本 v{{version_number}}：由 Ⓑ 初步精煉產生。上一版：{{previous_version}}
+@startuml ood-{{topic_slug}}
 hide empty members
 skinparam classAttributeIconSize 0
 
@@ -31,9 +30,6 @@ enum {{enum_name}} {
 ' 重複結束
 ' 重複開始：每條繼承一行
 {{parent_class}} <|-- {{child_class}} : [{{trace_labels}}]
-' 重複結束
-' 重複開始：每條穩定版面的隱藏線一行
-{{left_class}} -[hidden]right- {{right_class}}
 ' 重複結束
 ' 重複開始：每條依賴一行
 {{client_class}} ..> {{supplier_class}} : {{dependency_meaning}} [{{trace_labels}}]

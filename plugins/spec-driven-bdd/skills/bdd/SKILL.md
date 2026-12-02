@@ -12,9 +12,9 @@ description: 使用者已有 dsl-refine 產出的端點 feature 與 dsl.md，要
 3. THINK subcommand 為 verify 時略過本 Phase 其餘 Step，直接執行 Phase 5。
 4. DELEGATE 依 [全端點驗證規範](rules/全端點驗證規範.md) 執行 Phase 5 的 Step 1 至 Step 3，確認所有端點的測試環境就緒且沒有殘留的測試行程。
 5. DELEGATE 依 [resolve_scope.py](scripts/resolve_scope.py) 與 [腳本執行規範](rules/script-執行規範.md) 把範疇展開為端點資料夾與 Example 行號清單（Rule 行或 Rule 名稱展開為其下全部 Example，換算依範疇與執行規範）。
-6. READ 讀取範疇所屬端點資料夾的 feature 與 dsl.md、`specs/truth/features/用語表.md`、`specs/truth/techstack.md`、進行中 plan 的 plan.md 的原始碼、`truth-changes.md` 與該端點介面文檔、呼叫者附帶的必讀與 NFR 約束在 spec.md 的原文，以及既有的 step definitions、Driver 與產品程式。
+6. READ 讀取範疇所屬端點資料夾的 feature 與 dsl.md、`specs/truth/features/用語表.md`、`specs/truth/techstack.md`、`specs/truth/domain/` 的主圖、進行中 plan 的 plan.md 的原始碼、`truth-changes.md` 與該端點介面文檔、呼叫者附帶的必讀與 NFR 約束在 spec.md 的原文，以及既有的 step definitions、Driver 與產品程式。
 7. THINK 依 [範疇與執行規範](rules/範疇與執行規範.md) 從專案測試設定判定範疇的 step 目錄、範疇指令、端點資料夾指令與任務指令組。
-8. ASK 依 [停下回報規範](rules/停下回報規範.md) 在沒有測試設定涵蓋範疇的 feature 或沒有載入 step 時停下回報。
+8. ASK 依 [停下回報規範](rules/停下回報規範.md) 在測試設定未依 [範疇與執行規範](rules/範疇與執行規範.md) 的就緒標準就緒時停下回報。
 9. DELEGATE 依 [全端點驗證規範](rules/全端點驗證規範.md) 在 `specs/truth/features/.verify-result.json` 不存在時以完整指令組執行 Phase 5 的 Step 4 至 Step 9 建立上次結果（不傳 `--ran-scope`）。
 10. DELEGATE 依 [baseline.py](scripts/baseline.py) 與 [腳本執行規範](rules/script-執行規範.md) 讀出範疇與（快速端點的）範疇所在端點資料夾每個 Example 的上次結果，並判定範疇的結果是否可沿用。
 11. DELEGATE 依 [範疇與執行規範](rules/範疇與執行規範.md) 與 [全端點驗證規範](rules/全端點驗證規範.md) 在 green 或 refactor 而範疇的結果不可沿用、沿用的失敗訊息不足以判定失敗原因類別，或沿用的結果使進入條件不成立時，以任務指令組執行 Phase 5 的 Step 4 至 Step 8 確認現況。
@@ -35,7 +35,7 @@ description: 使用者已有 dsl-refine 產出的端點 feature 與 dsl.md，要
 1. ASK 依 [階段範圍規範](rules/階段範圍規範.md) 與 [停下回報規範](rules/停下回報規範.md) 在現況中範疇內有 Example 既不是業務行為尚未實作的紅燈，也沒有通過時停下回報。
 2. WRITE 依 [綠燈規範](rules/綠燈規範.md) 依呼叫者附帶的必讀與 NFR 約束撰寫讓範疇通過的最小產品程式，範疇已通過時不新增產品程式，並還原紅燈留下的破壞。
 3. DELEGATE 依 [範疇與執行規範](rules/範疇與執行規範.md) 與 [全端點驗證規範](rules/全端點驗證規範.md) 在本階段修改過檔案時以任務指令組執行 Phase 5 的 Step 4 至 Step 8。
-4. ASK 依 [停下回報規範](rules/停下回報規範.md) 在 feature 或 dsl.md 矛盾或無法實作、失敗原因是其他端點尚未實作，或範疇內出現測試程式錯誤時停下回報。
+4. ASK 依 [停下回報規範](rules/停下回報規範.md) 在 feature 或 dsl.md 矛盾或無法實作、主圖缺少範疇需要的類別或操作、失敗原因是其他端點尚未實作，或範疇內出現測試程式錯誤時停下回報。
 5. WRITE 依 [階段範圍規範](rules/階段範圍規範.md) 在範疇未全部通過或有本階段可修正的回歸時修正產品程式，修正後回到 Step 3。
 6. DELEGATE 依 [全端點驗證規範](rules/全端點驗證規範.md) 以最後一次執行的報告與參數執行 Phase 5 的 Step 9 至 Step 10 存回結果。
 7. WRITE 依 [綠燈規範](rules/綠燈規範.md) 寫出綠燈完成說明。

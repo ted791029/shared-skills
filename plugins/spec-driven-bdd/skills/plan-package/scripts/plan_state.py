@@ -2,7 +2,8 @@
 # requires-python = ">=3.10"
 # dependencies = []
 # ///
-"""管理 plan package 的狀態：open 以既有最大編號加一開立 plan 資料夾並寫入 .plan.json（狀態、種類、基準 commit），不是 git 倉庫、已有進行中的 plan 或 truth 有未 commit 的修改時拒絕；check 確認目標是進行中的 plan，輸出路徑、基準、種類、待補跑的擁有者與呼叫者自己的輸入差異，沒有待補跑時一併執行交叉檢查；abandon 只輸出還原步驟；files 列出交付時會被 commit 的檔案；deliver 在沒有待補跑且交付階段的交叉檢查通過時，把進行中的 plan 標為已交付並以指定的訊息建立單一 commit，不推送。"""
+"""管理 plan package 的狀態：open 以既有最大編號加一開立 plan 資料夾並寫入 .plan.json（狀態、種類、基準 commit），不是 git 倉庫、已有進行中的 plan 或 truth 有未 commit 的修改時拒絕；check 確認目標是進行中的 plan，輸出路徑、基準、種類、待補跑的擁有者與呼叫者自己的輸入差異，沒有待補跑時一併執行交叉檢查，帶 --owner 時記下擁有者的開始時間（加 --peek 只查詢、不記）；abandon 只輸出還原步驟；files 列出交付時會被 commit 的檔案；deliver 在沒有待補跑且交付階段的交叉檢查通過時，把進行中的 plan 標為已交付並以指定的訊息建立單一 commit，不推送。
+提醒與拒絕原因只放在 stdout 的 JSON（warnings、refusals），不另印到 stderr，合併兩者讀取時整份輸出仍是 JSON；stderr 只有無法執行時的錯誤。"""
 
 import argparse
 import datetime
@@ -198,7 +199,7 @@ def run_open(specs_dir: Path, name: str, kind: str) -> dict:
     }
 
 
-def run_check(specs_dir: Path, target: str | None, owner: str | None) -> dict:
+def run_check(specs_dir: Path, target: str | None, owner: str | None, peek: bool = False) -> dict:
     plans = load_plans(specs_dir / "plans")
     if target is None:
         plan = single_in_progress(plans)
@@ -230,7 +231,8 @@ def run_check(specs_dir: Path, target: str | None, owner: str | None) -> dict:
     if owner:
         result["self"] = status["self"]
         result["upstream_pending"] = status["upstream_pending"]
-        plan_trace.mark_started(str(plan_path), owner)
+        if not peek:
+            plan_trace.mark_started(str(plan_path), owner)
     if status["pending"]:
         result["warnings"].append("待補跑：" + "、".join(item["owner"] for item in status["pending"]))
         result["cross_check"] = None
@@ -348,7 +350,8 @@ def parse_args() -> argparse.Namespace:
     check = commands.add_parser("check", help="確認目標是進行中的 plan，輸出路徑、基準、種類、待補跑，沒有待補跑時一併執行交叉檢查")
     check.add_argument("specs_dir", help=specs_help)
     check.add_argument("--plan", help="目標 plan 的資料夾名稱或路徑，例如 004-ranking；省略時採用唯一進行中的 plan")
-    check.add_argument("--owner", help="呼叫者的 skill 名稱（相依表中的擁有者，例如 api-plan）；有帶時另輸出它自己的輸入差異與上游的待補跑，不是擁有者的 skill 不帶")
+    check.add_argument("--owner", help="呼叫者的 skill 名稱（相依表中的擁有者，例如 api-plan）；有帶時另輸出它自己的輸入差異與上游的待補跑，並記下它開始執行，之後要以 plan_trace.py record 結束；不是擁有者的 skill 不帶")
+    check.add_argument("--peek", action="store_true", help="只查詢，不記下擁有者開始執行；不是要開始執行擁有者的 SOP、只想看狀態或某個擁有者的輸入差異時加上")
     abandon = commands.add_parser("abandon", help="輸出放棄進行中 plan 的還原步驟，不修改任何檔案")
     abandon.add_argument("specs_dir", help=specs_help)
     files = commands.add_parser("files", help="列出交付時會被 commit 的檔案")
@@ -371,7 +374,7 @@ def main() -> int:
         if args.command == "open":
             result = run_open(specs_dir, args.name, args.kind)
         elif args.command == "check":
-            result = run_check(specs_dir, args.plan, args.owner)
+            result = run_check(specs_dir, args.plan, args.owner, args.peek)
         elif args.command == "abandon":
             result = run_abandon(specs_dir)
         elif args.command == "files":
@@ -380,15 +383,11 @@ def main() -> int:
             result = run_deliver(specs_dir, Path(args.message_file))
     except Refused as refused:
         print(json.dumps({"ok": False, "refusals": refused.refusals}, ensure_ascii=False, indent=2))
-        for item in refused.refusals:
-            print(f"拒絕：{item['reason']}。下一步：{item['next']}", file=sys.stderr)
         return 1
     except Abort as error:
         print(f"錯誤：{error}", file=sys.stderr)
         return 2
     print(json.dumps(result, ensure_ascii=False, indent=2))
-    for warning in result.get("warnings", []):
-        print(f"提醒：{warning}", file=sys.stderr)
     return 0
 
 

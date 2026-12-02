@@ -28,14 +28,15 @@ pdf_path = input("請輸入 PDF 檔案路徑：")
 
 **強度：MUST**
 
-結果資料只能輸出到 stdout；進度、警告與錯誤訊息必須輸出到 stderr。
+結果資料只能輸出到 stdout；進度、警告與錯誤訊息必須輸出到 stderr。警告或提醒屬於結果的一部分、已寫進 stdout 的 JSON 欄位（例如 `warnings`）時，不得再重印到 stderr：呼叫的工具常把兩者合在一起，重印的文字會接在 JSON 後面而無法解析。
 
 ### Good Example
 
-這個範例把進度寫到 stderr，stdout 只有結果資料。
+這個範例把進度寫到 stderr，stdout 只有結果資料；待補跑的提醒已放進 JSON 的 `warnings`，不再重印到 stderr。
 
 ```python
 print(f"讀取 {len(files)} 份 RuleFile", file=sys.stderr)
+result["warnings"] = [f"待補跑：{name}" for name in pending]
 print(json.dumps(result, ensure_ascii=False))
 ```
 

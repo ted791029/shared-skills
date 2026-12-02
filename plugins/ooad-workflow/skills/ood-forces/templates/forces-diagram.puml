@@ -1,64 +1,63 @@
-@startuml ood-{{topic_slug}}-v{{version_number}}-forces
+@startuml v{{version_number}}-C前-第{{round_number}}輪-衝突{{conflict_number}}
 !pragma layout smetana
-' 衝突圖：Ⓒ 前半第 {{round_number}} 輪，畫在總版本 v{{version_number}} 上。底圖：ood-{{topic_slug}}-v{{version_number}}.puml；察覺紀錄：ood-{{topic_slug}}-forces.md 第 {{round_number}} 輪
-' 重複開始：每則讀圖說明一行
-' {{reading_note}}
-' 重複結束
+' 衝突圖：Ⓒ 前半第 {{round_number}} 輪的衝突 {{conflict_number}}，畫在主圖 v{{version_number}} 上。主圖：ood-{{topic_slug}}.puml；察覺紀錄：ood-{{topic_slug}}-forces.md 第 {{round_number}} 輪
+' 只畫這個衝突：衝突點所在的類別只列衝突的操作；衝突在結構上時畫出整個類別
+' Force 依模式關鍵句分組，同一組同色、放在衝突點的同一側；暖色＝尚未化解（同一輪內不同組不重複），綠色＝已化解
 allowmixing
 hide empty members
+hide circle
 hide <<force>> stereotype
 skinparam classAttributeIconSize 0
 skinparam shadowing false
-skinparam nodesep {{node_separation}}
-skinparam ranksep {{rank_separation}}
+skinparam nodesep 40
+skinparam ranksep 70
 skinparam rectangle<<force>> {
   BorderColor transparent
   BackgroundColor transparent
 }
-title {{diagram_title}}
+skinparam class {
+  BackgroundColor #E8EAF6
+  BorderColor #1A237E
+  BorderThickness 2
+}
+title 衝突 {{conflict_number}} {{conflict_name}}（Ⓒ 前半第 {{round_number}} 輪）→ {{solution_patterns}}{{resolved_mark}}
 
-' ===== Forces =====
-' 重複開始：察覺表的每個 Force 一個標籤；畫化解檢視時，上一輪衝突表的每個 Force 也一個標籤
-rectangle "<color:{{resolution_color}}><b>Force（衝突 {{conflict_number}}）－{{force_classification}}</b>\n<color:{{resolution_color}}>{{force_sentence_lines}}\n<color:gray><size:10>出處：{{force_sources}}" <<force>> as {{force_id}}
+legend top left
+' 重複開始：每組模式關鍵句一行
+  <color:{{group_color}}>■</color> {{pattern_name}}：{{force_categories}}{{resolved_mark}}
 ' 重複結束
+endlegend
 
-' ===== 類別（沿用底圖） =====
-' 重複開始：底圖的每個類別、列舉
-{{base_class_block}}
+' 重複開始：衝突點在行為上時，衝突點所在的每個類別一段
+class {{class_name}} {
+' 重複開始：這個類別每個衝突的操作一行，照主圖的寫法
+  {{operation_signature}}
 ' 重複結束
-
-' ===== 關係（沿用底圖） =====
-' 重複開始：底圖的每條線
-{{base_relation_line}}
+}
 ' 重複結束
-
-' ===== 衝突點（行為改成獨立附註） =====
-' 重複開始：每個行為上的衝突點一則
-note "<color:red><b>✕ 衝突點 {{conflict_number}}：{{class_name}}.{{operation_name}}{{point_scope}}</b></color>\n{{conflict_behavior_lines}}" as {{point_id}} #FFE4E4
+' 重複開始：衝突點在結構上，或化解檢視射進的 «C# 角色» 類別，每個類別一段，照主圖的整個類別；底色未化解 #FFE4E4、已化解 #EAF5EA
+{{class_keyword}} {{class_name}} {{class_background}} {
+' 重複開始：主圖上這個類別的每個成員一行
+  {{member}}
 ' 重複結束
-' 重複開始：每則衝突點附註連到它的操作
-{{point_id}} .. {{class_name}}::{{operation_name}}
-' 重複結束
-
-' ===== Problem（每組衝突一則便條紙） =====
-' 重複開始：衝突表的每組衝突一則
-note "<b>Problem（衝突 {{conflict_number}}）</b>\n{{problem_lines}}" as {{problem_id}}
-{{problem_id}} .. {{conflict_point_or_class}}
+}
 ' 重複結束
 
-' ===== Force 射向衝突點 =====
-' 重複開始：每條固定左右順序或往下疊的隱藏線
-{{left_id}} -[hidden]{{hidden_direction}}- {{right_id}}
-' 重複結束
-' 重複開始：每個 Force 一支箭頭，射向衝突點附註或結構上的衝突點類別
-{{force_id}} -[#{{resolution_color}},thickness=5]down-> {{conflict_target}}
-' 重複結束
-' 重複開始：畫化解檢視時，上一輪的每個 Force 一支箭頭
-{{resolved_force_id}} -[#green,thickness=5]down-> {{role_class_name}}
+' 重複開始：每個行為上的衝突點一則附註
+note "<color:red><b>✕ 衝突點 {{conflict_number}}：{{conflict_point_title}}</b></color>\n{{conflict_point_behavior}}" as {{note_alias}} #FFE4E4
+{{note_alias}} .. {{class_name}}::{{operation_name}}
 ' 重複結束
 
-' ===== 其餘操作的行為附註（沿用底圖） =====
-' 重複開始：底圖上不是衝突點的每則附註
-{{base_note_block}}
+' 重複開始：每組模式關鍵句一段
+' 重複開始：這組的每個 Force 一段
+rectangle "<color:{{group_color}}><b>{{pattern_name}}｜{{force_category}}</b>\n<color:{{group_color}}>{{force_sentence_wrapped}}\n<color:gray><size:10>出處：{{force_sources}}" <<force>> as {{force_alias}}
+{{force_alias}} -[{{group_color}},thickness=4]{{force_side}}-> {{force_target}}
 ' 重複結束
+' 重複開始：這組第 2 個 Force 起，每個 Force 和前一個 Force 一行
+{{previous_force_alias}} -[hidden]{{hidden_direction}}- {{force_alias}}
+' 重複結束
+' 重複結束
+
+note "<b>Problem（衝突 {{conflict_number}}）</b>\n{{problem_text}}" as P{{conflict_number}} #FFF9C4
+P{{conflict_number}} .. {{problem_target}}
 @enduml

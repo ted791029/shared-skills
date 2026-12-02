@@ -10,7 +10,7 @@
 | `requirement-clarify` | 以選項題訪談使用者，釐清需求缺口（1 個 skill） | 無 |
 | `spec-driven-bdd` | 以規格驅動（SDD）規劃、以 BDD 實作，從功能規格到通過測試的開發工作流（19 個 skill） | `requirement-clarify`、`skill-workshop`、`ui-studio` plugin、`uv` |
 | `ui-studio` | 設計前端畫面，產出原型、設計系統、修改規格與素材，不修改專案程式碼（2 個 skill） | `uv`（實測時另需 Chromium，第一次使用時會詢問是否安裝） |
-| `ooad-workflow` | 依物件導向分析（OOA）與設計（OOD）詳細思路圖，從需求文字產出類別圖、設計藍圖與軟體架構（7 個 skill） | `uv`（渲染檢查另需 PlantUML 與 mmdc，沒有時標為未驗證） |
+| `ooad-workflow` | 依物件導向分析（OOA）與設計（OOD）詳細思路圖，從需求文字產出主圖（類別圖）與軟體架構（7 個 skill） | `uv`（渲染檢查另需 PlantUML 與 mmdc，沒有時標為未驗證） |
 
 沒有 `clarify`（沒裝 `requirement-clarify`，同層也沒有 `clarify` 資料夾）時，下表呼叫 `clarify` 的 skill 會在該步驟停下來提示取得方式，其他 skill 不受影響。沒有 `ui-design`（沒裝 `ui-studio`，同層也沒有 `ui-design` 資料夾）時，`ui-direction` 與 `ui-ux-plan` 撰寫原型的步驟同樣會停下來。
 
