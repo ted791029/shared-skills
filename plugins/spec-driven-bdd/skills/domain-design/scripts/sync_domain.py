@@ -301,7 +301,7 @@ def run_push(plan_dir: Path, dry_run: bool) -> dict:
     legacy = [name for name in source if is_legacy(name, topic)]
     if legacy:
         raise Refused(f"domain/ 還有舊結構 {'、'.join(legacy)}；模組總覽與模組圖現在放在 模組/總覽.mmd 與 模組/<Level 資料夾>/<模組名>.mmd。"
-                      "請以 ooad 的 publish_modules.py（或 ood-architecture 的 gen_mermaid.py --publish）重新發布到 domain/，"
+                      "請以 ood-architecture 的 gen_mermaid.py --publish 重新發布到 domain/，"
                       "它會換成新結構並刪除舊檔，再發布到 truth")
     missing = [name for name in (f"ood-{topic}.puml", f"ood-{topic}-architecture.json", OVERVIEW) if name not in source]
     if missing or not any(MODULE_DIAGRAM_RE.match(name) for name in source):

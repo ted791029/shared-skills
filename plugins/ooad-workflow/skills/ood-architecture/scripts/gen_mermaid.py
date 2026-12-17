@@ -4,8 +4,13 @@
 # ///
 """Ⓓ 每一輪由主圖（ood-<主題>.puml）與本輪的架構設定檔（ood-<主題>-history/局部圖/v<n>-D-第<輪>輪/architecture.json）
 產出看結構用的 Mermaid 圖，寫在設定檔所在的本輪資料夾，每一輪都產生：
-    模組/總覽.mmd                   模組總覽（flowchart）：每個模組一個方框，依設定檔 overview.lines 畫出實作線、依賴線、Client 的組裝線與說明；
-                                    版面用的隱藏線略過；灰色與綠色的線以 linkStyle 上色；圖例與配色寫在本腳本
+    模組/總覽.mmd                   模組總覽（flowchart）：思路圖Ⓓ 的四層各一個層框，由上到下是 Level 0～3、Client 在最下面，
+                                    每個模組一個方框放進它的層框；沒有模組的層也畫層框，框裡寫「（無）」與理由
+                                    （理由取自 Client 附註以「沒有 Level <n>」開頭那一行冒號後的文字，取用後不再留在附註；
+                                    沒有這一行時寫該層分出條件的否定句）；
+                                    依設定檔 overview.lines 畫出實作線、依賴線、Client 的組裝線與說明，Client 的組裝線改連到
+                                    模組所在的層框，同一層只畫一條；版面用的隱藏線略過；灰色與綠色的線以 linkStyle 上色；
+                                    層名、空層的否定句、圖例與配色寫在本腳本
     模組/<Level 資料夾>/<name>.mmd   每個模組一張（classDiagram）：本模組的類別（含成員）放在模組框裡，本模組往外的依賴
                                    （兩端都在本模組的線直接畫在本模組；跨模組的線依設定檔 pair_owner 判定依賴者，
                                    pair_owner 為 null 的循環配對兩端各畫一次），
@@ -49,7 +54,7 @@ LINK_LIKE_RE = re.compile(r'^(?:"[^"]*"|\([^()]*\)|[A-Za-z_]\w*(?:::\w+)?)\s*(?:
 TRACE_RE = re.compile(r"\s*\[[^\]]*\]\s*$")
 GETTER_RE = re.compile(r"^[+#~-]?\s*get[A-Z0-9_]\w*\(\s*\)")
 MULTIPLICITY_RE = re.compile(r"^(?:\*|\d+|\d+\.\.(?:\d+|\*))$")
-# 檔名約定（ooad 版本判準 Rule 1、3）：主圖不帶版號；Ⓓ 的設定檔與模組圖在 ood-<主題>-history/局部圖/
+# 檔名約定（ooad 版本判準）：主圖不帶版號；Ⓓ 的設定檔與模組圖在 ood-<主題>-history/局部圖/
 MAIN_RE = re.compile(r"^ood-(.+)\.puml$")
 MAIN_VERSIONED = re.compile(r"^ood-.+-v\d+\.puml$")
 CONFIG = "architecture.json"
@@ -60,8 +65,19 @@ NOTE_LINK_STYLE = "stroke:#b59f3b,stroke-dasharray:3 3"
 NOTE_STYLE = "fill:#fff8c4,stroke:#b59f3b,color:#111827,text-align:left"
 MODULE_STYLE = "fill:#f3f4f6,stroke:#6b7280,color:#111827"
 # 圖例畫進圖裡（%% 註解在預覽與轉圖時看不到）；模組總覽的圖例與配色只定義在這裡
-OVERVIEW_LEGEND = 'legend["<b>圖例</b><br>方框＝模組，箭頭指向被依賴的一方<br>虛線＝擴充實作或使用<br>灰色線＝插件之間依賴穩定的具體類別<br>綠色線＝Client 組裝<br>黃色便條＝說明"]'
+OVERVIEW_LEGEND = ('legend["<b>圖例</b><br>大框＝層，由上到下是 Level 0～3<br>（無）＝這一層沒有模組，後面是理由<br>'
+                   '方框＝模組，箭頭指向被依賴的一方<br>虛線＝擴充實作或使用<br>灰色線＝插件之間依賴穩定的具體類別<br>'
+                   '綠色線＝Client 組裝這一層的模組<br>黃色便條＝說明"]')
 OVERVIEW_LEGEND_STYLE = "style legend fill:#ffffff,stroke:#9ca3af,stroke-dasharray:4 4,color:#111827,text-align:left"
+# 四層的名稱取自思路圖Ⓓ（rules/baselines/思路圖Ⓓ.md）；空層沒有附註說明時，寫該層分出條件（分模組判準 Rule 2、Rule 5）的否定句
+LEVEL_NAMES = {0: "核心概念模組", 1: "插件模組", 2: "門面／使用案例模組", 3: "應用模組"}
+EMPTY_LEVEL_REASONS = {0: "沒有設計需求點名的主體", 1: "沒有說要擴充或刪除一群類別的需求句",
+                       2: "沒有直接要求簡化使用方式的需求句", 3: "沒有說輸入、輸出或 UI 方式會變的需求句"}
+EMPTY_NOTE_RE = re.compile(r"^沒有\s*Level\s*([0-3])(?![0-9])[^：:]*[：:]\s*(.+)$")
+LEVEL_BOX_ID = "level{}_box"
+# 層框不填底色、不指定字色：框名的字色由預覽器的主題決定（亮色主題深字、暗色主題淺字），填了白底在暗色主題會變成白底淺字
+LEVEL_BOX_STYLE = "fill:transparent,stroke:#9ca3af,stroke-width:1px"
+EMPTY_LEVEL_STYLE = "fill:#ffffff,stroke:#9ca3af,stroke-dasharray:4 4,color:#4b5563"
 
 
 def load_skeleton(path: Path) -> dict:
@@ -168,7 +184,7 @@ def parse_problems(model: dict, name: str) -> list[str]:
     for rel in model["relations"]:
         missing = [c for c in (rel["src"], rel["dst"]) if c not in model["classes"]]
         if missing:
-            problems.append(f"{name} 第 {rel['line']} 行的關係用到沒有宣告（或宣告讀不到）的類別 {'、'.join(missing)}：主圖要先宣告這些類別（Ⓓ 不改主圖，寫成本步的發現交回產生它的步驟）")
+            problems.append(f"{name} 第 {rel['line']} 行的關係用到沒有宣告（或宣告讀不到）的類別 {'、'.join(missing)}：主圖要先宣告這些類別（直接改主圖）")
     return problems
 
 
@@ -237,14 +253,12 @@ def extra_relations(config: dict) -> tuple[list[dict], list[str]]:
 
 
 def render_overview(config: dict) -> tuple[str, list[str]]:
-    """模組總覽：每個模組一個方框，overview.lines 的實作線、依賴線、Client 與說明照骨架轉成 flowchart。"""
+    """模組總覽：四層各一個層框（由上到下 Level 0～3，Client 在最下面），每個模組一個方框放進它的層框，
+    沒有模組的層框裡寫「（無）」與理由；overview.lines 的實作線、依賴線、Client 與說明照骨架轉成 flowchart，
+    Client（actor）的組裝線改連到模組所在的層框，同一層只畫一條。"""
     modules = config["modules"]
-    out = ["flowchart BT"]
-    for mod in modules:
-        head, note = split_title(mod.get("title", ""))
-        desc = mod.get("desc", "").replace("\\n", "<br>")
-        out.append(f'  {mod["id"]}["<b>{head}</b>{"（" + note + "）" if note else ""}{"<br>" + desc if desc else ""}"]')
-    links, notes, current, problems = [], [], None, []
+    level_of = {mod["id"]: ld.module_level(mod) for mod in modules}
+    actors, links, notes, current, problems = [], [], [], None, []
     for line in config.get("overview", {}).get("lines", []):
         text = line.strip()
         if current is not None:
@@ -254,7 +268,7 @@ def render_overview(config: dict) -> tuple[str, list[str]]:
             else:
                 current[1].append(text)
         elif m := re.match(r"^actor\s+(\w+)$", text):
-            out.append(f'  {m.group(1)}(["{m.group(1)}"])')
+            actors.append(m.group(1))
         elif "hidden" in text or not text:
             continue
         elif m := re.match(r"^(\w+)\s+<\|\.\.\s+(\w+)(?:\s*:\s*(.+))?$", text):
@@ -268,19 +282,61 @@ def render_overview(config: dict) -> tuple[str, list[str]]:
         else:
             problems.append(f"overview.lines 的「{text}」轉不成總覽：只認 actor、`A <|.. B : 標籤`、`A <.[#顏色]. B : 標籤`、"
                             "note … of X 與隱藏線")
+    used = {level for level in level_of.values() if level is not None}
+    empty = [level for level in LEVEL_NAMES if level not in used]
+    # 空層的理由：Client 附註裡「沒有 Level <n>…：理由」那一行，取用後從附註拿掉，避免同一句寫兩處
+    reasons = {}
+    for _, texts in notes:
+        for text in list(texts):
+            m = EMPTY_NOTE_RE.match(text)
+            if m and int(m.group(1)) in empty and int(m.group(1)) not in reasons:
+                reasons[int(m.group(1))] = m.group(2).strip()
+                texts.remove(text)
+    notes = [(target, texts) for target, texts in notes if texts]
+    # Client 的組裝線改連到層框；同一個 actor 連同一層只留一條
+    drawn, seen = [], set()
+    for src, dst, label, color in links:
+        if src in actors and level_of.get(dst) is not None:
+            dst = LEVEL_BOX_ID.format(level_of[dst])
+            if (src, dst, label, color) in seen:
+                continue
+            seen.add((src, dst, label, color))
+        drawn.append((src, dst, label, color))
+    out = ["flowchart BT"]
+    for level in sorted(LEVEL_NAMES, reverse=True):
+        box = LEVEL_BOX_ID.format(level)
+        out.append(f'  subgraph {box}["<b>Level {level} {LEVEL_NAMES[level]}</b>"]')
+        if level in empty:
+            reason = reasons.get(level, EMPTY_LEVEL_REASONS[level]).replace('"', "#quot;")
+            out.append(f'    {box}_none["（無）{reason}"]')
+        for mod in modules:
+            if level_of[mod["id"]] == level:
+                head, note = split_title(mod.get("title", ""))
+                desc = mod.get("desc", "").replace("\\n", "<br>")
+                out.append(f'    {mod["id"]}["<b>{head}</b>{"（" + note + "）" if note else ""}{"<br>" + desc if desc else ""}"]')
+        out.append("  end")
+    for actor in actors:
+        out.append(f'  {actor}(["{actor}"])')
     out.append(f"  {OVERVIEW_LEGEND}")
     styles = []
-    for i, (src, dst, label, color) in enumerate(links):
-        out.append(f'  {src} -. "{label}" .-> {dst}' if label else f"  {src} -.-> {dst}")
+    edges = []
+    for src, dst, label, color in drawn:
+        edges.append(f'  {src} -. "{label}" .-> {dst}' if label else f"  {src} -.-> {dst}")
         if color in OVERVIEW_COLORS:
-            styles.append(f"  linkStyle {i} stroke:{OVERVIEW_COLORS[color]},stroke-width:2px")
+            styles.append(f"  linkStyle {len(edges) - 1} stroke:{OVERVIEW_COLORS[color]},stroke-width:2px")
     for k, (target, text) in enumerate(notes, 1):
         nid = f"{target}_note{k}"
         out.append(f'  {nid}["{"<br>".join(text)}"]')
-        out.append(f"  {target} --- {nid}")
-        styles.append(f"  linkStyle {len(links) + k - 1} {NOTE_LINK_STYLE}")
+        edges.append(f"  {target} --- {nid}")
+        styles.append(f"  linkStyle {len(edges) - 1} {NOTE_LINK_STYLE}")
         styles.append(f"  style {nid} {NOTE_STYLE}")
-    out += styles
+    # 隱藏線固定上下順序：Level 3 在 Level 2 之下……Client 在 Level 3 之下（空層沒有其他線，要靠它排位置）
+    order = [LEVEL_BOX_ID.format(level) for level in sorted(LEVEL_NAMES, reverse=True)]
+    edges += [f"  {low} ~~~ {high}" for low, high in zip(order, order[1:])]
+    edges += [f"  {actor} ~~~ {order[0]}" for actor in actors]
+    out += edges + styles
+    out += [f"  style {LEVEL_BOX_ID.format(level)} {LEVEL_BOX_STYLE}" for level in LEVEL_NAMES]
+    out += [f"  style {LEVEL_BOX_ID.format(level)}_none {EMPTY_LEVEL_STYLE}" for level in empty]
     out += [f"  style {mod['id']} {MODULE_STYLE}" for mod in modules]
     out.append(f"  {OVERVIEW_LEGEND_STYLE}")
     return "\n".join(out) + "\n", problems
@@ -396,7 +452,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--config", required=True, help="本輪的架構設定檔 ood-<主題>-history/局部圖/v<n>-D-第<輪>輪/architecture.json；"
                                                         "依它的模組、pair_owner 與 overview 分圖，圖寫在它所在的資料夾")
     parser.add_argument("--publish", action="store_true", help="另把 模組/ 與設定檔照同一結構複製到主圖旁（ood-<主題>-architecture.json 的 base 改成 .），"
-                                                               "並刪除舊的 ood-<主題>-模組*.mmd 與 模組/ 底下不再產生的 .mmd；只用在呼叫者給定模組劃分、不跑迴圈的入口")
+                                                               "並刪除舊的 ood-<主題>-模組*.mmd 與 模組/ 底下不再產生的 .mmd；主圖在 Ⓓ 之後又改過時，重跑同一道指令就會更新")
     return parser.parse_args()
 
 
@@ -438,7 +494,7 @@ def main() -> int:
     warnings = []
     local = config_path.parent.parent
     if local.name != "局部圖" or local.parent.name != f"ood-{topic}-history":
-        warnings.append(f"本輪資料夾不在 ood-{topic}-history/局部圖/：模組圖照樣寫在設定檔旁，請確認放對資料夾（ooad 版本判準 Rule 3）")
+        warnings.append(f"本輪資料夾不在 ood-{topic}-history/局部圖/：模組圖照樣寫在設定檔旁，請確認放對資料夾（ooad 版本判準）")
     if config.get("main") and Path(config["main"]).name != main_path.name:
         warnings.append(f"設定檔的 main 是 {config['main']}，和傳入的主圖 {main_path.name} 不同")
     problems = parse_problems(model, main_path.name)

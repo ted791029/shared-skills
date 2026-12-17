@@ -1,14 +1,14 @@
 ---
 name: ooa
-description: 使用者有一份需求文字，要依物件導向分析（OOA）詳細思路圖逐句萃取類別、物件、屬性、職責、行為、侷限與關係，產出 OOA 分析紀錄並建立主圖，或 ooad 送回缺口與指定的句子、要只重跑那幾句並補在主圖上，或呼叫者給了既有主圖與這次的需求、要增量萃取並補在主圖上，或待確認問題有了答案要回寫 OOA，或呼叫 /ooa 時使用此 skill。需求缺口的訪談交由 clarify，功能規格書的撰寫交由 specify，系統分析與介面文檔交由 system-analysis，物件導向設計交由 ood-refine，步驟之間的銜接交由 ooad。
+description: 使用者有一份需求文字，要依物件導向分析（OOA）詳細思路圖逐句萃取類別、物件、屬性、職責、行為、侷限與關係，產出 OOA 分析紀錄並建立主圖，或使用者指定句子、要只重跑那幾句並補在主圖上，或呼叫者給了既有主圖與這次的需求、要增量萃取並補在主圖上，或待確認問題有了答案要回寫 OOA，或呼叫 /ooa 時使用此 skill。需求缺口的訪談交由 clarify，功能規格書的撰寫交由 specify，系統分析與介面文檔交由 system-analysis，物件導向設計交由 ood-refine，步驟之間的銜接交由 ooad。
 ---
 
 ## SOP
 
 ### Phase 1 --- 界定範圍
 
-1. READ 讀取使用者指定的需求檔；重跑或回寫時另讀既有的 `ooa-<主題>.md`、主圖 `ood-<主題>.puml` 與送回的句子、原因或答案；增量時另讀呼叫者給的既有主圖與起始 S#。
-2. ASK 依 [提問判準](rules/提問判準.md) 缺少需求檔、既有紀錄或送回的內容時詢問使用者。
+1. READ 讀取使用者指定的需求檔；重跑或回寫時另讀既有的 `ooa-<主題>.md`、主圖 `ood-<主題>.puml` 與使用者指定的句子、原因或答案；增量時另讀呼叫者給的既有主圖與起始 S#。
+2. ASK 依 [提問判準](rules/提問判準.md) 缺少需求檔、既有紀錄，或重跑、回寫的內容時詢問使用者。
 3. DELEGATE 依 [save_snapshot.py](scripts/save_snapshot.py) 與 [腳本執行規範](rules/script-執行規範.md) 在增量時以 `--step 起點 --round 0` 把既有主圖存成起點快照 v1，以腳本的輸出為準，不讀腳本原始碼。
 4. DELEGATE 依 [split_sentences.py](scripts/split_sentences.py) 與 [腳本執行規範](rules/script-執行規範.md) 在第一次萃取與增量時於需求檔旁寫出句子清單 `ooa-<主題>.sentences.md`、切句報告 `ooa-<主題>.split.json` 與命名對照草稿 `ooa-<主題>.names.md`（增量時以 `--start` 從呼叫者給的起始 S# 接續），以腳本的輸出為準，不讀腳本原始碼。
 5. THINK 依 [前處理判準](rules/前處理判準.md) 與 [切句判準](rules/切句判準.md) 判斷切句報告列出的略過段落、合併記錄、設計需求句、章節標題與待確認，判斷有改動時回到 Step 4 以原檔行號加上參數與 `--overwrite` 重新切句。
@@ -33,4 +33,4 @@ description: 使用者有一份需求文字，要依物件導向分析（OOA）�
 1. DELEGATE 依 [check_ooa.py](scripts/check_ooa.py) 與 [腳本執行規範](rules/script-執行規範.md) 與 [未驗證判準](rules/未驗證判準.md) 檢查 `ooa-<主題>.md` 與主圖上本次萃取的句子的元素，重跑、回寫或增量時以開始時的最新一版快照（增量是起點快照）為比對，以腳本的輸出為準，不讀腳本原始碼。
 2. WRITE 修正檢查發現的問題後回到 Step 1，直到檢查通過。
 3. DELEGATE 依 [save_snapshot.py](scripts/save_snapshot.py) 與 [腳本執行規範](rules/script-執行規範.md) 在主圖有改動時把主圖存成歷史的一版快照（第一次萃取與增量是 OOA 第 1 輪，第 n 次重跑是第 n+1 輪），以腳本的輸出為準，不讀腳本原始碼。
-4. WRITE 依 [發現判準](rules/發現判準.md) 回報產出、快照的版號、要問的問題、預設、推論前提與每個發現的發現類型。
+4. WRITE 依 [回報判準](rules/回報判準.md) 回報產出、快照的版號、要問的問題、預設與推論前提。

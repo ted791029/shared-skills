@@ -1,6 +1,6 @@
 ---
 name: domain-design
-description: 使用者已有功能規格書（spec.md）與驗收 feature，要在系統分析前以物件導向分析與設計（OOAD）建立或增修整個系統的業務類別設計（主圖、架構設定檔與模組圖，放在 `specs/truth/domain/`），或 plan-package 列出本 skill 待補跑、`技術項.md` 有交給本 skill 修正的行，或呼叫 /domain-design 時使用此 skill。OOAD 迴圈的執行交由 ooad，模組由哪一端實作與原始碼目錄交由 system-analysis，畫面與元件交由 ui-ux-plan，API 契約與資料表交由 api-plan 與 data-plan，需求缺口交由 dev-finding，plan 的狀態檢查與記錄交由 plan-package，truth 異動的盤點與紀錄交由 truth-changes。
+description: 使用者已有功能規格書（spec.md）與驗收 feature，要在系統分析前以物件導向分析與設計（OOAD）建立或增修整個系統的業務類別設計（主圖、架構設定檔與模組圖，放在 `specs/truth/domain/`），或 plan-package 列出本 skill 待補跑、`技術項.md` 有交給本 skill 修正的行，或呼叫 /domain-design 時使用此 skill。OOAD 的執行交由 ooad，模組由哪一端實作與原始碼目錄交由 system-analysis，畫面與元件交由 ui-ux-plan，API 契約與資料表交由 api-plan 與 data-plan，需求缺口交由 dev-finding，plan 的狀態檢查與記錄交由 plan-package，truth 異動的盤點與紀錄交由 truth-changes。
 ---
 
 ## SOP
@@ -23,11 +23,11 @@ description: 使用者已有功能規格書（spec.md）與驗收 feature，要�
 
 ### Phase 3 --- 設計主圖
 
-1. DELEGATE 使用 ooad skill（可由 ooad-workflow plugin 提供，或為與本 skill 資料夾同層的 `ooad` 資料夾）在完整模式、技術項的修正需要套模式，或這個 plan 已跑過 ooad 時，以 `domain/需求.md` 為需求檔、`domain/` 的主圖為起點，帶入這次範圍內的 S# 或技術項，走完迴圈，兩者都沒有時不得自行代替，停止並請使用者安裝 ooad-workflow plugin，agent 不支援 plugin 時改為把 `ooad`、`ooa`、`ooa-sentence`、`ood-refine`、`ood-forces`、`ood-form` 與 `ood-architecture` 資料夾複製到同層。
+1. DELEGATE 使用 ooad skill（可由 ooad-workflow plugin 提供，或為與本 skill 資料夾同層的 `ooad` 資料夾）在完整模式、技術項的修正需要套模式，或這個 plan 已跑過 ooad 時，以 `domain/需求.md` 為需求檔、`features/acceptance/` 為驗收情境檔、`domain/` 的主圖為起點，帶入這次範圍內的 S# 或技術項，得到最終版設計，兩者都沒有時不得自行代替，停止並請使用者安裝 ooad-workflow plugin，agent 不支援 plugin 時改為把 `ooad`、`ooa`、`ooa-sentence`、`ood-refine`、`ood-forces`、`ood-form` 與 `ood-architecture` 資料夾複製到同層。
 2. WRITE 依 [快速畫圖規範](rules/快速畫圖規範.md) 在快速模式，或這個 plan 沒跑過 ooad 而技術項的修正不需要套模式時，於 `domain/` 的主圖寫入或修改這次範圍內的類別、操作、關係與 S# 標籤，還沒有主圖時照 ooa skill（可由 ooad-workflow plugin 提供，或為與本 skill 資料夾同層的 `ooa` 資料夾）的 `templates/class-diagram.puml` 建立。
 3. THINK 依 [快速畫圖規範](rules/快速畫圖規範.md) 在快速模式，或這個 plan 沒跑過 ooad 而技術項的修正不需要套模式時，決定主圖上這次範圍內的類別分進哪個模組。
 4. DELEGATE 使用 ood-architecture skill（可由 ooad-workflow plugin 提供，或為與本 skill 資料夾同層的 `ood-architecture` 資料夾）在快速模式，或這個 plan 沒跑過 ooad 而技術項的修正不需要套模式時，以 `domain/` 的主圖與 Step 3 決定的模組劃分，以寫入架構設定檔與產出模組圖為範圍，兩者都沒有時不得自行代替，停止並請使用者安裝 ooad-workflow plugin，agent 不支援 plugin 時改為把 `ood-architecture` 資料夾複製到同層。
-5. THINK 依 [驗收核對規範](rules/驗收核對規範.md) 核對主圖能走完這個 plan 的每一段驗收旅程，走不通時完整模式把缺口送回 ooad、快速模式回到 Step 2。
+5. THINK 依 [驗收核對規範](rules/驗收核對規範.md) 核對主圖能走完這個 plan 的每一段驗收旅程，走不通時這個 plan 跑過 ooad 的回到 Step 1 帶入缺口直接修、沒跑過的回到 Step 2。
 
 ### Phase 4 --- 發布 truth
 
@@ -40,7 +40,7 @@ description: 使用者已有功能規格書（spec.md）與驗收 feature，要�
 ### Phase 5 --- 記錄結果
 
 1. DELEGATE 依 [truth-changes](../truth-changes/SKILL.md) 以 record 把這次的異動以 `domain/` 為本 skill 的路徑記進 plan 的 `truth-changes.md` 並核對。
-2. DELEGATE 依 [dev-finding](../dev-finding/SKILL.md) 與 [發現記錄規範](rules/發現記錄規範.md) 在設計中發現 spec.md 的缺口，或使用者回答了 ooad 提出的需求問題時，以 record 記錄並寫上應修正的擁有者。
+2. DELEGATE 依 [dev-finding](../dev-finding/SKILL.md) 與 [發現記錄規範](rules/發現記錄規範.md) 在設計中發現 spec.md 的缺口、驗收情境與 spec.md 矛盾，或使用者回答了 ooad 提出的需求問題時，以 record 記錄並寫上應修正的擁有者。
 3. ASK 依 [串接規範](../plan-package/rules/串接規範.md) 在這次的結果是「不能改」時，列出擋住的規則、條款或上游事實與應交給的擁有者、使用者或 PM，不記錄並停止。
 4. DELEGATE 依 [plan-package](../plan-package/SKILL.md) 以 record 記錄這次的結果是「改了」或「不用改」。
 5. WRITE 回報這次的模式、產出、快速模式建議改跑完整 OOAD 的地方，以及既有系統尚未建模的提醒。

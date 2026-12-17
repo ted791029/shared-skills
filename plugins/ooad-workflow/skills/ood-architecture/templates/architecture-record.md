@@ -6,8 +6,8 @@
 - 看的是：v{{seen_version}} `ood-{{topic_slug}}-history/主圖/{{seen_snapshot}}`
 <!-- 重複開始：第 2 輪起才有這三行 -->
 - 比對：v{{compared_version}} `ood-{{topic_slug}}-history/主圖/{{compared_snapshot}}`（Ⓓ 第 {{previous_round}} 輪看的那一版）
-- 重做的原因：{{redo_reason}}
-- 範圍：{{redo_scope}}
+- 更新的原因：{{update_reason}}
+- 範圍：{{update_scope}}
 <!-- 重複結束 -->
 - 產生：`ood-{{topic_slug}}-history/局部圖/v{{seen_version}}-D-第{{round_number}}輪/`（設定檔 `architecture.json`、模組總覽 `模組/總覽.mmd` 與 {{module_count}} 張模組圖）
 
@@ -72,6 +72,14 @@
 | {{remaining_coupling}} | 沿用第 {{judged_round}} 輪 |
 <!-- 重複結束 -->
 
+### 直接修
+
+| R# | 問題 | 怎麼修 | 依據 |
+|---|---|---|---|
+<!-- 重複開始：本步直接改主圖的每個改動一列 -->
+| {{refactor_id}} | {{problem_with_elements}} | {{fix}} | {{basis}} |
+<!-- 重複結束 -->
+
 ### 設計決定
 
 | 要決定的事 | 原文 | 決定與理由 | 另一種做法會改什麼 | 回到哪一步 |
@@ -88,13 +96,5 @@
 | {{module_name}} | {{module_classes}} |
 <!-- 重複結束 -->
 | Client（模組外，相當於 Main） | {{client_assembly}} |
-
-### 本步的發現
-
-| 發現 | 發現類型 |
-|---|---|
-<!-- 重複開始：每個發現一列 -->
-| {{finding}} | {{finding_type}} |
-<!-- 重複結束 -->
 
 <!-- 重複結束 -->

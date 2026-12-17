@@ -8,7 +8,7 @@
 主圖旁有 ood-<主題>-architecture.json 時另存成 局部圖/v1-起點-第0輪-architecture.json（base 改成 ../..），給 Ⓓ 當上一輪的設定檔。
 主圖和最新一版相同時不另存；最新一版就是同一步同一輪存的（檢查後修正又存一次）時覆寫那一版，不另編版號。
 stdout 輸出 JSON：saved（有沒有寫檔）、version、path、previous（上一版的版號，沒有時為 null）。
-（ooa、ood-refine、ood-form 各帶一份，內容相同。）"""
+（ooa、ood-refine、ood-form 各帶一份，內容相同；ood-architecture 與 ooad 用 ood-refine 的那一份。）"""
 
 import argparse
 import json
@@ -16,8 +16,8 @@ import re
 import sys
 from pathlib import Path
 
-STEPS = ("起點", "OOA", "B", "C後")
-SNAPSHOT_RE = re.compile(r"^v(\d+)-(起點|OOA|B|C後)-第(\d+)輪\.puml$")
+STEPS = ("起點", "OOA", "B", "C後", "D", "修")
+SNAPSHOT_RE = re.compile(r"^v(\d+)-(起點|OOA|B|C後|D|修)-第(\d+)輪\.puml$")
 MAIN_RE = re.compile(r"^ood-(.+)\.puml$")
 
 
@@ -46,7 +46,7 @@ def main() -> None:
     sys.stderr.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(description="把主圖 ood-<主題>.puml 存成 ood-<主題>-history/主圖/ 的下一版快照。")
     parser.add_argument("main", help="主圖路徑，檔名 ood-<主題>.puml")
-    parser.add_argument("--step", required=True, choices=STEPS, help="改了主圖的步驟：起點（增量的既有設計）、OOA、B（Ⓑ）、C後（Ⓒ 後半）")
+    parser.add_argument("--step", required=True, choices=STEPS, help="改了主圖的步驟：起點（增量的既有設計）、OOA、B（Ⓑ）、C後（Ⓒ 後半）、D（Ⓓ 直接修）、修（收尾或設計完成後的直接修）")
     parser.add_argument("--round", required=True, type=int, help="這一步的第幾輪（從 1 開始；起點是 0）")
     args = parser.parse_args()
 
@@ -86,7 +86,7 @@ def main() -> None:
         for n, step, rnd, path in snapshots:
             if (step, rnd) == (args.step, args.round):
                 fail(f"{path.name} 已經是 {args.step} 第 {args.round} 輪的快照，後面還有更新的版本；"
-                     "確認 --round 是這一步這一次的輪次（每次被委派 +1）。")
+                     "確認 --round 是這一步這一次的輪次（每次 +1）。")
         version, previous = last_n + 1, f"v{last_n}"
 
     folder.mkdir(parents=True, exist_ok=True)

@@ -3,8 +3,8 @@
 # dependencies = []
 # ///
 """把主圖 ood-<主題>.puml 範圍內沒有可見度的屬性改成私有（診斷表「屬性不是私有的」），編一個 R#。
-範圍和 refine_scope.py 相同：沒有給 --base、--changed 與 --element 時是整張圖，否則是和快照相比改過的元素與送回的發現指到的 S#、元素；
-照 Form 畫的屬性（對照表列為照 Form，或所屬類別帶 «C# 角色»）不改。
+範圍和 refine_scope.py 相同：沒有給 --base 時是整張圖，增量時是和起點快照相比改過的元素；
+照模式卡畫的屬性（對照表列為照 Form，或所屬類別帶 «C# 角色»）不改。
 R# 接在紀錄與主圖上既有的 R# 之後；在主圖檔頭的 R# 清單接續寫一行，並在 stdout 印出 R# 與改動表的那一列。
 沒有要改的屬性時不改檔、不編 R#。"""
 
@@ -98,9 +98,7 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="把主圖範圍內沒有可見度的屬性改成私有，編一個 R# 並印出改動表的那一列。")
     parser.add_argument("diagram", help="主圖 ood-<主題>.puml（需求檔旁，不是快照）")
     parser.add_argument("--record", help="精煉紀錄 ood-<主題>-reference/ood-<主題>-refine.md；用來接續 R# 編號，還不存在時可照寫")
-    parser.add_argument("--base", help="重跑時比對的快照，和 refine_scope.py 的 --base 相同；第 1 輪不給")
-    parser.add_argument("--changed", help="送回的發現指到的 S#，以逗號分隔；和 refine_scope.py 相同")
-    parser.add_argument("--element", action="append", default=[], help="送回的發現指到的元素；可重複；和 refine_scope.py 相同")
+    parser.add_argument("--base", help="增量時的起點快照，和 refine_scope.py 的 --base 相同；不是增量時不給")
     parser.add_argument("--mapping", help="Ⓒ 後半的對照表 ood-<主題>-form.md；主圖有 C# 標記時必填")
     return parser.parse_args()
 
@@ -112,11 +110,6 @@ def main() -> int:
     diagram = Path(args.diagram)
     if diagram.is_file() and "-history" in diagram.parent.as_posix():
         print(f"錯誤：{diagram} 是快照，不是主圖。第一個參數傳需求檔旁的 ood-<主題>.puml，快照用 --base 傳入。", file=sys.stderr)
-        return 1
-    try:
-        changed = scope.parse_changed(args.changed)
-    except ValueError:
-        print(f"錯誤：--changed 要寫 S#，例如 S3,S7；收到 {args.changed}。", file=sys.stderr)
         return 1
     model = scope.load_diagram(diagram, "主圖")
     if model is None:
@@ -134,10 +127,10 @@ def main() -> int:
             print(f"錯誤：找不到對照表 {mapping_path}。請傳入 Ⓒ 後半的 ood-<主題>-form.md。", file=sys.stderr)
             return 1
         mapping = scope.parse_mapping(mapping_path)
-    elif scope.has_cards(model) and (changed is not None or args.element or changed_ids is not None):
-        print("錯誤：主圖有 C# 標記，但沒有給 --mapping。重跑時必須傳入 Ⓒ 後半的對照表，才分得出照 Form 畫的屬性。", file=sys.stderr)
+    elif scope.has_cards(model):
+        print("錯誤：主圖有 C# 標記，但沒有給 --mapping。傳入 Ⓒ 後半的對照表，才分得出照模式卡畫的屬性。", file=sys.stderr)
         return 1
-    result = scope.classify(model, mapping, changed, args.element, changed_ids)
+    result = scope.classify(model, mapping, changed_ids)
     found = targets(model, result)
     if not found:
         print("範圍內沒有缺可見度的屬性，主圖不變，不編 R#", file=sys.stderr)

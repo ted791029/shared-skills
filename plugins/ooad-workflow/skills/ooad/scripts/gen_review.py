@@ -2,21 +2,22 @@
 # requires-python = ">=3.10"
 # dependencies = []
 # ///
-"""流程結束時，由迴圈紀錄（ood-<主題>-reference/ood-<主題>-loop.md）、察覺紀錄（ood-<主題>-reference/ood-<主題>-forces.md）、
-精煉紀錄（-refine.md）、對照表（-form.md）與架構紀錄（-architecture.md）（三者和迴圈紀錄同在 reference，沒有就略過）、
-主圖（需求檔旁的 ood-<主題>.puml）與最後一輪 Ⓓ 的模組總覽與模組圖（需求檔旁的 ood-<主題>-history/局部圖/v<n>-D-第<輪>輪/模組/ 底下的 .mmd）
-在 ood-<主題>-reference/ 產生審查摘要 ood-<主題>-review.md，給人或 AI 檢查設計有沒有過度；需求檔資料夾是 reference 的上一層。
-檔頭連到主圖、最終版的快照與模組圖（從 reference 出發寫 ../ood-<主題>.puml、../ood-<主題>-history/…，
-迴圈紀錄與各步的紀錄直接寫檔名）：
+"""流程結束時，由流程紀錄（ood-<主題>-reference/ood-<主題>-loop.md）、精煉紀錄（-refine.md）、察覺紀錄（-forces.md）、
+對照表（-form.md）與架構紀錄（-architecture.md）（和流程紀錄同在 reference；察覺紀錄以外沒有就略過）、
+需求檔旁的主圖 ood-<主題>.puml 與模組圖 模組/，在 ood-<主題>-reference/ 產生審查摘要 ood-<主題>-review.md，
+給人或 AI 檢查設計；需求檔資料夾是 reference 的上一層。
+檔頭連到主圖、最終版的快照與模組圖（從 reference 出發寫 ../…，同在 reference 的紀錄直接寫檔名）：
 一、套了哪些模式：察覺紀錄各輪衝突表的每個衝突，附衝突點、Problem 與察覺表中這個衝突的每個 Force（分類、出處）；
     有對照表時只列對照表中存成新版的那一輪照卡套用的衝突（卡片標題「（Form：…；衝突 n）」對上該輪「衝突表：… 第 k 輪」）；
-二、沒套的候選與設計決定：衝突表上有、對照表卻沒有套成的衝突，察覺紀錄各輪「沒有衝突的候選」「預設的候選」「被擋住的候選」與沿用前一輪結論的那一行，
-    以及精煉紀錄、對照表、架構紀錄各輪「### 設計決定」的每一列（表頭：要決定的事、原文、決定與理由、另一種做法會改什麼、
-    回到哪一步；紀錄沒有這一節或只寫「無」時略過），每列標出來自哪一步、哪一輪；
-三、預設表：迴圈紀錄的預設表原樣列出（只有需求預設）；
-四、沒有出處的元素：主圖上，類別、操作與線都找不到 S#、R#、C#、Q# 出處的（Q# 是依使用者的答案或需求預設寫上的元素，
+二、沒修好的問題：流程紀錄「沒修好的問題」，加上架構紀錄「仍存在的耦合」中以「沒修好」開頭的列、精煉紀錄「驗收核對」中矛盾的列；
+三、直接修了什麼：對照表與架構紀錄各輪「### 直接修」、流程紀錄「直接修」的每一列；
+四、驗收核對：精煉紀錄各輪「### 驗收核對」的每一列；
+五、預設表：流程紀錄的預設表原樣列出（只有需求預設）；
+六、沒套的候選與設計決定：衝突表上有、對照表卻沒有套成的衝突，察覺紀錄各輪「沒有衝突的候選」「預設的候選」「被擋住的候選」，
+    以及精煉紀錄、對照表、架構紀錄各輪「### 設計決定」的每一列，每列標出來自哪一步、哪一輪；
+七、沒有出處的元素：主圖上，類別、操作與線都找不到 S#、R#、C#、Q# 出處的（Q# 是依使用者的答案或需求預設寫上的元素，
     和 S#、R#、C# 一樣算有出處；屬性不檢查，主圖沒有掛在屬性上的出處）。
-只讀紀錄、不判斷設計好壞；迴圈紀錄的狀態不是結束時不產生。"""
+只讀紀錄、不判斷設計好壞；流程紀錄的狀態不是結束時不產生。"""
 
 import argparse
 import json
@@ -35,6 +36,9 @@ NOTE_CLASS_RE = re.compile(r"^\s*note\s+(?:left|right|top|bottom)\s+of\s+([A-Za-
 DESIGN_TITLE = "設計決定"
 DESIGN_HEADER = ["要決定的事", "原文", "決定與理由", "另一種做法會改什麼", "回到哪一步"]
 DESIGN_RECORDS = [("Ⓑ", "refine"), ("Ⓒ 後半", "form"), ("Ⓓ", "architecture")]   # (步驟, 紀錄檔名 ood-<主題>-<後綴>.md)
+FIX_HEADER = ["步驟", "R#", "問題", "怎麼修", "依據"]
+UNFIXED_HEADER = ["步驟", "問題", "在哪裡", "試過什麼"]
+ACCEPTANCE_HEADER = ["情境", "走到哪些元素", "結果"]
 NA_HEADER = ["步驟", "輪", "類型", "候選或要決定的事", "原文", "理由、預設或決定", "另一種做法會改什麼", "回到哪一步"]
 FORM_FORCES_ROUND_RE = re.compile(r"衝突表：.*?第\s*(\d+)\s*輪")
 FORM_CARD_RE = re.compile(r"^\*\*C\d+.*（Form：.*；\s*衝突\s*([\d、,，\s]+)）")
@@ -101,7 +105,7 @@ def form_applied(form_lines: list[str] | None) -> set[tuple[str, str]] | None:
 
 
 def applied_patterns(forces_lines: list[str], applied: set[tuple[str, str]] | None) -> tuple[list[str], list[list[str]]]:
-    """第一節的內容，以及衝突表上有、對照表沒有套成的衝突（寫成 NA_HEADER 的八欄，放第二節）。"""
+    """第一節的內容，以及衝突表上有、對照表沒有套成的衝突（寫成 NA_HEADER 的八欄，放第六節）。"""
     sections = tables_by_heading(forces_lines)
     out, skipped = [], []
     for rnd, title, _, rows, _ in sections:
@@ -114,7 +118,7 @@ def applied_patterns(forces_lines: list[str], applied: set[tuple[str, str]] | No
             n = number.group(0) if number else row[0]
             if applied is not None and (rnd, n) not in applied:
                 skipped.append(["Ⓒ 前半", rnd, "衝突沒有套成", f"衝突 {row[0]}：{row[1]}", "—",
-                                f"衝突表選了 {row[3]}，對照表沒有照卡套成（之後的處理見迴圈紀錄這一輪之後的發現）", "—", "—"])
+                                f"衝突表選了 {row[3]}，對照表沒有照卡套成（理由見對照表）", "—", "—"])
                 continue
             out += [f"### 衝突 {row[0]}（第 {rnd} 輪）→ {row[3]}", "", f"- 衝突點：{row[1]}", f"- Problem：{row[2]}", "",
                     "| Force | 分類 | 出處 |", "|---|---|---|"]
@@ -165,7 +169,7 @@ def design_decisions(step: str, lines: list[str]) -> list[list[str]]:
 
 
 def not_applied(forces_lines: list[str], records: list[tuple[str, list[str]]], skipped: list[list[str]]) -> list[str]:
-    """第二節：沒有套成的衝突與察覺紀錄沒套的候選，接著是各步紀錄的設計決定（依 DESIGN_RECORDS 的步驟順序）。"""
+    """第六節：沒有套成的衝突與察覺紀錄沒套的候選，接著是各步紀錄的設計決定（依 DESIGN_RECORDS 的步驟順序）。"""
     rows = skipped + forces_not_applied(forces_lines)
     for step, lines in records:
         rows += design_decisions(step, lines)
@@ -174,11 +178,36 @@ def not_applied(forces_lines: list[str], records: list[tuple[str, list[str]]], s
     return [md_row(NA_HEADER), "|" + "---|" * len(NA_HEADER)] + [md_row(r) for r in rows] + [""]
 
 
+def table(header: list[str], rows: list[list[str]]) -> list[str]:
+    return ([md_row(header), "|" + "---|" * len(header)] + [md_row(r) for r in rows] if rows else ["無"]) + [""]
+
+
+def rows_of(lines: list[str], wanted: str, width: int) -> list[list[str]]:
+    """一份紀錄各輪某個小節的資料列，欄數不足的補「—」；只寫「無」或「—」的列略過。"""
+    return [(row + ["—"] * width)[:width] for _, title, _, rows, _ in tables_by_heading(lines) if title == wanted
+            for row in rows if any(c not in ("", "無", "—") for c in row)]
+
+
+def direct_fixes(records: list[tuple[str, list[str]]], loop_lines: list[str]) -> list[list[str]]:
+    out = [[step] + row for step, lines in records for row in rows_of(lines, "直接修", 4)]
+    return out + [[row[1], row[0]] + row[2:] for row in rows_of(loop_lines, "直接修", 5)]
+
+
+def unfixed(records: list[tuple[str, list[str]]], loop_lines: list[str]) -> list[list[str]]:
+    out = [["流程紀錄"] + row for row in rows_of(loop_lines, "沒修好的問題", 3)]
+    known = " ".join(c for row in out for c in row)
+    for step, lines in records:
+        out += [[step, row[0], "—", row[1]] for row in rows_of(lines, "仍存在的耦合", 2) if row[1].startswith("沒修好") and row[0] not in known]
+        out += [[step, f"驗收情境 {row[0]} 和需求矛盾", row[1], row[2]] for row in rows_of(lines, "驗收核對", 3)
+                if row[2].startswith("矛盾") and row[0] not in known]
+    return out
+
+
 def preset_table(loop_lines: list[str]) -> list[str]:
     for _, title, header, rows, _ in tables_by_heading(loop_lines):
         if title == "預設表" and header:
             return [md_row(header), "|" + "---|" * len(header)] + [md_row(r) for r in rows] + [""]
-    return ["迴圈紀錄沒有預設表。", ""]
+    return ["流程紀錄沒有預設表。", ""]
 
 
 def unsourced(puml_lines: list[str]) -> list[str]:
@@ -250,10 +279,10 @@ def unsourced(puml_lines: list[str]) -> list[str]:
 
 
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="由迴圈紀錄、察覺紀錄、精煉紀錄、對照表、架構紀錄、主圖與最後一輪的模組圖產生審查摘要 ood-<主題>-review.md。")
-    parser.add_argument("loop", help="迴圈紀錄 <需求檔資料夾>/ood-<主題>-reference/ood-<主題>-loop.md；察覺紀錄與精煉紀錄、對照表、架構紀錄在它旁邊"
+    parser = argparse.ArgumentParser(description="由流程紀錄、各步的紀錄、主圖與模組圖產生審查摘要 ood-<主題>-review.md。")
+    parser.add_argument("loop", help="流程紀錄 <需求檔資料夾>/ood-<主題>-reference/ood-<主題>-loop.md；察覺紀錄與精煉紀錄、對照表、架構紀錄在它旁邊"
                                      "（後三者沒有就略過），"
-                                     "主圖 ood-<主題>.puml 與歷史資料夾 ood-<主題>-history/ 在 reference 的上一層")
+                                     "主圖 ood-<主題>.puml、模組/ 與歷史資料夾 ood-<主題>-history/ 在 reference 的上一層")
     return parser.parse_args()
 
 
@@ -262,24 +291,24 @@ def main() -> int:
     sys.stderr.reconfigure(encoding="utf-8")
     loop = Path(parse_args().loop)
     if not loop.exists() or not loop.name.endswith("-loop.md"):
-        print(f"錯誤：找不到迴圈紀錄 {loop}。傳入 <需求檔資料夾>/ood-<主題>-reference/ood-<主題>-loop.md。", file=sys.stderr)
+        print(f"錯誤：找不到流程紀錄 {loop}。傳入 <需求檔資料夾>/ood-<主題>-reference/ood-<主題>-loop.md。", file=sys.stderr)
         return 1
     stem = loop.name[: -len("-loop.md")]
     ref = loop.absolute().parent
     if ref.name != f"{stem}-reference":
-        print(f"錯誤：迴圈紀錄 {loop} 不在 {stem}-reference/ 裡。把各步的紀錄與迴圈紀錄移進需求檔旁的 {stem}-reference/，"
-              f"再傳入 {stem}-reference/{loop.name}（可先跑 check_loop.py 確認排法）。", file=sys.stderr)
+        print(f"錯誤：流程紀錄 {loop} 不在 {stem}-reference/ 裡。把各步的紀錄與流程紀錄移進需求檔旁的 {stem}-reference/，"
+              f"再傳入 {stem}-reference/{loop.name}。", file=sys.stderr)
         return 1
     outer = ref.parent
     loop_lines = loop.read_text(encoding="utf-8").splitlines()
     final = next((m.group(1) for line in loop_lines if (m := STATUS_RE.match(line))), None)
     if final is None:
-        print("錯誤：迴圈紀錄的狀態不是「結束，最終版 v<n>」。流程結束後再產生審查摘要。", file=sys.stderr)
+        print("錯誤：流程紀錄的狀態不是「結束，最終版 v<n>」。流程結束後再產生審查摘要。", file=sys.stderr)
         return 1
     forces, puml = ref / f"{stem}-forces.md", outer / f"{stem}.puml"
     missing = [str(p) for p in (forces, puml) if not p.exists()]
     if missing:
-        print(f"錯誤：找不到 {'、'.join(missing)}。審查摘要要讀察覺紀錄（和迴圈紀錄同在 {ref.name}/）與主圖（在 {ref.name}/ 的上一層）。",
+        print(f"錯誤：找不到 {'、'.join(missing)}。審查摘要要讀察覺紀錄（和流程紀錄同在 {ref.name}/）與主圖（在 {ref.name}/ 的上一層）。",
               file=sys.stderr)
         return 1
     history = outer / f"{stem}-history"
@@ -287,14 +316,10 @@ def main() -> int:
     if snapshot is None:
         print(f"錯誤：找不到最終版 {final} 的快照 {history.name}/主圖/{final}-*.puml。確認改主圖的步驟都用 save_snapshot.py 存了快照。", file=sys.stderr)
         return 1
-    rounds = {}
-    for path in (history / "局部圖").glob(f"{final}-D-第*輪"):
-        if path.is_dir() and (m := re.match(rf"^{re.escape(final)}-D-第(\d+)輪$", path.name)) and (path / "模組").is_dir():
-            rounds[int(m.group(1))] = path / "模組"
-    if not rounds:
-        print(f"錯誤：找不到 Ⓓ 看 {final} 產生的模組圖 {history.name}/局部圖/{final}-D-第<輪>輪/模組/總覽.mmd。確認 Ⓓ 最後一輪以 gen_mermaid.py 產生了模組圖。", file=sys.stderr)
+    module_dir = outer / "模組"
+    if not (module_dir / "總覽.mmd").is_file():
+        print(f"錯誤：找不到 {module_dir}/總覽.mmd。以 ood-architecture 的 gen_mermaid.py --publish 把模組圖發布到主圖旁。", file=sys.stderr)
         return 1
-    module_dir = rounds[max(rounds)]
     modules = sorted(module_dir.rglob("*.mmd"), key=lambda q: (q.parent != module_dir, q.relative_to(module_dir).as_posix()))
     rel = lambda q: "../" + q.relative_to(outer).as_posix()   # 從 reference 出發
     forces_lines = forces.read_text(encoding="utf-8").splitlines()
@@ -309,20 +334,26 @@ def main() -> int:
     form_lines = next((lines for step, lines in record_lines if step == "Ⓒ 後半"), None)
     section1, skipped = applied_patterns(forces_lines, form_applied(form_lines))
     out += section1
-    section2 = not_applied(forces_lines, record_lines, skipped)
-    out += ["## 二、沒套的候選與設計決定", "",
-            "衝突表上有、對照表沒有套成的衝突，察覺紀錄沒套的候選，以及精煉紀錄、對照表、架構紀錄的設計決定；設計決定由各步依判準決定，不是待確認的問題。", ""] + section2
-    out += ["## 三、預設表", "", "需求問題的預設（設計的事不進預設表，見第二節）。", ""] + preset_table(loop_lines)
-    section4 = unsourced(puml.read_text(encoding="utf-8").splitlines())
-    out += ["## 四、沒有出處的元素", "", "主圖上找不到 S#、R#、C#、Q# 出處的類別、操作與線（屬性不檢查）。", ""] + section4
+    accepted = [row for _, lines in record_lines for row in rows_of(lines, "驗收核對", 3)]
+    fixes, broken = direct_fixes(record_lines, loop_lines), unfixed(record_lines, loop_lines)
+    out += ["## 二、沒修好的問題", ""] + table(UNFIXED_HEADER, broken)
+    out += ["## 三、直接修了什麼", "", "初步精煉之後當場修的改動；Ⓑ 自己的改動見精煉紀錄的改動表。", ""] + table(FIX_HEADER, fixes)
+    out += ["## 四、驗收核對", ""] + table(ACCEPTANCE_HEADER, accepted)
+    out += ["## 五、預設表", "", "需求問題的預設（設計的事不進預設表，見第六節）。", ""] + preset_table(loop_lines)
+    section6 = not_applied(forces_lines, record_lines, skipped)
+    out += ["## 六、沒套的候選與設計決定", "",
+            "衝突表上有、對照表沒有套成的衝突，察覺紀錄沒套的候選，以及精煉紀錄、對照表、架構紀錄的設計決定；設計決定由各步依判準決定，不是待確認的問題。", ""] + section6
+    section7 = unsourced(puml.read_text(encoding="utf-8").splitlines())
+    out += ["## 七、沒有出處的元素", "", "主圖上找不到 S#、R#、C#、Q# 出處的類別、操作與線（屬性不檢查）。", ""] + section7
     review = ref / f"{stem}-review.md"
     review.write_text("\n".join(out).rstrip() + "\n", encoding="utf-8")
     print(json.dumps({"ok": True, "review": str(review), "final": final, "snapshot": snapshot.name,
                       "modules": [q.relative_to(module_dir).as_posix() for q in modules],
                       "design_records": [path.name for _, path in records],
                       "conflicts_not_applied": [r[3] for r in skipped],
-                      "design_decisions": sum(1 for l in section2 if l.startswith("| ") and "| 設計決定 |" in l),
-                      "unsourced": [l[2:] for l in section4 if l.startswith("- ")]}, ensure_ascii=False, indent=2))
+                      "unfixed": [row[1] for row in broken], "direct_fixes": [row[1] for row in fixes], "acceptance_checked": len(accepted),
+                      "design_decisions": sum(1 for l in section6 if l.startswith("| ") and "| 設計決定 |" in l),
+                      "unsourced": [l[2:] for l in section7 if l.startswith("- ")]}, ensure_ascii=False, indent=2))
     return 0
 
 

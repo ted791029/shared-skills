@@ -3,18 +3,17 @@
 # dependencies = []
 # ///
 """檢查 Ⓓ 的架構設定檔與架構紀錄的一輪：主圖的每個類別分進一個模組（紀錄的變因表、模組的結果和設定檔一致）、
-Level 0 不依賴插件（依賴了就要在本步的發現依依賴判準 Rule 5 寫發現類型；Ⓓ-4 類的 Level 0 建立依賴也可以改寫成本輪設計決定的一列，
-「要決定的事」同時寫出建立方與具體類別）、插件之間沒有循環且被依賴的具體類別不是可增可刪、
-設定檔的 pair_owner 照依賴檢查的輸出、extra_relations 是標 [Ⓓ] 的灰色虛線且兩端都是主圖上的類別，
-以及紀錄的輪次連續、每輪結構完整、設計決定每列五欄都寫且「回到哪一步」是五步之一、「產生」寫本輪的資料夾、本步的發現每列都是本 skill 發現類型的代碼且和技術事實相符、
-設定檔放在 ood-<主題>-history/局部圖/v<n>-D-第<輪>輪/architecture.json（v<n> 是看的那一版快照），
+Level 0 不依賴插件、插件之間沒有循環且被依賴的具體類別不是可增可刪、設定檔的 pair_owner 照依賴檢查的輸出、
+extra_relations 是標 [Ⓓ] 的灰色虛線且兩端都是主圖上的類別，以及受檢那一輪的結構、設計決定每列五欄都寫且「回到哪一步」是五步之一、
+「產生」寫本輪的資料夾、「直接修」的 R# 和主圖相對看的那一版快照新增的 R# 一致。
+依賴沒通過時應該已直接改好主圖；還留在主圖上的，要在本輪「設計決定」的「要決定的事」，或「仍存在的耦合」以「沒修好」開頭的列寫出兩端的名稱才放行。
+設定檔放在 ood-<主題>-history/局部圖/v<n>-D-第<輪>輪/architecture.json（v<n> 是 Ⓓ 開始時看的那一版快照，直接修後仍不變），
 每個模組的 title 以 Level 0～3 開頭、name 可當檔名且同一個 Level 不重名、沒有 views（規則定義在 list_dependencies.py）。
-第 2 輪起範圍外的列可以寫「沿用第 <n> 輪」：檢查沿用的輪次與原列存在、原列通過、範圍內（--base 比對出改過的類別、節首「範圍」列的類別）的類別沒有沿用；
-「通過」以沿用的通過列加本輪重判的列為準。依賴一律掃整張主圖。
-回報 Ⓓ-1 時，Level 0 依賴插件只在每一條都是 Ⓓ-4 類、都寫成設計決定而沒有寫成本步的發現（Ⓓ-1 以外的列寫出這兩個類別）時不擋；
+第 2 輪起範圍外的列可以寫「沿用第 <n> 輪」：檢查沿用的輪次與原列存在、原列通過、範圍內（--base 比對出改過的類別、節首「範圍」列的類別）的類別沒有沿用。
+較早各輪只核對輪次與看的版號，不檢查結構。依賴一律掃整張主圖。
 方針模擬的「要改的既有類別」以「沒有」開頭（例如「沒有（<建立方> 要改，見設計決定）」）算沒有要改的既有類別。
 模組圖由本 skill 的 gen_mermaid.py 在檢查通過後產生，本腳本不檢查圖的內容。
-依賴方向、照 Form 畫的判斷、pair_owner 與 Level 0 依賴插件的發現類型依 list_dependencies.py。"""
+依賴方向、照 Form 畫的判斷、pair_owner 與 Level 0 依賴插件的種類依 list_dependencies.py。"""
 
 import argparse
 import json
@@ -28,12 +27,12 @@ import list_dependencies as ld  # noqa: E402
 
 SECTION = re.compile(r"^## 第 (\d+) 輪\s*$")
 H3 = re.compile(r"^### (.+?)\s*$")
-BULLET = re.compile(r"^- (看的是|比對|重做的原因|範圍|產生)：(.*)$")
+BULLET = re.compile(r"^- (看的是|比對|更新的原因|範圍|產生)：(.*)$")
 VERSION = re.compile(r"\bv(\d+)\b")
-# 範圍外的列寫「沿用第 <n> 輪」（紀錄判準 Rule 1）；模組的結果與本步的發現每輪寫完整
+# 範圍外的列寫「沿用第 <n> 輪」（紀錄判準 Rule 1）；模組的結果與直接修每輪寫完整
 CARRY = re.compile(r"沿用第\s*(\d+)\s*輪")
 CARRY_TABLES = ("變因表", "移除判斷點", "插件之間的依賴", "方針模擬", "仍存在的耦合")
-WHOLE_TABLES = ("模組的結果", "本步的發現")
+WHOLE_TABLES = ("模組的結果", "直接修")
 TABLE_HEADERS = {
     "變因表": ["類別", "因什麼而變（出處）", "① 設計需求哪一項會增刪它或它的同類", "② 核心裡誰認得它", "變化方式", "模組"],
     "移除判斷點": ["刪除（需求會刪的類別）", "其他要改的程式碼", "結果"],
@@ -42,31 +41,17 @@ TABLE_HEADERS = {
     "仍存在的耦合": ["耦合", "為什麼還在"],
     "設計決定": ["要決定的事", "原文", "決定與理由", "另一種做法會改什麼", "回到哪一步"],
     "模組的結果": ["模組", "類別"],
-    "本步的發現": ["發現", "發現類型"],
+    "直接修": ["R#", "問題", "怎麼修", "依據"],
 }
-REQUIRED_H3 = ["變因表", "移除判斷點", "插件之間的依賴", "單向依賴", "方針模擬", "仍存在的耦合", "設計決定", "模組的結果", "本步的發現"]
+REQUIRED_H3 = ["變因表", "移除判斷點", "插件之間的依賴", "單向依賴", "方針模擬", "仍存在的耦合", "直接修", "設計決定", "模組的結果"]
 # 設計決定的「回到哪一步」只能寫這五步之一（分模組判準 Rule 2、architecture-record 樣板；ooad 的審查摘要照這一欄找回頭路）
 RETURN_STEPS = ("OOA", "Ⓑ", "Ⓒ 前半", "Ⓒ 後半", "Ⓓ")
 VARIANCE = ("可增可刪", "只增", "不變")
 RESULTS = ("通過", "沒通過")
 USER_AGREED = "經使用者同意"  # 紀錄判準 Rule 4：出處欄最後寫「超出原始規格，經使用者同意」
-# 本 skill 的發現類型代碼取自 rules/baselines/發現類型.md 的第一欄（依據與發現判準 Rule 1）；代碼 → 下一步只在 ooad 的出口表
-FINDING_TYPES = Path(__file__).resolve().parent.parent / "rules" / "baselines" / "發現類型.md"
+UNFIXED = "沒修好"  # 依賴判準 Rule 3：修不掉的依賴寫在「仍存在的耦合」，「為什麼還在」以「沒修好」開頭
 REQUIRED = ("base", "main", "modules", "pair_owner", "overview")
 RETIRED = ("model_out", "views_out", "view_prefix", "title_prefix", "overview_title", "model_header", "views_header")
-
-
-def load_codes(path: Path) -> tuple[str, ...]:
-    """讀基準檔條目表的第一欄（略過表頭與分隔線）。"""
-    lines = [line for line in path.read_text(encoding="utf-8").splitlines() if line.startswith("|")]
-    return tuple(line.strip().strip("|").split("|")[0].strip() for line in lines[2:])
-
-
-# 設計需求的主體沒有被滿足（依據與發現判準 Rule 3）
-SUBJECT_FAIL = "Ⓓ-6"
-PASSED = "Ⓓ-1"
-# 插件之間的依賴沒通過：不是同一個變化 → Ⓓ-4；兩條路都走不通 → 分流-7（依賴判準 Rule 3）
-PLUGIN_FAIL = ("Ⓓ-4", "分流-7")
 
 
 def cells(line: str) -> list[str]:
@@ -118,29 +103,25 @@ def mentions_all(text: str, names: list[str]) -> bool:
     return all(ld.word_in(name, text) for name in names)
 
 
-def finding_rows(round_: dict) -> list[list[str]]:
-    return [row for row in rows(round_, "本步的發現") if len(row) >= 2]
-
-
-def finding_covers(round_: dict, names: list[str], codes: tuple[str, ...]) -> bool:
-    """本步的發現有一列在發現欄寫出這些名稱、發現類型是其中一個代碼。"""
-    return any(mentions_all(row[0], names) and row[1] in codes for row in finding_rows(round_))
-
-
 def decision_covers(round_: dict, names: list[str]) -> bool:
     """本輪設計決定有一列在「要決定的事」寫出這些名稱。"""
     return any(row and mentions_all(row[0], names) for row in rows(round_, "設計決定"))
 
 
-def finding_mentions(round_: dict, names: list[str]) -> bool:
-    """本步的發現有 Ⓓ-1 以外的一列在發現欄寫出這些名稱（這條依賴寫成了本步的發現）。"""
-    return any(row[1] != PASSED and mentions_all(row[0], names) for row in finding_rows(round_))
+def unfixed_rows(round_: dict) -> list[list[str]]:
+    return [row for row in rows(round_, "仍存在的耦合") if len(row) > 1 and row[1].startswith(UNFIXED)]
 
 
-def level0_decided(round_: dict, dep: dict) -> bool:
-    """Level 0 建立插件具體類別的依賴（Ⓓ-4）只寫在設計決定、沒有寫成本步的發現（依賴判準 Rule 5）。"""
-    names = [dep["client"], dep["supplier"]]
-    return dep["finding_type"] == ld.LEVEL0_CREATE and decision_covers(round_, names) and not finding_mentions(round_, names)
+def explained(round_: dict, names: list[str]) -> bool:
+    """留在主圖上的問題有交代：設計決定，或「仍存在的耦合」裡以「沒修好」開頭的一列，寫出這些名稱。"""
+    return decision_covers(round_, names) or any(mentions_all(row[0], names) for row in unfixed_rows(round_))
+
+
+def explained_any(round_: dict, names: list[str]) -> bool:
+    return any(explained(round_, [name]) for name in names)
+
+
+HOW_TO_EXPLAIN = f"在「設計決定」的「要決定的事」，或「仍存在的耦合」以「{UNFIXED}」開頭的一列寫出名稱"
 
 
 def carried_from(row: list[str]) -> int | None:
@@ -216,7 +197,7 @@ def check_carried(rounds: list[dict], target: dict, changed: list[str] | None) -
             if table == "變因表":
                 inside = sorted(set(ticks(row[0])) & scope)
                 if inside:
-                    problems.append(f"第 {number} 輪變因表沿用了範圍內的 {'、'.join(inside)}：改過的類別與上一輪沒解決的發現指到的類別要重判（紀錄判準 Rule 1）")
+                    problems.append(f"第 {number} 輪變因表沿用了範圍內的 {'、'.join(inside)}：改過的類別要重判（紀錄判準 Rule 1）")
                 for name in ticks(row[0]):
                     original = find_original(by_no, earlier, table, f"`{name}`")
                     if original is None:
@@ -275,20 +256,16 @@ def check_modules(analysis, config, round_, use_record, by_no):
 def check_level0(analysis, round_, use_record, mapping_given, model):
     problems = []
     deps = analysis["level0_to_plugin"]
-    if not mapping_given and ld.has_cards(model) and any(dep["finding_type"] == ld.LEVEL0_USE for dep in deps):
+    if not mapping_given and ld.has_cards(model) and any(dep["kind"] == ld.LEVEL0_USE for dep in deps):
         problems.append("Level 0 依賴插件、只是用到具體類別，主圖又有 C# 標記：以 --mapping 傳入 Ⓒ 後半的對照表，才判得出用到的一方是不是照 Form 畫的")
     for dep in deps:
         names = [dep["client"], dep["supplier"]]
-        create = dep["finding_type"] == ld.LEVEL0_CREATE
-        if use_record and (finding_covers(round_, names, (dep["finding_type"],)) or (create and decision_covers(round_, names))):
+        if use_record and explained(round_, names):
             continue
-        head = (f"Level 0 的 {dep['client']} 依賴插件 {dep['supplier_module']} 的 {dep['supplier']}（{dep['line']}）：{dep['reason']}，")
-        if create:
-            problems.append(head + f"沒有寫成以下兩種之一（依賴判準 Rule 5）：設計需求直接寫出建立方 {dep['client']} 是要維持不修改、要單獨交付或"
-                            f"不能依賴插件的主體時，在本步的發現寫出這兩個類別、發現類型 {dep['finding_type']} 的一列；否則在本輪設計決定寫一列，"
-                            f"「要決定的事」寫「保留 {dep['client']} 建立 {dep['supplier']}」（兩個類別名稱都要出現），本步的發現不另寫")
-        else:
-            problems.append(head + f"本步的發現沒有寫出這兩個類別、發現類型 {dep['finding_type']} 的一列（依賴判準 Rule 5）")
+        how = (f"設計需求沒有指名 {dep['client']} 要維持不修改時，寫成設計決定「保留 {dep['client']} 建立 {dep['supplier']}」；有指名時直接改主圖"
+               if dep["kind"] == ld.LEVEL0_CREATE else "直接改主圖（依賴反轉）")
+        problems.append(f"Level 0 的 {dep['client']} 依賴插件 {dep['supplier_module']} 的 {dep['supplier']}（{dep['line']}）：{dep['reason']}。"
+                        f"{how}；修不掉時{HOW_TO_EXPLAIN}（依賴判準 Rule 5）")
     return problems
 
 
@@ -297,13 +274,11 @@ def check_plugins(analysis, config, round_, use_record, by_no):
     names = config["names"]
     for cycle in analysis["module_cycles"]:
         labels = [names[m] for m in cycle]
-        if all(m in config["level0s"] for m in cycle):
-            codes, rule = (SUBJECT_FAIL, "分流-7"), "依據與發現判準 Rule 3"  # Level 0 之間：主體之間的依賴指向不被使用的一方
-        else:
-            codes, rule = PLUGIN_FAIL, "依賴判準 Rule 3"
-        if use_record and finding_covers(round_, labels, codes):
+        if use_record and explained(round_, labels):
             continue
-        problems.append(f"模組之間有循環：{' ↔ '.join(labels)}，本步的發現沒有寫出這些模組名稱、發現類型 {' 或 '.join(codes)} 的一列（{rule}）")
+        types = [d for d in analysis["module_cycle_types"] if {d["client_module"], d["supplier_module"]} <= set(cycle)]
+        where = "（線上沒畫、只寫在型別上的依賴：" + "、".join(f"`{d['member']}` 用到 {d['supplier']}" for d in types) + "）" if types else ""
+        problems.append(f"模組之間有循環：{' ↔ '.join(labels)}{where}，直接改主圖或合併模組；修不掉時{HOW_TO_EXPLAIN}（依賴判準 Rule 3）")
     if not use_record:
         return problems
     table, _ = variance_table(round_, by_no)
@@ -320,9 +295,9 @@ def check_plugins(analysis, config, round_, use_record, by_no):
                             f"出處欄也沒有「{USER_AGREED}」（分模組判準 Rule 2、紀錄判準 Rule 4）")
     for dep in analysis["plugin_to_plugin"]:
         if dep["supplier_concrete"] and variance.get(dep["supplier"]) == "可增可刪":
-            if not finding_covers(round_, [dep["client"], dep["supplier"]], PLUGIN_FAIL):
+            if not explained(round_, [dep["client"], dep["supplier"]]):
                 problems.append(f"插件之間的依賴 {dep['client']} → {dep['supplier']}：被依賴的是可增可刪的具體類別，"
-                                "本步的發現沒有寫出這兩個類別、發現類型 Ⓓ-4 或 分流-7 的一列（依賴判準 Rule 2、Rule 3）")
+                                f"直接改主圖或合併模組；修不掉時{HOW_TO_EXPLAIN}（依賴判準 Rule 2、Rule 3）")
         covered = [row for row in rows(round_, "插件之間的依賴") if row and mentions_all(row[0], [dep["client"], dep["supplier"]])]
         if not covered:
             problems.append(f"插件之間的依賴表沒有第一欄寫出 {dep['client']} 與 {dep['supplier']} 的一列（依賴判準 Rule 2）")
@@ -443,7 +418,43 @@ def parse_design_requirements(path: Path) -> set[int]:
     return found
 
 
-def check_record(rounds, target, config, cfg_path, analysis, use_record, codes, base_version):
+def check_unfixed_rows(target) -> list[str]:
+    """寫成沒通過、或方針模擬有要改的既有類別的列，都要在設計決定或「沒修好」的耦合有交代。"""
+    problems, n = [], target["number"]
+    for name in ("移除判斷點", "插件之間的依賴"):
+        for row in rows(target, name):
+            if row and row[-1] == "沒通過" and not explained_any(target, ticks(" ".join(row[:2]))):
+                problems.append(f"第 {n} 輪「{name}」的「{row[0]}」沒通過：直接改主圖或合併模組後重判；修不掉時{HOW_TO_EXPLAIN}（依賴判準 Rule 3）")
+    for row in rows(target, "方針模擬"):
+        if len(row) >= 5 and not row[4].startswith("沒有") and carried_from(row) is None and not explained_any(target, ticks(row[4])):
+            problems.append(f"第 {n} 輪方針模擬的「{row[0]}」要改既有類別（{row[4]}）：直接改主圖後重判；修不掉時{HOW_TO_EXPLAIN}（依賴判準 Rule 3）")
+    return problems
+
+
+def check_fixes(target, main_text: str, before_text: str | None) -> list[str]:
+    """直接修：四欄都寫；主圖比看的那一版快照多出來的 R# 和表一致。"""
+    problems, n = [], target["number"]
+    fixes = [row for row in rows(target, "直接修") if row]
+    for row in fixes:
+        if len(row) < 4 or any(c in ("", "—") for c in row[:4]) or not re.fullmatch(r"R\d+", row[0]):
+            problems.append(f"第 {n} 輪「直接修」的列 | {' | '.join(row)} | 要寫滿 R#、問題、怎麼修、依據")
+    if before_text is None:
+        return problems
+    refs = lambda text: set(re.findall(r"\bR\d+\b", text))
+    used, added, listed = refs(before_text), refs(main_text) - refs(before_text), {row[0] for row in fixes}
+    for ref in sorted(listed - added):
+        if ref in used:
+            problems.append(f"第 {n} 輪「直接修」的 {ref} 在看的那一版快照上已經用過：接續最大的 R# 往下編")
+        elif not any("刪" in row[2] for row in fixes if row[0] == ref and len(row) > 2):
+            problems.append(f"第 {n} 輪「直接修」的 {ref} 在主圖上找不到：改到的附註或線標上 {ref} 與依據（只刪除元素時在「怎麼修」寫「刪掉 …」）")
+    for ref in sorted(added - listed):
+        problems.append(f"主圖上本輪新增的 {ref} 沒有寫進第 {n} 輪「直接修」")
+    if main_text != before_text and not fixes:
+        problems.append(f"主圖和看的那一版快照不同，第 {n} 輪「直接修」卻沒有任何一列：Ⓓ 改了主圖就寫一列；不是 Ⓓ 改的，先存成快照再以最新一版重跑")
+    return problems
+
+
+def check_record(rounds, target, config, cfg_path, use_record, base_version):
     problems = []
     if not rounds:
         return ["架構紀錄沒有任何「## 第 n 輪」的節"]
@@ -452,33 +463,29 @@ def check_record(rounds, target, config, cfg_path, analysis, use_record, codes, 
         problems.append(f"紀錄的輪次要從第 1 輪連續往下，現在是 {'、'.join(map(str, numbers))}（紀錄判準 Rule 1）")
     previous = None
     for r in rounds:
-        expected = ["看的是", "比對", "重做的原因", "範圍", "產生"] if r["number"] > 1 else ["看的是", "產生"]
-        if r["bullets"] != expected:
-            problems.append(f"第 {r['number']} 輪的節首要依序寫 {'、'.join(expected)}，現在是 {'、'.join(r['bullets']) or '（沒有）'}（紀錄判準 Rule 2）")
+        full = ["看的是", "比對", "更新的原因", "範圍", "產生"]
+        allowed = [full] if r["number"] > 1 else [["看的是", "產生"], full]  # 增量的第 1 輪和起點快照比對
+        if r is target and r["bullets"] not in allowed:
+            problems.append(f"第 {r['number']} 輪的節首要依序寫 {'、'.join(allowed[0])}，現在是 {'、'.join(r['bullets']) or '（沒有）'}（紀錄判準 Rule 2）")
         if r["version"] is None:
             problems.append(f"第 {r['number']} 輪的「看的是」要寫看的那一版 v<n> 與快照 ood-<主題>-history/主圖/v<n>-<步驟>-第<輪>輪.puml（紀錄判準 Rule 2）")
         elif previous is not None and r["version"] < previous:
-            problems.append(f"第 {r['number']} 輪看的是 v{r['version']}，比上一輪的 v{previous} 舊：Ⓓ 只對最新一版快照重做")
+            problems.append(f"第 {r['number']} 輪看的是 v{r['version']}，比上一輪的 v{previous} 舊：Ⓓ 只看最新一版快照")
         if r["number"] > 1 and "比對" in r["values"]:
             match = VERSION.search(r["values"]["比對"])
             if previous is not None and (not match or int(match.group(1)) != previous):
-                problems.append(f"第 {r['number']} 輪的「比對」要寫 Ⓓ 上一次看的那一版 v{previous}（ooad 委派判準 Rule 1），現在是「{r['values']['比對']}」")
+                problems.append(f"第 {r['number']} 輪的「比對」要寫 Ⓓ 上一次看的那一版 v{previous}（紀錄判準 Rule 2），現在是「{r['values']['比對']}」")
             elif r is target and base_version is not None and match and int(match.group(1)) != base_version:
                 problems.append(f"第 {r['number']} 輪的「比對」寫 v{match.group(1)}，--base 卻是 v{base_version}：--base 傳「比對」那一版的快照")
         previous = r["version"] if r["version"] is not None else previous
+        if r is not target:
+            continue  # 較早的節不改寫，結構只檢查受檢的那一輪
         if r["h3"] != REQUIRED_H3:
-            hint = ("；「### 預設」已改成「### 設計決定」：設計的事不開 Q#，每個決定寫一列 要決定的事、原文、決定與理由、另一種做法會改什麼、回到哪一步"
-                    "（分模組判準 Rule 2）") if "預設" in r["h3"] else ""
-            problems.append(f"第 {r['number']} 輪的小節要依序是 {'、'.join(REQUIRED_H3)}，現在是 {'、'.join(r['h3'])}{hint}")
+            problems.append(f"第 {r['number']} 輪的小節要依序是 {'、'.join(REQUIRED_H3)}，現在是 {'、'.join(r['h3'])}（templates/architecture-record.md）")
         for name, header in TABLE_HEADERS.items():
             table = r["tables"].get(name, [])
             if name in r["h3"] and (not table or table[0] != header):
                 problems.append(f"第 {r['number']} 輪的「{name}」要保留表頭 | {' | '.join(header)} |，沒有內容也不能省略")
-        for row in finding_rows(r):
-            if row[1] not in codes:
-                problems.append(f"第 {r['number']} 輪的發現類型「{row[1]}」不是本 skill 的代碼：只能寫 {'、'.join(codes)} 之一（依據與發現判準 Rule 1）")
-        if not finding_rows(r):
-            problems.append(f"第 {r['number']} 輪的「本步的發現」沒有任何一列（依據與發現判準 Rule 1）")
         if "單向依賴" in r["h3"] and not r["lines"].get("單向依賴"):
             problems.append(f"第 {r['number']} 輪的「單向依賴」沒有內容：寫出 Level 0 有沒有依賴插件、主體之間的方向、插件之間的方向")
         if "方針模擬" in r["h3"] and not rows(r, "方針模擬"):
@@ -506,24 +513,6 @@ def check_record(rounds, target, config, cfg_path, analysis, use_record, codes, 
         problems.append(f"第 {target['number']} 輪的「產生」要寫本輪的資料夾 `v{found[0]}-D-第{found[1]}輪/`（紀錄判準 Rule 2）")
     if re.search(r"-architecture-model\.iuml|-architecture\.puml", produced):
         problems.append(f"第 {target['number']} 輪的「產生」寫了模型檔或檢視檔：Ⓓ 不再產生它們，只寫設定檔與模組圖（紀錄判準 Rule 2）")
-    if any(row[1] == PASSED for row in finding_rows(target)):
-        reasons = []
-        blocking = [dep for dep in analysis["level0_to_plugin"] if not level0_decided(target, dep)]
-        if blocking:
-            listed = "、".join(f"{dep['client']} → {dep['supplier']}（{dep['finding_type']}）" for dep in blocking)
-            reasons.append(f"Level 0 依賴插件 {listed}（只有 {ld.LEVEL0_CREATE} 類、只寫在設計決定「保留 <建立方> 建立 <具體類別>」"
-                           f"而沒有寫成本步的發現的依賴，才算通過）")
-        if analysis["module_cycles"]:
-            reasons.append("模組之間有循環")
-        if any(row and row[-1] == "沒通過" for name in ("移除判斷點", "插件之間的依賴") for row in rows(target, name)):
-            reasons.append("移除判斷點或插件之間的依賴有「沒通過」")
-        if any(len(row) >= 5 and not row[4].startswith("沒有") for row in rows(target, "方針模擬")):
-            reasons.append("方針模擬有要改的既有類別")
-        if any(row[1] == SUBJECT_FAIL for row in finding_rows(target)):
-            reasons.append(f"同一輪有 {SUBJECT_FAIL}（設計需求的主體沒有被滿足）")
-        if reasons:
-            problems.append(f"第 {target['number']} 輪回報 {PASSED}（判斷點都通過、方針模擬沒有要改的既有類別），但{'、'.join(reasons)}："
-                            f"拿掉 {PASSED}，改寫成對應的發現類型（依據與發現判準 Rule 1、rules/baselines/發現類型.md）")
     return problems
 
 
@@ -541,13 +530,15 @@ def parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
-def find_snapshot(cfg_path: Path) -> Path | None:
-    """設定檔檔名的 v<n> 對到的快照 ood-<主題>-history/主圖/v<n>-<步驟>-第<輪>輪.puml。"""
+def find_snapshot(cfg_path: Path, after: bool = False) -> Path | None:
+    """資料夾名的 v<n> 對到的快照 ood-<主題>-history/主圖/v<n>-<步驟>-第<輪>輪.puml；after 時找 Ⓓ 直接修後存的 v<n+1>-D-第<輪>輪.puml。"""
     round_ = ld.config_round(cfg_path)
     folder = cfg_path.parent.parent.parent / "主圖"
     if not round_ or not folder.is_dir():
         return None
-    found = [p for p in sorted(folder.iterdir()) if (m := ld.SNAPSHOT_RE.match(p.name)) and int(m.group(1)) == round_[0]]
+    wanted = round_[0] + (1 if after else 0)
+    found = [p for p in sorted(folder.iterdir()) if (m := ld.SNAPSHOT_RE.match(p.name)) and int(m.group(1)) == wanted
+             and (not after or m.group(2) == "D")]
     return found[-1] if found else None
 
 
@@ -555,10 +546,6 @@ def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     sys.stderr.reconfigure(encoding="utf-8")
     args = parse_args()
-    if not FINDING_TYPES.is_file():
-        print(f"錯誤：找不到發現類型的基準檔 {FINDING_TYPES}：本腳本要和 skill 的 rules/baselines/ 一起放在 ood-architecture 資料夾裡。", file=sys.stderr)
-        return 1
-    codes = load_codes(FINDING_TYPES)
     cfg_path = Path(args.config).resolve()
     for label, value in (("設定檔", args.config), ("架構紀錄", args.record), ("對照表", args.mapping), ("OOA 紀錄", args.ooa),
                          ("--base 快照", args.base)):
@@ -597,12 +584,13 @@ def main() -> int:
                         f"{later_same[-1]} 輪重寫：第 {target['number']} 輪只檢查紀錄的結構，不和設定檔比對")
     snapshot = find_snapshot(cfg_path)
     model = ld.parse_blueprint(main_path)
-    if snapshot is not None and snapshot.read_text(encoding="utf-8") != main_path.read_text(encoding="utf-8"):
-        if target is not rounds[-1]:
-            model = ld.parse_blueprint(snapshot)  # 回頭重檢較早一輪：主圖之後改過，改看那一輪看的快照
-            warnings.append(f"主圖在 {snapshot.name} 之後改過：第 {target['number']} 輪改以快照 {snapshot.name} 檢查")
-        else:
-            warnings.append(f"主圖和看的那一版快照 {snapshot.name} 不同：Ⓓ 不改主圖；確認改主圖的步驟有存快照、設定檔檔名的 v<n> 是最新一版")
+    main_text = main_path.read_text(encoding="utf-8")
+    before_text = snapshot.read_text(encoding="utf-8") if snapshot is not None else None
+    if target is not rounds[-1] and snapshot is not None:
+        seen = find_snapshot(cfg_path, after=True) or snapshot  # 回頭重檢較早一輪：主圖之後改過，改看那一輪做完時的快照
+        if seen.read_text(encoding="utf-8") != main_text:
+            model, main_text = ld.parse_blueprint(seen), seen.read_text(encoding="utf-8")
+            warnings.append(f"主圖在 {seen.name} 之後改過：第 {target['number']} 輪改以快照 {seen.name} 檢查")
     changed = None
     base_version = None
     if args.base:
@@ -615,12 +603,13 @@ def main() -> int:
     warnings += note_warnings(analysis)
     checks = [
         (1, "主圖的每個類別分進一個模組，紀錄的變因表、模組的結果和設定檔一致", check_modules(analysis, config, target, use_record, by_no)),
-        (2, "Level 0 不依賴插件；依賴了就在本步的發現依依賴判準 Rule 5 寫發現類型（Ⓓ-4 類也可以寫成本輪的設計決定）", check_level0(analysis, target, use_record, mapping is not None, model)),
+        (2, "Level 0 不依賴插件；留下的依賴在設計決定或「沒修好」的耦合有交代", check_level0(analysis, target, use_record, mapping is not None, model)),
         (3, "插件之間沒有循環，被依賴的具體類別不是可增可刪；同一模組的變化方式相同",
          check_plugins(analysis, config, target, use_record, by_no)),
         (4, "pair_owner 照依賴檢查的輸出；extra_relations 是標 [Ⓓ] 的灰色虛線，兩端都在主圖", check_config(config, analysis, model)),
-        (5, "紀錄的輪次連續、每輪結構完整、「產生」寫本輪資料夾、發現類型是本 skill 的代碼且和技術事實相符；設定檔放在本輪資料夾、資料夾名掛在看的那一版快照上，模組的 title 與 name 排得出檔名",
-         check_record(rounds, target, config, cfg_path, analysis, use_record, codes, base_version) + check_names(config, cfg_path, target, snapshot)
+        (5, "紀錄的輪次連續、受檢的一輪結構完整、「產生」寫本輪資料夾、沒通過的列有交代、「直接修」和主圖的 R# 一致；設定檔放在本輪資料夾、資料夾名掛在看的那一版快照上，模組的 title 與 name 排得出檔名",
+         check_record(rounds, target, config, cfg_path, use_record, base_version) + check_unfixed_rows(target)
+         + check_fixes(target, main_text, before_text) + check_names(config, cfg_path, target, snapshot)
          + check_requirements(target, parse_design_requirements(Path(args.ooa)) if args.ooa else None)),
         (6, "第 2 輪起範圍外的列才沿用：沿用的原列存在且通過，範圍內的類別重判", check_carried(rounds, target, changed)),
     ]

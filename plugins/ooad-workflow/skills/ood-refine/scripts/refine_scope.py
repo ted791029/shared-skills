@@ -2,11 +2,10 @@
 # requires-python = ">=3.10"
 # dependencies = []
 # ///
-"""列出 Ⓑ 本輪要診斷的元素：解析主圖 ood-<主題>.puml 的類別、屬性、操作、線與附註出處，
-範圍是和 --base 快照（這一步上一次做完時的最新一版）相比改過的元素（新增、宣告或附註或出處有變；刪掉的元素列在 removed，
-它所屬的類別或線兩端的類別列進範圍），加上送回的發現指到的 S#（--changed）與元素（--element）；
-再依線的 C# 標籤、類別的 «C# 角色» 與 Ⓒ 後半對照表的「領域元素」欄，把範圍內照 Form 畫的元素分開列出。
-沒有給 --base、--changed 與 --element 時，整張圖都是範圍（第 1 輪）。
+"""列出 Ⓑ 本輪要診斷的元素：解析主圖 ood-<主題>.puml 的類別、屬性、操作、線與附註出處。
+沒有給 --base 時整張圖都是範圍；增量時以 --base 傳入起點快照，範圍是和它相比改過的元素（新增、宣告或附註或出處有變；
+刪掉的元素列在 removed，它所屬的類別或線兩端的類別列進範圍）；再依線的 C# 標籤、類別的 «C# 角色» 與
+Ⓒ 後半對照表的「領域元素」欄，把範圍內照模式卡畫的元素分開列出（改它們時要留住 C# 的角色）。
 圖上有認不得的行，或各腳本（含 ood-architecture 的 gen_mermaid.py）讀法不一致的寫法（例如單行類別沒寫 { }）時，列出行號與改法並以 1 結束。"""
 
 import argparse
@@ -101,16 +100,6 @@ def label_tokens(label: str) -> list[str]:
     return TOKEN.findall(match.group(1)) if match else []
 
 
-def sentence_numbers(tokens: list[str]) -> set[int]:
-    numbers = set()
-    for token in tokens:
-        if match := RANGE.match(token):
-            numbers.update(range(int(match.group(1)), int(match.group(2)) + 1))
-        elif match := SENTENCE.match(token):
-            numbers.add(int(match.group(1)))
-    return numbers
-
-
 def member_name(declaration: str) -> tuple[str, str]:
     """回傳（種類, 名稱）：含括號的是操作，其餘是屬性。"""
     text = re.sub(r"^\{(abstract|static)\}\s*", "", declaration.strip())
@@ -141,7 +130,7 @@ def is_undirected(arrow: str) -> bool:
 def parse_blueprint(path: Path) -> dict:
     lines = path.read_text(encoding="utf-8").splitlines()
     model = {"classes": {}, "relations": [], "op_notes": {}, "class_notes": {}, "header": [], "unparsed": [], "name": ""}
-    current, note, i = None, None, 0
+    current, note = None, None
     for raw in lines:
         line = raw.strip()
         if line.startswith("@startuml"):
@@ -352,19 +341,6 @@ def is_form(element_id: str, info: dict, model: dict, mapping: dict | None) -> l
     return []
 
 
-LINE_TARGET = re.compile(r"^\s*(\w+)\s*(?:->|-)\s*(\w+)\s*$")   # A-B（建議，不含 shell 特殊符號）或舊寫法 A->B
-
-
-def requested(element_id: str, info: dict, targets: list[str]) -> bool:
-    for target in targets:
-        if match := LINE_TARGET.match(target):
-            if info["kind"] == "relation" and {info["src"], info["dst"]} == {match.group(1), match.group(2)}:
-                return True
-        elif element_id == target:
-            return True
-    return False
-
-
 def element_owner(info: dict) -> list[str]:
     """元素所屬的類別：成員是它的類別，線是兩端的類別。"""
     if info["kind"] == "relation":
@@ -387,20 +363,11 @@ def diff_snapshot(base: dict, model: dict) -> tuple[set[str], list[dict]]:
     return changed, removed
 
 
-def classify(model: dict, mapping: dict | None, changed: set[int] | None, targets: list[str],
-             changed_ids: set[str] | None = None) -> dict:
-    """changed：送回的發現指到的 S#；targets：送回的發現指到的元素；changed_ids：和快照相比改過的元素。三者都沒有時整張圖都是範圍。"""
-    index = element_index(model)
-    diagnose, form, requested_form = [], [], []
-    for element_id, info in index.items():
-        hit_changed = changed is not None and bool(sentence_numbers(info["sources"]) & changed)
-        hit_target = requested(element_id, info, targets)
-        hit_snapshot = changed_ids is not None and element_id in changed_ids
-        if changed is None and not targets and changed_ids is None:
-            in_scope = True
-        else:
-            in_scope = hit_changed or hit_target or hit_snapshot
-        if not in_scope:
+def classify(model: dict, mapping: dict | None, changed_ids: set[str] | None = None) -> dict:
+    """changed_ids：和起點快照相比改過的元素；None 時整張圖都是範圍。"""
+    diagnose, form = [], []
+    for element_id, info in element_index(model).items():
+        if changed_ids is not None and element_id not in changed_ids:
             continue
         cards = is_form(element_id, info, model, mapping)
         item = {"kind": info["kind"], "id": element_id, "sources": info["sources"]}
@@ -410,32 +377,14 @@ def classify(model: dict, mapping: dict | None, changed: set[int] | None, target
             item["hints"] = mapping["hints"][element_id]
         if cards:
             item["cards"] = cards
-            form.append(item)
-            if hit_target:
-                requested_form.append(element_id)
-        else:
-            diagnose.append(item)
-    return {"diagnose": diagnose, "form": form, "requested_form": requested_form}
-
-
-def parse_changed(text: str | None) -> set[int] | None:
-    if not text:
-        return None
-    tokens = [token.strip() for token in re.split(r"[,、\s]+", text) if token.strip()]
-    numbers = sentence_numbers(tokens)
-    if len(numbers) == 0:
-        raise ValueError(text)
-    return numbers
+        (form if cards else diagnose).append(item)
+    return {"diagnose": diagnose, "form": form}
 
 
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="列出 Ⓑ 本輪要診斷的元素，並把照 Form 畫的元素分開列出。")
+    parser = argparse.ArgumentParser(description="列出 Ⓑ 本輪要診斷的元素，並把照模式卡畫的元素分開列出。")
     parser.add_argument("diagram", help="主圖 ood-<主題>.puml")
-    parser.add_argument("--base", help="重跑時比對的快照：這一步上一次做完時的最新一版 ood-<主題>-history/主圖/v<n>-<步驟>-第<輪>輪.puml"
-                        "（上一次存了快照就是那一版，沒存就是上一次看的那一版）；第 1 輪不給")
-    parser.add_argument("--changed", help="送回的發現指到的 S#，以逗號分隔，例如 S3,S7")
-    parser.add_argument("--element", action="append", default=[], help="送回的發現指到的元素（例如 Ⓓ 指出的依賴）：類別、類別.成員，或 A-B 表示兩個類別之間的線"
-                        "（不含 > 等 shell 特殊符號；舊寫法 A->B 仍可用，但要加引號）；可重複")
+    parser.add_argument("--base", help="增量時的起點快照 ood-<主題>-history/主圖/v1-起點-第0輪.puml；不是增量時不給，整張圖都是範圍")
     parser.add_argument("--mapping", help="Ⓒ 後半的對照表 ood-<主題>-form.md；主圖有 C# 標記時必填")
     return parser.parse_args()
 
@@ -462,11 +411,6 @@ def main() -> int:
     if diagram.is_file() and "-history" in diagram.parent.as_posix():
         print(f"錯誤：{diagram} 是快照，不是主圖。第一個參數傳需求檔旁的 ood-<主題>.puml，快照用 --base 傳入。", file=sys.stderr)
         return 1
-    try:
-        changed = parse_changed(args.changed)
-    except ValueError:
-        print(f"錯誤：--changed 要寫 S#，例如 S3,S7；收到 {args.changed}。", file=sys.stderr)
-        return 1
     model = load_diagram(diagram, "主圖")
     if model is None:
         return 1
@@ -483,21 +427,18 @@ def main() -> int:
             print(f"錯誤：找不到對照表 {mapping_path}。請傳入 Ⓒ 後半的 ood-<主題>-form.md。", file=sys.stderr)
             return 1
         mapping = parse_mapping(mapping_path)
-    elif has_cards(model) and (changed is not None or args.element or changed_ids is not None):
-        print("錯誤：主圖有 C# 標記，但沒有給 --mapping。重跑時必須傳入 Ⓒ 後半的對照表，才分得出照 Form 畫的成員。", file=sys.stderr)
+    elif has_cards(model):
+        print("錯誤：主圖有 C# 標記，但沒有給 --mapping。傳入 Ⓒ 後半的對照表，才分得出照模式卡畫的成員。", file=sys.stderr)
         return 1
-    result = classify(model, mapping, changed, args.element, changed_ids)
-    whole = changed is None and not args.element and changed_ids is None
-    print(f"範圍內 {len(result['diagnose'])} 個要診斷、{len(result['form'])} 個照 Form 畫的元素"
-          + ("" if changed_ids is None else f"；和快照相比改過 {len(changed_ids)} 個、刪掉 {len(removed)} 個"), file=sys.stderr)
+    result = classify(model, mapping, changed_ids)
+    print(f"範圍內 {len(result['diagnose'])} 個要診斷、{len(result['form'])} 個照模式卡畫的元素"
+          + ("" if changed_ids is None else f"；和起點快照相比改過 {len(changed_ids)} 個、刪掉 {len(removed)} 個"), file=sys.stderr)
     output = {
         "diagram": str(diagram),
         "base": args.base,
-        "scope": "整張圖" if whole else "和快照相比改過的元素與送回的發現指到的 S#、元素",
+        "scope": "整張圖" if changed_ids is None else "和起點快照相比改過的元素",
         "snapshot_changed": sorted(changed_ids) if changed_ids is not None else [],
         "removed": removed,
-        "changed": sorted(changed) if changed else [],
-        "elements": args.element,
         **result,
     }
     print(json.dumps(output, ensure_ascii=False, indent=2))

@@ -31,7 +31,7 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import scan_targets as scan  # noqa: E402
+import parse_main as scan  # noqa: E402
 
 BASELINE = Path(__file__).resolve().parent.parent / "rules" / "baselines" / "關鍵句型.md"
 BACKTICK_RE = re.compile(r"`([^`]+)`")
@@ -381,7 +381,7 @@ def parse_args() -> argparse.Namespace:
                         help="這一輪看的那一版快照的版號 n（開始時 ood-<主題>-history/主圖/ 最新一版的 v<n>），寫進檔名開頭")
     parser.add_argument("--round", type=int, help="察覺紀錄的第幾輪，也寫進檔名；預設最後一輪")
     parser.add_argument("--resolved-round", type=int,
-                        help="需求要求標示已化解的 Force 時，上一輪的輪次；那一輪每組衝突各畫一張綠色的化解檢視")
+                        help="使用者要求標示已化解的 Force 時，上一輪的輪次；那一輪每組衝突各畫一張綠色的化解檢視")
     parser.add_argument("--baseline", help="關鍵句型基準；預設為本 skill 的 rules/baselines/關鍵句型.md")
     return parser.parse_args()
 
@@ -408,7 +408,7 @@ def main() -> int:
     if model["unparsed"]:
         for message in scan.unparsed_messages(model):
             print(f"錯誤：主圖 {main_path.name} 的{message}", file=sys.stderr)
-        print("主圖有讀不到的寫法，三支腳本都不會放行；請修正主圖（交回改它的步驟）後重跑。", file=sys.stderr)
+        print("主圖有讀不到的寫法，本 skill 的腳本都不會放行；請修正主圖（交回改它的步驟）後重跑。", file=sys.stderr)
         return 1
     out_dir = main_path.parent / f"ood-{topic}-history" / "局部圖"
     templates = load_templates(baseline)

@@ -4,10 +4,12 @@
 # ///
 """列出 Ⓓ 要檢查的依賴：解析主圖 ood-<主題>.puml 的類別、線與附註，列出每條線的依賴方向（誰依賴誰），
 以及行為附註裡提到別的類別、兩者之間還沒有線的依賴候選；給 --config 時，依架構設定檔的模組表另列跨模組的依賴、
-Level 0 依賴插件的發現類型（依賴判準 Rule 5：用到的一方照 Form 畫的 → Ⓓ-3；要建立具體類別 → Ⓓ-4；其餘 → Ⓓ-2）、
+Level 0 依賴插件的種類（kind，依賴判準 Rule 5：用到的一方照 Form 畫的 → form；要建立具體類別 → create；其餘 → use）、
 模組之間的循環、插件之間依賴的被依賴類別是不是具體類別，以及每組模組配對的依賴者（pair_owner）。
+判斷循環時，除了線，也看成員宣告裡的型別（屬性型別、操作的參數與回傳型別），例如抽象的操作回傳另一個模組的類別；
+這種只寫在型別上的依賴只用來找循環（造成循環的列在 module_cycle_types），不列進其他依賴清單與 pair_owner。
 依賴一律掃整張主圖（單向依賴要看全圖）；給 --base 時另列和那一版快照相比改過的類別（新增、刪除，或宣告、成員、線、附註有變），
-重做時只重判這些類別與上一輪沒解決的發現指到的類別（紀錄判準 Rule 1）。
+更新時只重判這些類別（紀錄判準 Rule 1）。
 照 Form 畫的元素依線的 C# 標籤、類別的 «C# 角色» 與 Ⓒ 後半對照表的「領域元素」欄判斷，解析方式與 ood-refine 的 refine_scope.py 相同（複製，不跨 skill 引用）。
 主圖有認不得的行，或各腳本（含本 skill 的 gen_mermaid.py）讀法不一致的寫法（例如單行類別沒寫 { }）時，列出行號與改法並以 1 結束。"""
 
@@ -356,18 +358,18 @@ def is_form(element_id: str, info: dict, model: dict, mapping: dict | None) -> l
 
 # ===== 以上與 refine_scope.py 相同 =====
 
-LEVEL0_FORM = "Ⓓ-3"
-LEVEL0_CREATE = "Ⓓ-4"
-LEVEL0_USE = "Ⓓ-2"
+LEVEL0_FORM = "form"
+LEVEL0_CREATE = "create"
+LEVEL0_USE = "use"
 CREATE_WORDS = ("建立", "<<create>>", "«create»")
 CONCRETE_KINDS = ("class",)
-# 檔名約定（ooad 版本判準 Rule 1、3）：主圖不帶版號；快照在 ood-<主題>-history/主圖/；Ⓓ 的產出在 ood-<主題>-history/局部圖/
+# 檔名約定（ooad 版本判準）：主圖不帶版號；快照在 ood-<主題>-history/主圖/；Ⓓ 的產出在 ood-<主題>-history/局部圖/
 MAIN_RE = re.compile(r"^ood-(.+)\.puml$")
 MAIN_VERSIONED = re.compile(r"^ood-.+-v\d+\.puml$")
-SNAPSHOT_RE = re.compile(r"^v(\d+)-(起點|OOA|B|C後)-第(\d+)輪\.puml$")
+SNAPSHOT_RE = re.compile(r"^v(\d+)-(起點|OOA|B|C後|D|修)-第(\d+)輪\.puml$")
 LOCAL_RE = re.compile(r"^v(\d+)-(C前|D)-第(\d+)輪-(.+)$")
 # 每一輪 Ⓓ 一個資料夾 局部圖/v<n>-D-第<輪>輪/：architecture.json、模組/總覽.mmd、模組/<Level 資料夾>/<模組 name>.mmd；
-# 發布到需求檔旁時 模組/ 照搬（gen_mermaid.py --publish、ooad 的 publish_modules.py、domain-design 的 sync_domain.py 同一套）
+# 發布到需求檔旁時 模組/ 照搬（gen_mermaid.py --publish、domain-design 的 sync_domain.py 同一套）
 ROUND_DIR_RE = re.compile(r"^v(\d+)-D-第(\d+)輪$")
 CONFIG_NAME = "architecture.json"
 MODULE_DIR = "模組"
@@ -512,6 +514,17 @@ def dependencies(model: dict, config: dict | None) -> list[dict]:
     return found
 
 
+def type_dependencies(model: dict) -> list[dict]:
+    """成員宣告的型別（屬性型別、操作的參數與回傳型別）提到的其他類別。"""
+    found = []
+    for client, cls in model["classes"].items():
+        for name, info in cls["members"].items():
+            types = info["decl"].split(name, 1)[-1]  # 去掉成員名稱，只看它後面的型別
+            found += [{"client": client, "supplier": other, "member": f"{client}.{name}", "decl": info["decl"]}
+                      for other in model["classes"] if other != client and word_in(other, types)]
+    return found
+
+
 def note_texts(model: dict) -> list[tuple[str, str, str]]:
     """回傳（類別, 操作或空字串, 附註內容）。"""
     texts = [(cls, op, text) for (cls, op), items in model["op_notes"].items() for text in items]
@@ -556,7 +569,7 @@ def form_cards_for(dep: dict, model: dict, mapping: dict | None) -> list[str]:
     return is_form(client, {"kind": "class", "sources": []}, model, mapping)
 
 
-def level0_finding_type(dep: dict, model: dict, mapping: dict | None) -> tuple[str, str, list[str]]:
+def level0_kind(dep: dict, model: dict, mapping: dict | None) -> tuple[str, str, list[str]]:
     cards = form_cards_for(dep, model, mapping)
     if cards:
         return LEVEL0_FORM, f"用到的一方是照 Form（{'、'.join(cards)}）畫的", cards
@@ -636,11 +649,20 @@ def analyze(model: dict, config: dict | None, mapping: dict | None) -> dict:
         if a in cores and b in cores:
             core_deps.append(row)
         elif a in cores:
-            code, reason, cards = level0_finding_type(dep, model, mapping)
-            level0_deps.append(dict(row, finding_type=code, reason=reason, cards=cards))
+            kind, reason, cards = level0_kind(dep, model, mapping)
+            level0_deps.append(dict(row, kind=kind, reason=reason, cards=cards))
         elif b not in cores:
             kind = model["classes"].get(dep["supplier"], {}).get("kind", "")
             plugin_deps.append(dict(row, supplier_kind=kind, supplier_concrete=kind in CONCRETE_KINDS))
+    type_deps = []
+    for dep in type_dependencies(model):
+        a, b = mod_of.get(dep["client"]), mod_of.get(dep["supplier"])
+        if a is None or b is None or a == b or (a in cores and b not in cores):
+            continue
+        type_deps.append({"client_module": a, "supplier_module": b, **dep})
+    cycles = module_cycles(edges | {(d["client_module"], d["supplier_module"]) for d in type_deps}, order)
+    cycle_types = [d for d in type_deps if (d["client_module"], d["supplier_module"]) not in edges
+                   and any({d["client_module"], d["supplier_module"]} <= set(cycle) for cycle in cycles)]
     for item in result["note_candidates"]:
         a, b = mod_of.get(item["client"]), mod_of.get(item["supplier"])
         item["client_module"], item["supplier_module"] = a, b
@@ -660,7 +682,8 @@ def analyze(model: dict, config: dict | None, mapping: dict | None) -> dict:
         "level0_to_plugin": level0_deps,
         "level0_to_level0": core_deps,
         "plugin_to_plugin": plugin_deps,
-        "module_cycles": module_cycles(edges, order),
+        "module_cycles": cycles,
+        "module_cycle_types": cycle_types,
         "pair_owner": {k: owner[k] for k in sorted(owner, key=lambda k: (order.index(k.split("_")[0]), order.index(k.split("_")[1])))},
     })
     return result
@@ -697,7 +720,7 @@ def load_inputs(main_path: str, config_path: str | None, mapping_path: str | Non
         raise InputError(f"錯誤：找不到主圖 {path}。請傳入需求檔旁的 ood-<主題>.puml 的路徑。")
     model = parse_blueprint(path)
     if model["errors"]:
-        raise InputError(f"錯誤：主圖 {path} 有各腳本讀法不一致的寫法，照下列改法修正後再執行（Ⓓ 不改主圖，寫成本步的發現交回產生它的步驟）：\n  "
+        raise InputError(f"錯誤：主圖 {path} 有各腳本讀法不一致的寫法，照下列改法修正後再執行（直接改主圖）：\n  "
                          + "\n  ".join(model["errors"]))
     config = None
     if config_path:
@@ -715,12 +738,12 @@ def load_inputs(main_path: str, config_path: str | None, mapping_path: str | Non
 
 
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="列出 Ⓓ 要檢查的依賴：線的依賴方向、附註裡的依賴候選；給 --config 時另列跨模組依賴、Level 0 依賴插件的發現類型與模組之間的循環；給 --base 時另列和那一版快照相比改過的類別。")
+    parser = argparse.ArgumentParser(description="列出 Ⓓ 要檢查的依賴：線的依賴方向、附註裡的依賴候選；給 --config 時另列跨模組依賴、Level 0 依賴插件的種類與模組之間的循環（含只寫在參數、回傳型別上的依賴）；給 --base 時另列和那一版快照相比改過的類別。")
     parser.add_argument("main", help="主圖 ood-<主題>.puml（需求檔旁）")
     parser.add_argument("--config", help="架構設定檔 ood-<主題>-history/局部圖/v<n>-D-第<輪>輪/architecture.json；給了才分模組列出跨模組的依賴")
     parser.add_argument("--mapping", help="Ⓒ 後半的對照表 ood-<主題>-form.md；判斷用到的一方是不是照 Form 畫的，主圖有 C# 標記時建議傳入")
-    parser.add_argument("--base", help="重做時給：Ⓓ 上一次看的那一版快照 ood-<主題>-history/主圖/v<k>-<步驟>-第<輪>輪.puml；"
-                                       "另列和它相比改過的類別（changed_since_base）。第 1 輪不給")
+    parser.add_argument("--base", help="更新時給：Ⓓ 上一次看的那一版快照（增量的第 1 輪是起點快照）ood-<主題>-history/主圖/v<k>-<步驟>-第<輪>輪.puml；"
+                                       "另列和它相比改過的類別（changed_since_base）。從需求文字開始的第 1 輪不給")
     return parser.parse_args()
 
 
@@ -741,16 +764,16 @@ def main() -> int:
         base_path = Path(args.base)
         if not base_path.is_file():
             print(f"錯誤：找不到 --base 快照 {base_path}。請傳入 Ⓓ 上一次看的那一版 ood-<主題>-history/主圖/v<k>-<步驟>-第<輪>輪.puml；"
-                  "第 1 輪不給 --base。", file=sys.stderr)
+                  "從需求文字開始的第 1 輪不給 --base。", file=sys.stderr)
             return 1
         if not SNAPSHOT_RE.match(base_path.name):
-            warnings.append(f"--base {base_path.name} 不是快照的檔名 v<n>-<起點|OOA|B|C後>-第<輪>輪.puml：確認傳的是 ood-<主題>-history/主圖/ 裡的那一版")
+            warnings.append(f"--base {base_path.name} 不是快照的檔名 v<n>-<起點|OOA|B|C後|D|修>-第<輪>輪.puml：確認傳的是 ood-<主題>-history/主圖/ 裡的那一版")
         changed = {"base": str(base_path), **changed_classes(model, parse_blueprint(base_path))}
         if not changed["classes"] and not changed["removed"]:
-            warnings.append("主圖和 --base 相同，沒有改過的類別：範圍只有上一輪沒解決的發現指到的類別，或依重做的原因定")
+            warnings.append("主圖和 --base 相同，沒有改過的類別：範圍依更新的原因定")
     result = analyze(model, config, mapping)
     if config and mapping is None and has_cards(model) and result["level0_to_plugin"]:
-        warnings.append("主圖有 C# 標記，但沒有給 --mapping：Level 0 依賴插件的發現類型只依線的標籤與類別的 «C#» 判斷，請傳入對照表再列一次")
+        warnings.append("主圖有 C# 標記，但沒有給 --mapping：Level 0 依賴插件的種類只依線的標籤與類別的 «C#» 判斷，請傳入對照表再列一次")
     for warning in warnings:
         print(warning, file=sys.stderr)
     summary = f"{len(result['classes'])} 個類別、{len(result['dependencies'])} 條依賴、{len(result['note_candidates'])} 個附註裡的依賴候選"

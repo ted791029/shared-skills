@@ -6,11 +6,10 @@
 每組衝突至少兩個 Force、每個候選都有結論、擴充性的出處是設計需求或增量擴充（有起點快照時）且衝突表寫出現在的設計做不到之處、
 色條的標籤不當成句型且用到一張卡就交代它的每一句、每組衝突一張衝突圖（使用者補充，2026-12-01）：衝突點附註連到存在的操作並被箭頭射到、
 Force 標籤和察覺表一致、同一個模式同色同側且有圖例、未化解用暖色且同一輪不重複、已化解用綠色、一則 Problem 便條、化解檢視射進主圖的 «C# 角色»、
-類別與成員照主圖、檔名與位置照看的那一版與輪次、語法正確（只做 -syntax，不量寬度）、掃描表第 1、4 列的目標與要重核的既有 Force 都有交代，被擋住的候選每列對到一個 Ⓒ前-2 且只問需求、不問擴充與否，
-預設的候選只收需求預設（擴充與否、超出原始規格不是預設，寫進沒有衝突的候選）並寫出 Q#、原文、預設、另一個答案會改什麼與回到哪一步，紀錄的輪次、節首（含補記）、小節、衝突編號與本步的發現，以及候選先分型再查卡：每列寫出型與看到什麼，Ⓑ 留給 Ⓒ 的每一列都分了型，第 1 輪試的卡都屬於選到的型，
+類別與成員照主圖、檔名與位置照看的那一版與輪次、語法正確（只做 -syntax，不量寬度）、被擋住的候選每列寫出 Q# 且只問需求、不問擴充與否，
+預設的候選只收需求預設（擴充與否、超出原始規格不是預設，寫進沒有衝突的候選）並寫出 Q#、原文、預設、另一個答案會改什麼與回到哪一步，紀錄的輪次、節首（含補記）、小節與衝突編號，以及候選先分型再查卡：每列寫出型與看到什麼，Ⓑ 留給 Ⓒ 的每一列都分了型，第 1 輪試的卡都屬於選到的型，
 以及每組衝突都有 Template Method 的結論：三句都列進同一組衝突，或照固定寫法寫一列為什麼填不出來。
-目標與重核清單依 scan_targets.py 的判定（--base 與 scan_targets.py 相同：這一步上一次做完時看的那一版快照）；
-主圖與衝突圖都以 scan_targets.py 的解析器讀取，主圖有讀不到的寫法時報錯結束。
+主圖與衝突圖都以 parse_main.py 的解析器讀取，主圖有讀不到的寫法時報錯結束。
 PlantUML 依序找 --plantuml-jar、環境變數 PLANTUML_JAR、PATH 上的 plantuml、VS Code／Cursor 擴充套件附的 plantuml.jar；
 都找不到時第 8 項標「未驗證」且不算通過；加 --allow-unverified 時仍標未驗證，但不阻擋通過。
 傳入舊的衝突圖檔名 ood-<主題>-v<n>-forces(-<k>).puml 時報錯並指出這一輪該有的 ood-<主題>-history/局部圖/v<n>-C前-第<輪>輪-衝突<k>.puml。"""
@@ -27,11 +26,11 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import scan_targets as scan  # noqa: E402
+import parse_main as scan  # noqa: E402
 
 BASELINE = Path(__file__).resolve().parent.parent / "rules" / "baselines" / "關鍵句型.md"
 FAMILIES = ("創建型", "行為型", "結構型")
-BULLETS = ["看的是", "候選來源", "被改動的句子", "產生"]
+BULLETS = ["看的是", "候選來源", "產生"]
 ADDENDUM = re.compile(r"^(Q\d+(?:\s*[、,，]\s*Q\d+)*)\s*回答後補（(\d{4}-\d{2}-\d{2})）$")
 BLOCKED = "被擋住的候選"
 PRESET = "預設的候選"
@@ -44,17 +43,13 @@ MULTI_ROLE_CARDS = {"Strategy", "State", "Observer", "Command", "Chain of Respon
                     "Abstract Factory", "Composite", "Decorator"}
 CONFLICT_REF = re.compile(r"^衝突 (\d+) 的")
 TABLE_HEADERS = {
-    "重核既有的 Force": ["既有的 Force 或候選", "出處含的被改動句子", "重核結果"],
     TYPING: ["候選", "型", "看到什麼"],
     "察覺表": ["衝突", "Force（照句型，〈〉為目前情境）", "定位", "分類", "出處"],
     "衝突表": ["衝突", "衝突點", "Problem", "解方（模式）"],
     "沒有衝突的候選": ["候選", "句型的哪個空格填不出來"],
     PRESET: ["Q#", "候選", "原文", "狀態", "預設", "另一個答案會改什麼", "回到哪一步"],
     BLOCKED: ["候選", "擋住的需求問題", "哪個空格"],
-    "本步的發現": ["發現", "發現類型"],
 }
-FINDING_TYPES = ("Ⓒ前-1", "Ⓒ前-2", "Ⓒ前-3", "分流-1", "分流-4", "分流-7")
-FLOW_WORDS = re.compile(r"下一步|Ⓒ 後半|ood-form|回 OOA|回 Ⓑ|回 Ⓒ|迴圈停止|接 Ⓓ|回報主流程|交給下一輪")
 NO_DIAGRAM = "沒有衝突，不畫衝突圖"
 RESOLUTION_VIEW = "化解檢視"
 UNDECIDED = re.compile(r"下不了結論|還不能判斷|無法判斷|待使用者|等使用者|等.{0,6}回答|被\s*`?Q\d+`?\s*擋住|待確認")
@@ -63,7 +58,7 @@ ALREADY_DONE = re.compile(r"已(?:經)?做到")
 SOURCE_TAG = re.compile(r"(?<![A-Za-z0-9])[SC]\d+")
 MODEL_QUESTION = re.compile(r"填不填得上|填得上嗎|能不能當成|可不可以當成|能否當成|算不算|成不成立|是否成立|要不要套|該不該套|能不能套")
 QUESTION_ID = re.compile(r"Q\d+")
-# ooad 的迴圈紀錄只接受這五種「回到哪一步」
+# ooad 的流程紀錄只接受這五種「回到哪一步」
 STEPS = ("OOA", "Ⓑ", "Ⓒ 前半", "Ⓒ 後半", "Ⓓ")
 # 提問判準 Rule 1：擴充與否（設計需求沒有指名）、要不要超出原始規格是設計的事（B 類），不是問題也不是預設：
 # 不擋住候選、不開 Q#，依察覺判準 Rule 9、14 寫進「沒有衝突的候選」並寫出理由（使用者補充，2026-12-02）
@@ -336,7 +331,7 @@ def named_cards(candidate: str, cards: dict) -> set[str]:
 
 def check_typing(round_, rows, cards, leftovers):
     """候選的分型（察覺判準 Rule 16、紀錄判準 Rule 4）：每列三欄都寫，型只寫三種家族；Ⓑ 留給 Ⓒ 的每一列都分了型；
-    只寫有找到的候選；第 1 輪試過的卡都屬於選到的型。第 2 輪起的卡多由掃描表指定，不比對卡與型。"""
+    只寫有找到的候選；第 1 輪試過的卡都屬於選到的型；之後只看指定的一處，不比對卡與型。"""
     problems = []
     if TYPING not in round_["h3"]:
         return [f"沒有「{TYPING}」：每個候選先分型，再只試那一型的卡（察覺判準 Rule 16）"]
@@ -456,11 +451,6 @@ def check_presets(round_, cards, rounds, known_ids):
     return problems
 
 
-def findings_of(round_: dict) -> list[tuple[str, str]]:
-    return [(row[0].strip() if row else "", row[1].strip().strip("`").strip() if len(row) > 1 else "")
-            for row in scan.table_rows(round_, "本步的發現")]
-
-
 def addendum_questions(round_: dict) -> set[str]:
     found = set()
     for text in round_.get("addenda", []):
@@ -469,9 +459,8 @@ def addendum_questions(round_: dict) -> set[str]:
 
 
 def check_blocked(round_, cards):
-    """被擋住的候選：每列寫出需求問題與哪個空格，對到一個 Ⓒ前-2；需求問題與 Ⓒ前-2 都不問模型判斷；補記回答過的 Q# 不再留著。"""
+    """被擋住的候選：每列寫出需求問題（附 Q#）與哪個空格；需求問題不問模型判斷；補記回答過的 Q# 不再留著。"""
     problems = []
-    blocked_findings = [f for f, kind in findings_of(round_) if kind == "Ⓒ前-2"]
     answered = addendum_questions(round_)
     for row in scan.table_rows(round_, BLOCKED):
         row = row + [""] * (3 - len(row))
@@ -491,22 +480,8 @@ def check_blocked(round_, cards):
         if ids & answered:
             problems.append(f"{BLOCKED}「{name}」的 {'、'.join(sorted(ids & answered))} 已在節首補記回答："
                             "補上結論（察覺表、衝突表或沒有衝突的候選）並刪掉這一列")
-        compact = re.sub(r"\s+", "", question)
-        if ids:
-            hit = any(ids & set(QUESTION_ID.findall(f)) for f in blocked_findings)
-        else:
-            hit = any(compact in re.sub(r"\s+", "", f) or name in f for f in blocked_findings)
-        if not hit:
-            problems.append(f"{BLOCKED}「{name}」沒有對到本步的發現裡的 `Ⓒ前-2`：每個被擋住的候選，發現欄寫出同一個需求問題"
-                            "（或它的 Q#），發現類型 `Ⓒ前-2`")
-    for finding in blocked_findings:
-        if word := DESIGN_MATTER.search(finding):
-            problems.append(f"`Ⓒ前-2` 的發現「{finding[:40]}…」在問擴充與否或要不要超出規格（「{word.group(0)}」）："
-                            f"這是設計的事，不問、不開 Q#，依察覺判準 Rule 9、14 寫進「{NO_CONFLICT}」，不寫 `Ⓒ前-2`")
-        elif word := MODEL_QUESTION.search(finding):
-            problems.append(f"`Ⓒ前-2` 的發現「{finding[:40]}…」問的是模型判斷（「{word.group(0)}」）：寫成需求問題")
-        elif not QUESTION_ID.search(finding) and not ("？" in finding or "?" in finding):
-            problems.append(f"`Ⓒ前-2` 的發現「{finding[:40]}…」要附上要問的需求問題（原文 S#、原文沒寫的、可選的答案），或寫出它的 Q#")
+        if not ids or not ("？" in question or "?" in question):
+            problems.append(f"{BLOCKED}「{name}」的問題要寫出它的 Q# 與要問的需求問題（原文 S#、原文沒寫的、可選的答案）")
     return problems
 
 
@@ -665,7 +640,7 @@ DIRECTIONS = ("down", "up", "left", "right")
 
 
 def parse_diagram(path: Path) -> dict:
-    """讀一張衝突圖：Force 標籤、衝突點附註、Problem 附註、箭頭、圖例；其餘交給 scan_targets 的解析器。"""
+    """讀一張衝突圖：Force 標籤、衝突點附註、Problem 附註、箭頭、圖例；其餘交給 parse_main 的解析器。"""
     lines = path.read_text(encoding="utf-8").splitlines()
     forces, points, problem_notes, legend = {}, {}, {}, []
     in_legend = False
@@ -1044,7 +1019,7 @@ def expected_diagrams(ctx: dict, table: dict, prior: dict, wants_view: bool) -> 
     return names
 
 
-# ===== 再看一次 =====
+# ===== 紀錄的結構 =====
 def spans(text: str) -> tuple[set[str], list[str]]:
     raw = [a or b for a, b in SPAN.findall(text)]
     idents = set()
@@ -1055,109 +1030,51 @@ def spans(text: str) -> tuple[set[str], list[str]]:
     return idents, raw
 
 
-def check_rescan(round_, rows, scanned, recheck):
-    problems = []
-    texts = [" ".join(r["raw"]) for r in rows] + [" ".join(r) for name in (NO_CONFLICT, PRESET, BLOCKED)
-                                                  for r in scan.table_rows(round_, name)]
-    parsed = [spans(t) for t in texts]
-    for target in scanned["row1"]:
-        if not any(target["operation"] in ids or set(target["classes"]) <= ids for ids, _ in parsed):
-            problems.append(f"掃描表第 1 列的目標 {target['id']}（{'、'.join(target['classes'])}，{'、'.join(target['cards'])}）沒有交代："
-                            f"在察覺表或「沒有衝突的候選」寫出 `{target['operation']}`")
-    for target in scanned["row4"]:
-        if not any(any(target["id"] in s for s in raw) or {target["class"], target["operation"]} <= ids for ids, raw in parsed):
-            problems.append(f"掃描表第 4 列的目標 {target['id']}（{'、'.join(target['cards'])}）沒有交代："
-                            f"在察覺表或「沒有衝突的候選」寫出 `{target['id']}`")
-    rechecked = scan.table_rows(round_, "重核既有的 Force")
-    for item in recheck:
-        if item["kind"] == "force":
-            pattern = re.compile(rf"衝突 {item['conflict']}(?!\d)")
-            row = next((r for r in rechecked if r and pattern.search(r[0])), None)
-        else:
-            row = next((r for r in rechecked if r and item["id"] in r[0]), None)
-        changed = "、".join(f"S{n}" for n in item["changed"])
-        if row is None:
-            problems.append(f"第 {item['round']} 輪的「{item['id']}」出處含被改動的 {changed}，重核表沒有它")
-        elif len(row) < 3 or not row[2].strip():
-            problems.append(f"重核表的「{row[0]}」沒有寫重核結果")
-    return problems
-
-
 def check_record(rounds, target, ctx, expected, table):
+    """較早各輪只核對輪次、版號與衝突編號接續；節首與小節只檢查受檢的那一輪（舊的節不改寫）。"""
     problems = []
     numbers = [r["number"] for r in rounds]
     if numbers != list(range(1, len(rounds) + 1)):
-        problems.append(f"紀錄的輪次要從第 1 輪連續往下，現在是 {'、'.join(map(str, numbers))}：舊的節不改寫，新的發現接續編號")
+        problems.append(f"紀錄的輪次要從第 1 輪連續往下，現在是 {'、'.join(map(str, numbers))}：舊的節不改寫，新的一輪接續編號")
     expected_next, previous_version = 1, 0
     for r in rounds:
         if r["number"] > target["number"]:
             break
         tag = f"第 {r['number']} 輪"
-        main_bullets = [b for b in r["bullets"] if b != "補記"]
-        if main_bullets != BULLETS or (r["addenda"] and r["bullets"][:len(BULLETS)] != BULLETS):
-            problems.append(f"{tag}的節首要依序寫 {'、'.join(BULLETS)}（補記寫在它們之後），"
-                            f"現在是 {'、'.join(r['bullets']) or '（沒有）'}")
-        if r.get("late_bullets"):
-            problems.append(f"{tag}的 {'、'.join(r['late_bullets'])} 寫在小節裡：節首的項目（含補記）寫在第一個小節之前")
-        for text in r["addenda"]:
-            if not ADDENDUM.match(text):
-                problems.append(f"{tag}的補記要寫成「- 補記：<Q#> 回答後補（YYYY-MM-DD）」，現在是「{text}」："
-                                "補記只限本輪被需求問題擋住的候選")
-        changed = r["values"].get("被改動的句子", "")
-        has_changed = changed != "無"
-        if r["number"] == 1 and has_changed:
-            problems.append("第 1 輪的「被改動的句子」寫「無」：還沒有既有的 Force 要重核")
-        if has_changed and not scan.changed_of(changed):
-            problems.append(f"{tag}的「被改動的句子」要寫 S#，或寫「無」，現在是「{changed}」")
-        # 較早各輪可能寫在有「候選的分型」之前：舊的節不改寫，沒有這一小節也放行
-        typed = [TYPING] if r["number"] == target["number"] or TYPING in r["h3"] else []
-        expected_h3 = (["重核既有的 Force"] if has_changed else []) + typed \
-            + ["察覺表", "衝突表", NO_CONFLICT, PRESET, BLOCKED, "本步的發現"]
-        if r["h3"] != expected_h3:
-            problems.append(f"{tag}的小節要依序是 {'、'.join(expected_h3)}，現在是 {'、'.join(r['h3'])}")
-        for name in r["h3"]:
-            rows = r["tables"].get(name, [])
-            if name in TABLE_HEADERS and (not rows or rows[0] != TABLE_HEADERS[name]):
-                problems.append(f"{tag}的「{name}」要保留表頭 | {' | '.join(TABLE_HEADERS[name])} |，沒有內容也不能省略")
         version = scan.SEEN_VERSION.search(r["values"].get("看的是", ""))
-        if not version:
-            problems.append(f"{tag}的「看的是」要寫看的那一版快照的版號，例如「v<n>」；第 2 輪起再寫「；比對 v<k>」")
-        else:
-            if int(version.group(1)) < previous_version:
-                problems.append(f"{tag}看的是 v{version.group(1)}，比前一輪的 v{previous_version} 舊：每一輪看開始時最新的一版快照")
-            if r["number"] == target["number"] - 1:
-                ctx["previous_seen"] = int(version.group(1))
-            previous_version = int(version.group(1))
+        if version and int(version.group(1)) < previous_version:
+            problems.append(f"{tag}看的是 v{version.group(1)}，比前一輪的 v{previous_version} 舊：每一輪看開始時最新的一版快照")
+        previous_version = int(version.group(1)) if version else previous_version
         conflicts = sorted({int(n) for n in conflicts_table(r)})
         if conflicts and conflicts != list(range(expected_next, expected_next + len(conflicts))):
             problems.append(f"{tag}的衝突編號要從 {expected_next} 接續往下，現在是 {'、'.join(map(str, conflicts))}")
         expected_next = max(conflicts + [expected_next - 1]) + 1
     values = target["values"]
     tag = f"第 {target['number']} 輪"
+    main_bullets = [b for b in target["bullets"] if b != "補記"]
+    if main_bullets != BULLETS or (target["addenda"] and target["bullets"][:len(BULLETS)] != BULLETS):
+        problems.append(f"{tag}的節首要依序寫 {'、'.join(BULLETS)}（補記寫在它們之後），"
+                        f"現在是 {'、'.join(target['bullets']) or '（沒有）'}")
+    if target.get("late_bullets"):
+        problems.append(f"{tag}的 {'、'.join(target['late_bullets'])} 寫在小節裡：節首的項目（含補記）寫在第一個小節之前")
+    for text in target["addenda"]:
+        if not ADDENDUM.match(text):
+            problems.append(f"{tag}的補記要寫成「- 補記：<Q#> 回答後補（YYYY-MM-DD）」，現在是「{text}」："
+                            "補記只限本輪被需求問題擋住的候選")
+    expected_h3 = [TYPING, "察覺表", "衝突表", NO_CONFLICT, PRESET, BLOCKED]
+    if target["h3"] != expected_h3:
+        problems.append(f"{tag}的小節要依序是 {'、'.join(expected_h3)}，現在是 {'、'.join(target['h3'])}")
+    for name in target["h3"]:
+        rows = target["tables"].get(name, [])
+        if name in TABLE_HEADERS and (not rows or rows[0] != TABLE_HEADERS[name]):
+            problems.append(f"{tag}的「{name}」要保留表頭 | {' | '.join(TABLE_HEADERS[name])} |，沒有內容也不能省略")
     seen = values.get("看的是", "")
     first = scan.SEEN_VERSION.search(seen)
     if not first or int(first.group(1)) != ctx["version"]:
-        problems.append(f"{tag}的「看的是」要先寫這一輪看的那一版 v{ctx['version']}")
-    if re.search(r"總版本|ood-[^`\s]*-v\d+\.puml", seen):
-        problems.append(f"{tag}的「看的是」寫了舊的總版本藍圖：只寫看的那一版快照的版號 v{ctx['version']}")
-    compared = re.search(r"比對\s*v(\d+)", seen)
-    if target["number"] >= 2:
-        if not compared:
-            problems.append(f"{tag}的「看的是」要在版號後寫「；比對 v<k>」（和 --base 相同，第 {target['number'] - 1} 輪看的那一版）")
-        else:
-            k = int(compared.group(1))
-            if ctx["base_version"] is not None and k != ctx["base_version"]:
-                problems.append(f"{tag}寫了比對 v{k}，--base 卻是 v{ctx['base_version']}：兩者要是同一版")
-            if ctx.get("previous_seen") is not None and k != ctx["previous_seen"]:
-                problems.append(f"{tag}寫了比對 v{k}，第 {target['number'] - 1} 輪看的是 v{ctx['previous_seen']}："
-                                "比對的是這一步上一次做完時看的那一版")
-    elif compared:
-        problems.append(f"{tag}是第 1 輪，沒有比對：拿掉「比對 v{compared.group(1)}」")
+        problems.append(f"{tag}的「看的是」要寫這一輪看的那一版 v{ctx['version']}")
     produced = values.get("產生", "")
     listed = "、".join(f"`{ctx['local_rel']}/{name}`" for name in expected)
     example = f"`{ctx['local_rel']}/v{ctx['version']}-C前-第{ctx['round']}輪-衝突<k>.puml`"
-    if re.search(r"-v\d+-forces(?:-\d+)?\.puml", produced):
-        problems.append(f"{tag}的「產生」寫了舊的衝突圖檔名：改寫成 {listed or example}")
     missing = [name for name in expected if name not in produced]
     if table:
         if NO_DIAGRAM in produced or missing:
@@ -1168,42 +1085,8 @@ def check_record(rounds, target, ctx, expected, table):
             problems.append(f"{tag}沒有衝突但畫了{RESOLUTION_VIEW}，「產生」要寫「{RESOLUTION_VIEW} {listed or example}"
                             "（沒有衝突）」，上一輪每組套用了 Form 的衝突一張")
     elif produced != NO_DIAGRAM:
-        problems.append(f"{tag}沒有衝突，「產生」要寫「{NO_DIAGRAM}」；需求要求標示已化解的 Force 時寫"
+        problems.append(f"{tag}沒有衝突，「產生」要寫「{NO_DIAGRAM}」；使用者要求標示已化解的 Force 時寫"
                         f"「{RESOLUTION_VIEW} {example}（沒有衝突）」")
-    findings = findings_of(target)
-    types = []
-    for finding, kind in findings:
-        types.append(kind)
-        if kind not in FINDING_TYPES:
-            problems.append(f"發現「{finding}」的發現類型「{kind}」不在代碼表上：只能寫 {'、'.join(FINDING_TYPES)} 其中一個代碼，"
-                            "不寫下一步或去處（代碼對到哪一步由 ooad 決定）")
-        if flow := FLOW_WORDS.search(finding):
-            problems.append(f"發現「{finding}」寫了流程字樣「{flow.group(0)}」：發現欄只寫發現了什麼，下一步由 ooad 決定")
-    blocked = scan.table_rows(target, BLOCKED)
-    answered = addendum_questions(target)
-    if not findings:
-        problems.append("「本步的發現」沒有任何一列：每個發現寫一列，發現類型寫代碼表的代碼")
-    elif table and "Ⓒ前-1" not in types:
-        problems.append("衝突表有衝突，本步的發現要有一列發現類型 `Ⓒ前-1`「衝突表有衝突」")
-    elif not table and "Ⓒ前-1" in types:
-        problems.append("衝突表沒有衝突，發現類型不能是 `Ⓒ前-1`")
-    if table and "Ⓒ前-3" in types:
-        problems.append("衝突表有衝突，發現類型不能是 `Ⓒ前-3`「候選全部沒有衝突」")
-    elif blocked and "Ⓒ前-3" in types:
-        problems.append(f"還有{BLOCKED}，發現類型不能是 `Ⓒ前-3`「候選全部沒有衝突」：被擋住的候選還沒有結論")
-    elif "Ⓒ前-3" in types and ("分流-4" in types or "分流-7" in types):
-        problems.append("有 `分流-4` 或 `分流-7` 的發現，發現類型不能再寫 `Ⓒ前-3`「候選全部沒有衝突」：那個候選還要回上游處理")
-    elif findings and not table and not blocked and "分流-4" not in types and "分流-7" not in types and "Ⓒ前-3" not in types \
-            and (answered or "Ⓒ前-2" not in types):
-        why = "補記後候選全部有了結論" if answered else "也沒有被擋住的候選或 `分流-4`、`分流-7` 的發現"
-        problems.append(f"衝突表沒有衝突，{why}：要有一列發現類型 `Ⓒ前-3`「候選全部沒有衝突」")
-    if "Ⓒ前-2" in types and not blocked and not answered:
-        problems.append(f"有 `Ⓒ前-2` 的發現，卻沒有{BLOCKED}也沒有補記：被需求問題擋住的候選寫進「{BLOCKED}」，"
-                        "回答後在節首補記")
-    blocked_findings = [f for f, kind in findings if kind == "Ⓒ前-2"]
-    for q in sorted(answered):
-        if not any(q in set(QUESTION_ID.findall(f)) for f in blocked_findings):
-            problems.append(f"節首補記了 {q} 的回答，本步的發現卻沒有寫到 {q} 的 `Ⓒ前-2`：保留當時提出的需求問題")
     return problems
 
 
@@ -1250,12 +1133,9 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("record", help="察覺紀錄 ood-<主題>-forces.md")
     parser.add_argument("--main", required=True, help="主圖：需求檔旁的 ood-<主題>.puml")
     parser.add_argument("--version", type=int, required=True, help="受檢那一輪看的那一版快照的版號 n")
-    parser.add_argument("--base", help="和 scan_targets.py 相同：這一步上一次做完時看的那一版快照 "
-                        "ood-<主題>-history/主圖/v<k>-<步驟>-第<輪>輪.puml；第 2 輪起必填，第 1 輪不給")
     parser.add_argument("--diagram", nargs="+", help="受檢那一輪的每張衝突圖 ood-<主題>-history/局部圖/v<n>-C前-第<輪>輪-衝突<k>.puml；"
                         "那一輪有衝突，或「產生」寫了化解檢視時必填，每組衝突一張")
     parser.add_argument("--round", type=int, help="要檢查紀錄的第幾輪；預設最後一輪")
-    parser.add_argument("--mapping", help="Ⓒ 後半的對照表 ood-<主題>-form.md；和 --base 相比主圖多了 C# 時必填")
     parser.add_argument("--refine-record", help="Ⓑ 的精煉紀錄 ood-<主題>-refine.md；有給時檢查「留給 Ⓒ 的清單」每一列都有結論")
     parser.add_argument("--ooa-record", help="OOA 紀錄；有給時檢查「設計需求 S#」都在 OOA 紀錄的設計需求裡")
     parser.add_argument("--plantuml-jar", help="plantuml.jar 或 plantuml 執行檔的路徑；未給時依序找環境變數 PLANTUML_JAR、PATH 上的 plantuml、"
@@ -1269,7 +1149,7 @@ def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     sys.stderr.reconfigure(encoding="utf-8")
     args = parse_args()
-    for label, value in (("察覺紀錄", args.record), ("主圖", args.main), ("對照表", args.mapping),
+    for label, value in (("察覺紀錄", args.record), ("主圖", args.main),
                          ("精煉紀錄", args.refine_record), ("OOA 紀錄", args.ooa_record),
                          *(("衝突圖", d) for d in (args.diagram or []))):
         if value and not Path(value).is_file():
@@ -1288,38 +1168,20 @@ def main() -> int:
     if base["unparsed"]:
         for message in scan.unparsed_messages(base):
             print(f"錯誤：主圖 {main_path.name} 的{message}", file=sys.stderr)
-        print("主圖有讀不到的寫法，三支腳本都不會放行；請修正主圖（交回改它的步驟）後重跑。", file=sys.stderr)
+        print("主圖有讀不到的寫法，本 skill 的腳本都不會放行；請修正主圖（交回改它的步驟）後重跑。", file=sys.stderr)
         return 1
     rounds = scan.parse_record(Path(args.record))
     target = next((r for r in rounds if r["number"] == args.round), None) if args.round else (rounds[-1] if rounds else None)
     if target is None:
         print(f"錯誤：察覺紀錄沒有{'第 ' + str(args.round) + ' 輪' if args.round else '任何「## 第 n 輪」的節'}。", file=sys.stderr)
         return 1
-    if target["number"] >= 2 and not args.base:
-        print(f"錯誤：受檢的是第 {target['number']} 輪，要以 --base 傳入第 {target['number'] - 1} 輪看的那一版快照"
-              "（和 scan_targets.py 的 --base 相同），才分得出本輪新增或修正的 C#。", file=sys.stderr)
-        return 1
-    snapshot, base_version, error = scan.load_base(args.base)
-    if error:
-        print(error, file=sys.stderr)
-        return 1
-    cards_new, card_sources, warnings = scan.new_cards(base, snapshot, base_version,
-                                                       Path(args.mapping) if args.mapping else None)
-    mapping, error, more = scan.load_mapping(args.mapping, set(card_sources["snapshot"]) if snapshot else set())
-    if error:
-        print(error, file=sys.stderr)
-        return 1
-    warnings += more
+    warnings = []
     local_rel = f"ood-{topic}-history/局部圖"
-    ctx = {"main": main_path, "version": args.version, "round": target["number"], "base_version": base_version,
+    ctx = {"main": main_path, "version": args.version, "round": target["number"],
            "local_dir": main_path.parent / f"ood-{topic}-history" / "局部圖", "local_rel": local_rel}
     table = conflicts_table(target)
     rows = force_rows(target)
     resolve_cards(rows, cards)
-    scanned = {"row1": scan.row1_targets(base, mapping, cards_new), "row4": scan.row4_targets(base, mapping, cards_new)}
-    changed_text = target["values"].get("被改動的句子", "無")
-    earlier = [r for r in rounds if r["number"] < target["number"]]
-    recheck = scan.recheck_targets(earlier, scan.changed_of(changed_text)) if changed_text != "無" else []
     leftovers = parse_leftovers(Path(args.refine_record), args.version) if args.refine_record else None
     design_reqs = parse_design_requirements(Path(args.ooa_record)) if args.ooa_record else None
     known_ids = set()
@@ -1360,7 +1222,7 @@ def main() -> int:
         (1, "Force 照關鍵句型逐字寫", check_verbatim(rows, cards)),
         (2, "每個 Force 有定位、分類、出處，分類與家族和句型所屬的卡一致", check_attributes(rows, cards)),
         (3, "每組衝突至少有兩個 Force", check_pairs(rows, table)),
-        (4, "每個候選都有結論（沒有衝突的候選每項一列、引出空格與原文；預設的候選只收需求預設、有 Q# 且欄位齊全；被擋住的候選對到 Ⓒ前-2，只問需求），解方只寫模式名稱",
+        (4, "每個候選都有結論（沒有衝突的候選每項一列、引出空格與原文；預設的候選只收需求預設、有 Q# 且欄位齊全；被擋住的候選寫出 Q#，只問需求），解方只寫模式名稱",
          check_conclusions(target, rows, table, cards, leftovers) + check_presets(target, cards, rounds, known_ids)
          + check_blocked(target, cards)),
         (5, "擴充性的出處是設計需求或增量擴充，衝突表寫出現在的設計為什麼做不到",
@@ -1372,11 +1234,10 @@ def main() -> int:
         (8, "衝突圖的檔名與位置、檔頭、類別與成員照主圖（結構上的衝突點畫整個類別），語法正確",
          None if not diagrams else [f"{d['path'].name}：{p}" for d in diagrams
                                     for p in check_format(d, base, ctx, plantuml)]),
-        (9, "掃描表第 1、4 列的目標與要重核的既有 Force 都有交代", check_rescan(target, rows, scanned, recheck)),
-        (10, "紀錄的輪次、節首、小節、衝突編號與本步的發現", check_record(rounds, target, ctx, expected, table)),
-        (11, "候選先分型再查卡：每列寫出型與看到什麼，第 1 輪試的卡都屬於選到的型",
+        (9, "紀錄的輪次、節首、小節與衝突編號", check_record(rounds, target, ctx, expected, table)),
+        (10, "候選先分型再查卡：每列寫出型與看到什麼，第 1 輪試的卡都屬於選到的型",
          check_typing(target, rows, cards, leftovers)),
-        (12, "每組衝突都有 Template Method 的結論：三句都列進同一組，或寫一列為什麼填不出來",
+        (11, "每組衝突都有 Template Method 的結論：三句都列進同一組，或寫一列為什麼填不出來",
          check_template_method(target, rows, table, cards)),
     ]
     result = []
@@ -1400,8 +1261,7 @@ def main() -> int:
     failed = [item for item in result if not item["ok"]]
     print(f"{len(result) - len(failed)}/{len(result)} 項通過", file=sys.stderr)
     print(json.dumps({"record": args.record, "round": target["number"], "main": args.main, "version": args.version,
-                      "base": args.base, "diagram": args.diagram,
-                      "new_cards": sorted(cards_new, key=lambda c: int(c[1:])), "checks": result, "warnings": warnings,
+                      "diagram": args.diagram, "checks": result, "warnings": warnings,
                       "unverified": unverified, "allow_unverified": args.allow_unverified},
                      ensure_ascii=False, indent=2))
     return 1 if failed else 0

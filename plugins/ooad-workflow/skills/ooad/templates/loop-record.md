@@ -1,40 +1,33 @@
-# {{topic_name}} 的 OOA＋OOD 迴圈紀錄
+# {{topic_name}} 的 OOA＋OOD 流程紀錄
 
 - 主題：{{topic_slug}}
 - 需求：{{requirement_file}}
+- 驗收：{{acceptance_path_or_none}}
 - 主圖：{{main_diagram_file}}
 - OOA：{{ooa_record_file}}
 - 狀態：{{loop_status}}
-<!-- loop_status 三種寫法：結束，最終版 v<n>／進行中，下一步：<步驟> 第 <n> 輪／等待使用者回答：Q<n>、Q<m>（知道答案後要接哪一輪時另加「；下一步：<步驟> 第 <n> 輪」） -->
+<!-- loop_status 三種寫法：結束，最終版 v<n>／進行中，做到 <步驟>／等待使用者回答：Q<n>、Q<m>；步驟是 OOA、Ⓑ、Ⓒ 前半、Ⓒ 後半、Ⓓ；沒有驗收情境時驗收寫「無」 -->
 
-## 版次表
+## 直接修
 
-| 版次 | 快照 | 由哪一步產生 | 上一版 | 改了什麼 | 紀錄在哪一節 |
-|---|---|---|---|---|---|
-<!-- 重複開始：每一版快照一列，依版號順序；v1 是 OOA 第 1 輪，上一版寫「無」；連結從 ood-{{topic_slug}}-reference/ 出發：快照連到 ../ood-{{topic_slug}}-history/主圖/，step_record_link 在 OOA 紀錄時是 ../ooa-{{topic_slug}}.md，同在 reference 的紀錄是檔名本身 -->
-| {{version}} | [{{snapshot_name}}](../ood-{{topic_slug}}-history/主圖/{{snapshot_name}}) | {{producing_step_round}} | {{previous_version}} | {{version_changes}} | [{{step_record_file}}]({{step_record_link}}) 第 {{step_round_number}} 輪 |
+| R# | 發現於 | 問題 | 怎麼修 | 依據 |
+|---|---|---|---|---|
+<!-- 重複開始：收尾檢查或設計完成後帶來的缺口，直接改主圖的每個改動一列，R# 接續主圖最大的號碼；Ⓒ 後半、Ⓓ 直接修的寫在它們自己的紀錄；發現於寫 收尾 或 驗收 -->
+| {{refactor_id}} | {{found_in}} | {{problem}} | {{fix}} | {{basis}} |
 <!-- 重複結束 -->
 
-## 掛在版次上的產出
+## 沒修好的問題
 
-| 版次 | 檔案 | 由哪一步產生 | 紀錄在哪一節 |
-|---|---|---|---|
-<!-- 重複開始：Ⓒ 前半每組衝突的衝突圖一列；Ⓓ 每輪一列，連到那一輪的資料夾，名稱與連結以 / 結尾；連結從 ood-{{topic_slug}}-reference/ 出發：連到 ../ood-{{topic_slug}}-history/局部圖/，紀錄與本檔同在 reference，寫檔名本身 -->
-| {{version}} | [{{attached_name}}](../ood-{{topic_slug}}-history/局部圖/{{attached_name}}) | {{producing_step_round}} | [{{step_record_file}}]({{step_record_file}}) 第 {{step_round_number}} 輪 |
-<!-- 重複結束 -->
-
-## 發現表
-
-| # | 發現於 | 看的是 | 發現 | 出處 | 出口 | 去處 | 處理於 |
-|---|---|---|---|---|---|---|---|
-<!-- 重複開始：每一步回來的每個發現一列，依發生順序，編號接續 -->
-| {{finding_number}} | {{found_in_step_round}} | {{looked_at}} | {{finding}} | {{finding_sources}} | {{exit_code}} | {{destination}} | {{handled_in}} |
+| 問題 | 在哪裡 | 試過什麼 |
+|---|---|---|
+<!-- 重複開始：每個沒修好、需求互相矛盾或未驗證而略過的項目一列 -->
+| {{unfixed_problem}} | {{location}} | {{tried}} |
 <!-- 重複結束 -->
 
 ## 預設表
 
 | Q# | 發現於 | 原文 | 狀態 | 預設 | 另一個答案會改什麼 | 回到哪一步 |
 |---|---|---|---|---|---|---|
-<!-- 重複開始：各步回報的每一筆需求預設一列（含被需求預設排除的 Force 候選；設計的事不記在這裡），依回報順序 -->
-| {{question_id}} | {{found_in_step_round}} | {{source_sentences}} | {{preset_status}} | {{preset_answer}} | {{other_answer_changes}} | {{return_step}} |
+<!-- 重複開始：每一筆需求預設一列（設計的事不記在這裡）；狀態寫 預設 或 已解決；已解決的「預設」寫答案與它的出處（使用者回答或驗收情境的編號），最後兩欄寫「—」 -->
+| {{question_id}} | {{found_in_step}} | {{source_sentences}} | {{preset_status}} | {{preset_answer}} | {{other_answer_changes}} | {{return_step}} |
 <!-- 重複結束 -->

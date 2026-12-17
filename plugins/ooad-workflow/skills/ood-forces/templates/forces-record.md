@@ -3,24 +3,13 @@
 <!-- 重複開始：每一輪一節 -->
 ## 第 {{round_number}} 輪
 
-- 看的是：{{seen_version_and_compared}}
+- 看的是：v{{seen_version_number}}
 - 候選來源：{{candidate_sources}}
-- 被改動的句子：{{changed_sentences}}
 - 產生：{{produced_diagram}}
 <!-- 重複開始：續接同一輪、補上被擋住的候選的結論時才有，每次補記一行 -->
 - 補記：{{answered_question_ids}} 回答後補（{{addendum_date}}）
 <!-- 重複結束 -->
 
-<!-- 重複開始：被改動的句子不是「無」的輪次才有這一小節 -->
-### 重核既有的 Force
-
-| 既有的 Force 或候選 | 出處含的被改動句子 | 重核結果 |
-|---|---|---|
-<!-- 重複開始：scan_targets.py 列在 recheck 的每一項一列 -->
-| {{existing_force_or_candidate}} | {{changed_sources}} | {{recheck_result}} |
-<!-- 重複結束 -->
-
-<!-- 重複結束 -->
 ### 候選的分型
 
 | 候選 | 型 | 看到什麼 |
@@ -67,14 +56,6 @@
 |---|---|---|
 <!-- 重複開始：每個被 A 類需求問題擋住、還下不了結論的候選一列 -->
 | {{blocked_candidate_with_cards}} | {{blocking_requirement_question}} | {{blocked_blank}} |
-<!-- 重複結束 -->
-
-### 本步的發現
-
-| 發現 | 發現類型 |
-|---|---|
-<!-- 重複開始：每個發現一列 -->
-| {{finding}} | {{finding_type}} |
 <!-- 重複結束 -->
 
 <!-- 重複結束 -->

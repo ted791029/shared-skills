@@ -4,7 +4,6 @@
 
 - 看的是：v2
 - 候選來源：Ⓑ 的「留給 Ⓒ 的清單」（`ood-ledger-refine.md` 第 1 輪）；設計需求 S21 指名的記帳後的反應；原文 S18 明寫不能修改的匯率服務
-- 被改動的句子：無
 - 產生：衝突圖 `ood-ledger-history/局部圖/v2-C前-第1輪-衝突1.puml`、`ood-ledger-history/局部圖/v2-C前-第1輪-衝突2.puml`、`ood-ledger-history/局部圖/v2-C前-第1輪-衝突3.puml`
 
 ### 候選的分型
@@ -59,60 +58,3 @@
 
 | 候選 | 擋住的需求問題 | 哪個空格 |
 |---|---|---|
-
-### 本步的發現
-
-| 發現 | 發現類型 |
-|---|---|
-| 衝突表有衝突（衝突 1–3） | Ⓒ前-1 |
-
-## 第 2 輪
-
-- 看的是：v3；比對 v2
-- 候選來源：掃描表；`scan_targets.py` 列出的 C1–C3 的目標（第 1 列 4 個、第 4 列 3 個）
-- 被改動的句子：無
-- 產生：沒有衝突，不畫衝突圖
-
-### 候選的分型
-
-| 候選 | 型 | 看到什麼 |
-|---|---|---|
-
-### 察覺表
-
-| 衝突 | Force（照句型，〈〉為目前情境） | 定位 | 分類 | 出處 |
-|---|---|---|---|---|
-
-### 衝突表
-
-| 衝突 | 衝突點 | Problem | 解方（模式） |
-|---|---|---|---|
-
-### 沒有衝突的候選
-
-沿用第 1 輪：每月筆數的上限（Strategy）、外幣換算（Adapter）
-
-| 候選 | 句型的哪個空格填不出來 |
-|---|---|
-| `TextFormat`、`HtmlFormat` 的 `writeEntry`（Template Method） | 「這多道行為之間有部分重複」：S16、S17 的每筆紀錄寫法整個不同，共有的標題與合計已經只寫在 `ExportFormat.write`（C1），現在的設計已做到 |
-| `ExpenseHandler`、`IncomeHandler`、`SplitHandler` 的 `matches`、`toEntry`（Template Method） | 「這多道行為之間有部分重複」：S7–S9 的認法與記下的紀錄都不同，交給下一個的那一段已經只寫在 `QuickAddHandler.handle`（C2），現在的設計已做到 |
-| `Balance`、`Budget`、`Streak` 的 `onEntryAdded`（Template Method） | 「這多道行為之間有部分重複」：S10–S12 是三件不同的事，同第 1 輪 |
-| `Ledger` 是否還認得具體的格式、寫法與反應（Strategy、Chain of Responsibility、Observer） | 「不必修改既有的〈Context〉」：`Ledger` 只認得抽象的 `ExportFormat`（C1）、`QuickAddHandler`（C2）與 `EntryObserver`（C3），現在的設計已做到 |
-| `ExpenseHandler.toEntry`、`IncomeHandler.toEntry`、`SplitHandler.toEntry` 建立 `Entry`（Factory Method） | 「在擴充〈產品〉的種類時，不必修改〈Context〉」：S3 只有一種紀錄，設計需求 S20 指名的是寫法，沒有指名紀錄的種類 |
-| `TextFormat`、`HtmlFormat` 由外部建立（Factory Method） | 「(1) 適當的時機才能創建它」「(2) 必須重複創建多份該介面的實作類別」：S13、S14 只說匯出時選一種格式，沒有要求依時機建立或重複建立 |
-
-### 預設的候選
-
-| Q# | 候選 | 原文 | 狀態 | 預設 | 另一個答案會改什麼 | 回到哪一步 |
-|---|---|---|---|---|---|---|
-
-### 被擋住的候選
-
-| 候選 | 擋住的需求問題 | 哪個空格 |
-|---|---|---|
-
-### 本步的發現
-
-| 發現 | 發現類型 |
-|---|---|
-| 候選全部沒有衝突（6 個候選都寫出填不出來的空格） | Ⓒ前-3 |
