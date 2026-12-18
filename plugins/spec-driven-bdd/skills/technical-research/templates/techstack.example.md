@@ -11,7 +11,7 @@
 | 執行環境 | Node.js | 22 LTS | 001/R-01 |
 | 程式語言 | JavaScript（ES Modules） | ES2022 | 001/R-01 |
 | 資料庫 | MySQL | 8.0 以上 | 001/R-01 |
-| 套件管理 | npm workspaces（`frontend`、`backend`、`e2e`） | 隨 Node 22 | 001/R-16 |
+| 套件管理 | npm workspaces（`apps/frontend`、`apps/backend`、`tests/e2e`） | 隨 Node 22 | 001/R-16 |
 
 ## 前端
 
@@ -62,9 +62,9 @@
 
 | Workspace | 相依類型 | 套件與版本 |
 |-----------|----------|------------|
-| `frontend` | dependencies | （無） |
-| `frontend` | devDependencies | `vite@^6.0.0` |
-| `backend` | dependencies | `mysql2@^3.11.0`、`busboy@^1.6.0`、`exifr@^7.1.3` |
-| `backend` | devDependencies | （無） |
+| `apps/frontend` | dependencies | （無） |
+| `apps/frontend` | devDependencies | `vite@^6.0.0` |
+| `apps/backend` | dependencies | `mysql2@^3.11.0`、`busboy@^1.6.0`、`exifr@^7.1.3` |
+| `apps/backend` | devDependencies | （無） |
 | `.` | devDependencies | `eslint@^9.0.0`、`prettier@^3.4.0` |
-| `e2e` | devDependencies | `@cucumber/cucumber@^11.0.0`、`playwright@^1.49.0`、`@axe-core/playwright@^4.10.0` |
+| `tests/e2e` | devDependencies | `@cucumber/cucumber@^11.0.0`、`playwright@^1.49.0`、`@axe-core/playwright@^4.10.0` |

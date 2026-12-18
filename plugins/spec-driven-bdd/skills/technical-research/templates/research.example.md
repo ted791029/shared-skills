@@ -145,7 +145,7 @@
 - **對應需求**：跨領域
 - **決策**：多頁式單一入口（`index.html`），搭配 hash 路由（`#/`、`#/albums/:id`）。各頁面以原生模組匯出 `render(container, params)`，
   元件以「回傳 DOM 元素的函式」實作。開發時，Vite（`vite@^6.0.0`）透過 proxy 將 `/api` 轉發到後端（`http://localhost:3000`）；
-  正式環境由後端提供 `frontend/dist` 的靜態檔案。
+  正式環境由後端提供 `apps/frontend/dist` 的靜態檔案。
 - **理由**：頁面只有兩個（主頁、相簿頁）加上燈箱，不需要框架；hash 路由不需要伺服器端設定。
 - **前端執行期相依**：**0 個**。
 - **考慮過的替代方案**：History API 路由需要後端設定 fallback；React／Vue 已被使用者排除。
@@ -165,9 +165,9 @@
 ## R-15 測試策略
 
 - **對應需求**：跨領域
-- **決策**：每個端點資料夾一層 BDD 測試，各層共用 `e2e` workspace 的 Cucumber 執行環境，並依下表分層。feature 與測試程式的接法如下：
-  - cucumber-js 沒有設定 `import` 時，會從 feature 所在目錄載入支援程式（已查閱 cucumber-js 的設定文件），因此 `e2e/cucumber.mjs` 為每個端點各設一個 profile：`paths` 指向 `../specs/truth/features/<端點資料夾>/**/*.feature`，`import` 指向 `e2e/steps/<端點資料夾>/**/*.js` 與 `e2e/support/**/*.js`。
-  - step definitions、測試支援程式（含 `e2e/support/drivers/` 的 Driver）與 `cucumber.mjs` 都放在 `e2e/`；feature 留在 `specs/truth/features/`，不複製到 `e2e/`。
+- **決策**：每個端點資料夾一層 BDD 測試，各層共用 `tests/e2e` workspace 的 Cucumber 執行環境，並依下表分層。feature 與測試程式的接法如下：
+  - cucumber-js 沒有設定 `import` 時，會從 feature 所在目錄載入支援程式（已查閱 cucumber-js 的設定文件），因此 `tests/e2e/cucumber.mjs` 為每個端點各設一個 profile：`paths` 指向 `../../specs/truth/features/<端點資料夾>/**/*.feature`，`import` 指向 `tests/e2e/steps/<端點資料夾>/**/*.js` 與 `tests/e2e/support/**/*.js`。
+  - step definitions、測試支援程式（含 `tests/e2e/support/drivers/` 的 Driver）與 `cucumber.mjs` 都放在 `tests/e2e/`；feature 留在 `specs/truth/features/`，不複製到 `tests/e2e/`。
 
 | 層級 | 工具 | 範圍 |
 |------|------|------|
@@ -187,10 +187,10 @@
 - **對應需求**：跨領域
 - **決策**：
   - 環境變數使用 Node 內建的 `--env-file=.env`（不使用 `dotenv`）。
-  - 資料庫遷移：`backend/src/db/migrations/*.sql`，依檔名順序執行，搭配約 30 行的自寫腳本，並以 `schema_migrations` 表記錄已執行的版本（不使用 ORM）。
+  - 資料庫遷移：`apps/backend/src/db/migrations/*.sql`，依檔名順序執行，搭配約 30 行的自寫腳本，並以 `schema_migrations` 表記錄已執行的版本（不使用 ORM）。
   - Lint／格式化：`eslint@^9.0.0`（flat config）＋ `prettier@^3.4.0`，在 repo 根目錄共用。
-  - 專案管理：npm workspaces（`frontend`、`backend`、`e2e`），由 npm 內建提供。
-  - 設計規範：`frontend/src/styles/tokens.css` 以 CSS 自訂屬性定義顏色、間距與字級；元件樣式只能引用這些代幣。
+  - 專案管理：npm workspaces（`apps/frontend`、`apps/backend`、`tests/e2e`），由 npm 內建提供。
+  - 設計規範：`apps/frontend/src/styles/tokens.css` 以 CSS 自訂屬性定義顏色、間距與字級；元件樣式只能引用這些代幣。
 - **理由**：能用 Node／npm 內建功能的部分一律不引入套件；ESLint 與 Prettier 是唯一的品質工具相依，在根目錄共用以避免各 workspace 設定不一致。
 
 ## R-17 匯入中斷時的資料一致性

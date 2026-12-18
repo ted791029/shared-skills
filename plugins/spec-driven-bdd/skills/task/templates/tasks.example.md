@@ -9,38 +9,39 @@ description: "照片相簿整理器的實作任務清單"
 
 ## Phase 1：Setup
 
-- [ ] T001 建立根目錄 `package.json`（npm workspaces：`frontend`、`backend`、`e2e`；devDependencies `eslint@^9.0.0`、`prettier@^3.4.0`；scripts `dev`、`lint`、`format`）、`eslint.config.js` 與 `.prettierrc`
+- [ ] T001 建立根目錄 `package.json`（npm workspaces：`apps/frontend`、`apps/backend`、`tests/e2e`；devDependencies `eslint@^9.0.0`、`prettier@^3.4.0`；scripts `dev`、`lint`、`format`）、`eslint.config.js` 與 `.prettierrc`
   - 📎 必讀：`techstack.md › 套件安裝清單 › 根目錄` — 根目錄的 devDependencies 與版本以此為準，不得增列清單以外的套件
-- [ ] T002 建立 `backend/package.json`（dependencies `mysql2@^3.11.0`、`busboy@^1.6.0`、`exifr@^7.1.3`；scripts `start`、`test`）
-  - 📎 必讀：`techstack.md › 套件安裝清單 › backend` — backend 的 dependencies 與版本以此為準，不得增列清單以外的套件
-- [ ] T003 建立 `frontend/package.json`（devDependencies `vite@^6.0.0`、`vitest@^3.0.0`、`jsdom@^25.0.0`；scripts `dev`、`build`、`test`）與 `frontend/vite.config.js`（`/api` proxy 到 `:3000`）
-  - 📎 必讀：`techstack.md › 套件安裝清單 › frontend` — frontend 的 devDependencies 與版本以此為準，不得增列清單以外的套件
-- [ ] T004 建立 `e2e/package.json`（devDependencies `@cucumber/cucumber@^11.0.0`、`playwright@^1.49.0`、`@axe-core/playwright@^4.10.0`；scripts `test`）
-  - 📎 必讀：`techstack.md › 套件安裝清單 › e2e` — e2e 的 devDependencies 與版本以此為準，不得增列清單以外的套件
+- [ ] T002 建立 `apps/backend/package.json`（dependencies `mysql2@^3.11.0`、`busboy@^1.6.0`、`exifr@^7.1.3`；scripts `start`、`test`）
+  - 📎 必讀：`techstack.md › 套件安裝清單 › apps/backend` — backend 的 dependencies 與版本以此為準，不得增列清單以外的套件
+- [ ] T003 建立 `apps/frontend/package.json`（devDependencies `vite@^6.0.0`、`vitest@^3.0.0`、`jsdom@^25.0.0`；scripts `dev`、`build`、`test`）與 `apps/frontend/vite.config.js`（`/api` proxy 到 `:3000`）
+  - 📎 必讀：`techstack.md › 套件安裝清單 › apps/frontend` — frontend 的 devDependencies 與版本以此為準，不得增列清單以外的套件
+- [ ] T004 建立 `tests/e2e/package.json`（devDependencies `@cucumber/cucumber@^11.0.0`、`playwright@^1.49.0`、`@axe-core/playwright@^4.10.0`；scripts `test`）
+  - 📎 必讀：`techstack.md › 套件安裝清單 › tests/e2e` — e2e 的 devDependencies 與版本以此為準，不得增列清單以外的套件
 
 ## Phase 2：Foundational
 
-- [ ] T005 實作 `backend/src/config.js`：讀取環境變數 `HOST`（預設 `127.0.0.1`）、`PORT`（預設 `3000`）、`DB_HOST`、`DB_PORT`、`DB_USER`、`DB_PASSWORD`、`DB_NAME`、`STORAGE_DIR`（預設 `backend/storage`），匯出凍結物件，並建立 `backend/.env.example`
+- [ ] T005 實作 `apps/backend/src/config.js`：讀取環境變數 `HOST`（預設 `127.0.0.1`）、`PORT`（預設 `3000`）、`DB_HOST`、`DB_PORT`、`DB_USER`、`DB_PASSWORD`、`DB_NAME`、`STORAGE_DIR`（預設 `apps/backend/storage`），匯出凍結物件，並建立 `apps/backend/.env.example`
   - NFR 約束：NFR-018
   - 📎 必讀：`research.md › R-16、R-18` — 環境變數載入方式與只監聽本機的決定以此為準
   - 📎 必讀：`spec.md › NFR-018` — 照片庫只能由使用者本人存取的要求以此為準
-- [ ] T006 實作 `backend/src/db/pool.js` 與 `backend/src/db/migrate.js`：依檔名順序執行 `backend/src/db/migrations/*.sql` 並記錄已執行的版本，建立空的 `backend/src/db/migrations/001_init.sql`
+- [ ] T006 實作 `apps/backend/src/db/pool.js` 與 `apps/backend/src/db/migrate.js`：依檔名順序執行 `apps/backend/src/db/migrations/*.sql` 並記錄已執行的版本，建立空的 `apps/backend/src/db/migrations/001_init.sql`
   - 📎 必讀：`research.md › R-16` — 遷移機制的做法以此為準
-- [ ] T007 實作 `backend/src/server.js`、`backend/src/app.js`、`backend/src/lib/router.js` 與 `backend/src/lib/http.js`：建立 http server、提供 `frontend/dist` 靜態檔，未知路由回 404 與繁中錯誤訊息的 JSON
+- [ ] T007 實作 `apps/backend/src/server.js`、`apps/backend/src/app.js`、`apps/backend/src/lib/router.js` 與 `apps/backend/src/lib/http.js`：建立 http server、提供 `apps/frontend/dist` 靜態檔，未知路由回 404 與繁中錯誤訊息的 JSON
   - NFR 約束：NFR-019
   - 📎 必讀：`research.md › R-02` — HTTP 伺服器與極簡路由器的做法以此為準
   - 📎 必讀：`spec.md › NFR-019` — 錯誤訊息須說明發生什麼事與如何處理的要求以此為準
-- [ ] T008 實作 `frontend/src/main.js`、`frontend/src/router.js`（hash 路由）與 `frontend/src/styles/tokens.css`、`frontend/src/styles/base.css`：建立頁面掛載點與設計代幣
+- [ ] T008 實作 `apps/frontend/src/main.js`、`apps/frontend/src/router.js`（hash 路由）與 `apps/frontend/src/styles/tokens.css`、`apps/frontend/src/styles/base.css`（依原型的全域樣式：字體堆疊、背景、焦點外框）：建立頁面掛載點、設計代幣與全域樣式
   - 📎 必讀：`research.md › R-13` — 前端架構與路由方式以此為準
   - 📎 必讀：`ui/ui-contract.md › 共用約定` — 設計代幣與共用版面以此為準
-- [ ] T009 建立 `e2e/cucumber.mjs` 收集 `specs/truth/features/frontend/*.feature` 與 `e2e/steps/`，`backend/tests/` 的執行設定收集 `specs/truth/features/backend/`、`database/`、`filesystem/`，並在測試 support 中提供資料庫重設與暫存 `STORAGE_DIR`
+  - 📎 必讀：`ui/prototype/index.html › <style>` — 全域樣式與字體以此為準
+- [ ] T009 建立 `tests/e2e/cucumber.mjs` 收集 `specs/truth/features/frontend/*.feature` 與 `tests/e2e/steps/`，`apps/backend/tests/` 的執行設定收集 `specs/truth/features/backend/`、`database/`、`filesystem/`，並在測試 support 中提供資料庫重設與暫存 `STORAGE_DIR`
   - 📎 必讀：`research.md › R-15` — 各端點的測試工具與執行方式以此為準
 
 ## Phase 3：database/匯入與分組.feature
 
 **驗收 AC**：無
 
-**預計修改**：`backend/src/db/migrations/001_init.sql`
+**預計修改**：`apps/backend/src/db/migrations/001_init.sql`
 
 **📎 必讀**：
 
@@ -54,7 +55,7 @@ description: "照片相簿整理器的實作任務清單"
 
 **驗收 AC**：無
 
-**預計修改**：`backend/src/services/fileStore.js`
+**預計修改**：`apps/backend/src/db/fileStore.js`
 
 **📎 必讀**：
 
@@ -71,7 +72,7 @@ description: "照片相簿整理器的實作任務清單"
 
 **NFR 約束**：NFR-015、NFR-017
 
-**預計修改**：`backend/src/routes/photos.js`、`albums.js`，`backend/src/services/importService.js`、`albumService.js`，`backend/src/repositories/albumRepository.js`、`photoRepository.js`，`backend/src/lib/sniff.js`、`takenDate.js`
+**預計修改**：`apps/backend/src/routes/photos.js`、`albums.js`，`apps/backend/src/domain/importService.js`、`albumService.js`，`apps/backend/src/db/albumRepository.js`、`photoRepository.js`，`apps/backend/src/lib/sniff.js`、`takenDate.js`
 
 **📎 必讀**：
 
@@ -92,7 +93,7 @@ description: "照片相簿整理器的實作任務清單"
 
 **NFR 約束**：NFR-001、NFR-014、NFR-019、NFR-021
 
-**預計修改**：`frontend/src/pages/homePage.js`，`frontend/src/components/importPanel.js`、`albumCard.js`、`toast.js`，`frontend/src/lib/uploadQueue.js`、`thumbnail.js`、`formatAlbumDate.js`，`frontend/src/api/client.js`
+**預計修改**：`apps/frontend/src/pages/homePage.js`，`apps/frontend/src/components/importPanel.js`、`albumCard.js`、`toast.js`，`apps/frontend/src/lib/uploadQueue.js`、`thumbnail.js`、`formatAlbumDate.js`，`apps/frontend/src/api/client.js`
 
 **📎 必讀**：
 
@@ -112,7 +113,7 @@ description: "照片相簿整理器的實作任務清單"
 
 **NFR 約束**：NFR-013
 
-**預計修改**：`backend/src/routes/photos.js`，`backend/src/services/photoService.js`，`backend/src/repositories/photoRepository.js`
+**預計修改**：`apps/backend/src/routes/photos.js`，`apps/backend/src/domain/photoService.js`，`apps/backend/src/db/photoRepository.js`
 
 **📎 必讀**：
 
@@ -131,7 +132,7 @@ description: "照片相簿整理器的實作任務清單"
 
 **NFR 約束**：NFR-014、NFR-021
 
-**預計修改**：`frontend/src/pages/albumPage.js`，`frontend/src/components/photoGrid.js`、`lightbox.js`，`frontend/src/lib/infiniteScroll.js`
+**預計修改**：`apps/frontend/src/pages/albumPage.js`，`apps/frontend/src/components/photoGrid.js`、`lightbox.js`，`apps/frontend/src/lib/infiniteScroll.js`
 
 **📎 必讀**：
 
@@ -149,7 +150,7 @@ description: "照片相簿整理器的實作任務清單"
 
 **驗收 AC**：無
 
-**預計修改**：`backend/src/db/migrations/001_init.sql`
+**預計修改**：`apps/backend/src/db/migrations/001_init.sql`
 
 **📎 必讀**：
 
@@ -165,7 +166,7 @@ description: "照片相簿整理器的實作任務清單"
 
 **NFR 約束**：NFR-013
 
-**預計修改**：`backend/src/routes/albums.js`，`backend/src/services/albumService.js`，`backend/src/repositories/albumRepository.js`、`settingsRepository.js`
+**預計修改**：`apps/backend/src/routes/albums.js`，`apps/backend/src/domain/albumService.js`，`apps/backend/src/db/albumRepository.js`、`settingsRepository.js`
 
 **📎 必讀**：
 
@@ -185,7 +186,7 @@ description: "照片相簿整理器的實作任務清單"
 
 **NFR 約束**：NFR-014、NFR-021、NFR-022
 
-**預計修改**：`frontend/src/pages/homePage.js`，`frontend/src/components/albumCard.js`，`frontend/src/lib/sortable.js`
+**預計修改**：`apps/frontend/src/pages/homePage.js`，`apps/frontend/src/components/albumCard.js`，`apps/frontend/src/lib/sortable.js`
 
 **📎 必讀**：
 
@@ -203,7 +204,7 @@ description: "照片相簿整理器的實作任務清單"
 
 **驗收 AC**：無
 
-**預計修改**：`backend/src/services/fileStore.js`
+**預計修改**：`apps/backend/src/db/fileStore.js`
 
 **📎 必讀**：
 
@@ -218,7 +219,7 @@ description: "照片相簿整理器的實作任務清單"
 
 **驗收 AC**：AC-08、AC-09
 
-**預計修改**：`backend/src/routes/photos.js`，`backend/src/services/photoService.js`，`backend/src/repositories/photoRepository.js`、`albumRepository.js`
+**預計修改**：`apps/backend/src/routes/photos.js`，`apps/backend/src/domain/photoService.js`，`apps/backend/src/db/photoRepository.js`、`albumRepository.js`
 
 **📎 必讀**：
 
@@ -236,7 +237,7 @@ description: "照片相簿整理器的實作任務清單"
 
 **NFR 約束**：NFR-014、NFR-019、NFR-021
 
-**預計修改**：`frontend/src/pages/albumPage.js`，`frontend/src/components/confirmDialog.js`、`photoGrid.js`、`lightbox.js`
+**預計修改**：`apps/frontend/src/pages/albumPage.js`，`apps/frontend/src/components/confirmDialog.js`、`photoGrid.js`、`lightbox.js`
 
 **📎 必讀**：
 
@@ -265,13 +266,13 @@ description: "照片相簿整理器的實作任務清單"
 - NFR-017、NFR-018：後端只監聽 `127.0.0.1` 且沒有任何外部呼叫，T005 與 Phase 5 已依約束實作
 - NFR-023：驗收情境已由各 feature 自動化驗證，效能目標由 T046 的量測腳本驗證
 
-- [ ] T046 建立 `backend/scripts/seed-large.js` 與 `backend/scripts/perf.js`，以 10,000 張照片量測相簿列表與開啟相簿的 p95，對照 SC-003 的門檻
+- [ ] T046 建立 `apps/backend/scripts/seed-large.js` 與 `apps/backend/scripts/perf.js`，以 10,000 張照片量測相簿列表與開啟相簿的 p95，對照 SC-003 的門檻
   - 📎 必讀：`spec.md › NFR-013、NFR-015` — 回應時間與照片庫容量的要求以此為準
   - 📎 必讀：`research.md › R-14` — 效能策略與量測方式以此為準
-- [ ] T047 [重構] 範疇：`specs/truth/features/backend/`：NFR-013：把 `backend/src/services/albumService.js` 的相簿列表改為一次取回照片數與封面的彙總查詢，消除每本相簿各查一次的 N+1
+- [ ] T047 [重構] 範疇：`specs/truth/features/backend/`：NFR-013：把 `apps/backend/src/domain/albumService.js` 的相簿列表改為一次取回照片數與封面的彙總查詢，消除每本相簿各查一次的 N+1
   - 📎 必讀：`spec.md › NFR-013` — 相簿列表回應時間的要求以此為準
   - 📎 必讀：`research.md › R-14` — 彙總查詢的效能策略以此為準
-- [ ] T048 [重構] 範疇：`specs/truth/features/frontend/`：NFR-006：把縮圖格線與相簿卡片的佔位框統一為固定長寬比，集中到 `frontend/src/styles/components.css`，讓縮圖陸續載入時版面不跳動；NFR-019、NFR-020：把各頁的錯誤、空狀態與載入訊息集中到共用的狀態呈現與 `frontend/src/components/toast.js`，移除頁面中各自拼接的訊息；NFR-021：把焦點指示與文字對比集中到 `frontend/src/styles/tokens.css` 的代幣，移除元件中各自定義的焦點樣式
+- [ ] T048 [重構] 範疇：`specs/truth/features/frontend/`：NFR-006：把縮圖格線與相簿卡片的佔位框統一為固定長寬比，集中到 `apps/frontend/src/styles/components.css`，讓縮圖陸續載入時版面不跳動；NFR-019、NFR-020：把各頁的錯誤、空狀態與載入訊息集中到共用的狀態呈現與 `apps/frontend/src/components/toast.js`，移除頁面中各自拼接的訊息；NFR-021：把焦點指示與文字對比集中到 `apps/frontend/src/styles/tokens.css` 的代幣，移除元件中各自定義的焦點樣式
   - 📎 必讀：`spec.md › NFR-006` — 載入過程不得跳動的要求以此為準
   - 📎 必讀：`research.md › R-14` — 佔位與載入策略以此為準
   - 📎 必讀：`spec.md › NFR-019、NFR-020` — 訊息一致與四種狀態呈現的要求以此為準
@@ -281,7 +282,7 @@ description: "照片相簿整理器的實作任務清單"
 ## Phase 18：Polish
 
 - [ ] T049 在根目錄執行 `npm run lint` 與 `npm run format`，修正全專案問題
-- [ ] T050 在 `frontend/` 執行 `npm run build`，修正建置錯誤並確認 `frontend/dist` 可由後端提供
+- [ ] T050 在 `apps/frontend/` 執行 `npm run build`，修正建置錯誤並確認 `apps/frontend/dist` 可由後端提供
 
 ## Phase 19：Verify
 
