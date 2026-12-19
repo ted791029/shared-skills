@@ -314,7 +314,7 @@ def check_section(section: dict, changes: dict[str, str], known_ids: set[str] | 
 
 def run_check(context: dict, owner: str | None) -> int:
     if context["changes"] is None:
-        raise Abort(f"{context['plan']} 不是進行中的 plan，已交付的 plan 唯讀，不核對異動紀錄。")
+        raise Abort(f"{context['plan']} 不是進行中的 plan，已結案的 plan 唯讀，不核對異動紀錄。")
     sections = select_sections(context, owner)
     owners = []
     for section in sections:

@@ -30,7 +30,7 @@ description: 使用者已有功能規格書（spec.md），要依指定的技術
 
 ### Phase 4 --- 更新技術堆疊
 
-1. READ 在這次的決策取代已交付 plan 的決策時，以舊編號搜尋 `specs/truth/` 中引用它的位置。
+1. READ 在這次的決策取代已結案 plan 的決策時，以舊編號搜尋 `specs/truth/` 中引用它的位置。
 2. DELEGATE 依 [truth-changes](../truth-changes/SKILL.md) 以 inventory 帶入這次的決策與舊編號的引用（依差異判斷時另帶入輸入差異），盤點這次對 `specs/truth/techstack.md` 的新增、修改與刪除。
 3. WRITE 依 [技術堆疊撰寫規範](rules/技術堆疊撰寫規範.md) 與憲法條款與 [techstack.md](templates/techstack.md) 與 [techstack.example.md](templates/techstack.example.md) 依盤點結果增修 `specs/truth/techstack.md`。
 4. DELEGATE 依 [dev-finding](../dev-finding/SKILL.md) 在研究、盤點或增修中發現規格沒寫的行為或既有 truth 與程式不一致，或其他 truth 擁有者的檔案引用了被取代的舊編號時，以 record 記錄。

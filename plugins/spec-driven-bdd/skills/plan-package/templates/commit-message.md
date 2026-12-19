@@ -1,4 +1,9 @@
+<!-- 重複開始：這個 plan 的第 1 次交付時寫一次，可無 -->
 deliver({{plan_folder_name}}): {{iteration_title}}
+<!-- 重複結束 -->
+<!-- 重複開始：這個 plan 的第 2 次以後的交付時寫一次，可無 -->
+deliver({{plan_folder_name}}#{{delivery_number}}): {{iteration_title}}
+<!-- 重複結束 -->
 
 需求
 <!-- 重複開始：每個使用者故事一行 -->

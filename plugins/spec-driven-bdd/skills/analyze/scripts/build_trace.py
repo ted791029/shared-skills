@@ -1076,7 +1076,7 @@ def main() -> int:
         print(f"錯誤：{error}", file=sys.stderr)
         return 1
     if context["changes"] is None:
-        print(f"錯誤：{context['plan']} 的狀態是「{context['status'] or '未知'}」，不是進行中的 plan；已交付的 plan 唯讀，不做分析。"
+        print(f"錯誤：{context['plan']} 的狀態是「{context['status'] or '未知'}」，不是進行中的 plan；已結案的 plan 唯讀，不做分析。"
               "請改為指定進行中的 plan，要開始新的迭代時以 /specify 開立新的 plan。", file=sys.stderr)
         return 1
     summary, problems = summarize(plan_dir)

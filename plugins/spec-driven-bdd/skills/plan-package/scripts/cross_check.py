@@ -549,7 +549,7 @@ def run(plan_arg: str, stage: str) -> dict:
     plan = trace.load_plan(plan_arg)
     plan_dir, truth_dir, data = plan["dir"], plan["truth_dir"], plan["data"]
     if data.get("status") != trace.IN_PROGRESS:
-        raise trace.Abort(f"{plan_dir.name} 不是進行中的 plan，已交付的 plan 唯讀，不做交叉檢查。")
+        raise trace.Abort(f"{plan_dir.name} 不是進行中的 plan，已結案的 plan 唯讀，不做交叉檢查。")
     base = str(data.get("base") or "")
     if not base:
         raise trace.Abort(f"{plan_dir.name} 的 .plan.json 沒有基準 commit（base）。請以 plan-package 重新開立 plan。")

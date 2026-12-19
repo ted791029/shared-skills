@@ -23,7 +23,7 @@
 ## R-{{decision_number}} {{decision_title}}
 
 - **對應需求**：{{requirement_refs}}
-<!-- 重複開始：取代已交付 plan 的決策時一行，沒有則省略 -->
+<!-- 重複開始：取代已結案 plan 的決策時一行，沒有則省略 -->
 - **取代**：{{replaced_decision}}
 <!-- 重複結束 -->
 - **決策**：{{decision}}

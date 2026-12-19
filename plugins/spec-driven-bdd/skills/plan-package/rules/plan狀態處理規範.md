@@ -61,39 +61,41 @@ open 的結果：拒絕
 無法開立新的 plan，請先處理進行中的 plan 004-ranking。
 ```
 
-## Rule 3 -- 已交付的 plan 不得修改
+## Rule 3 -- 已結案的 plan 不得修改
 
 **強度：MUST**
 
-目標是已交付的 plan 時，不得修改它資料夾中的任何檔案，也不得把它的狀態改回進行中。需要修正時回報以新的 plan 處理。以下 Example 皆對照此情境：
+只有已被後續 plan 取代、check 回報「已結案」的 plan 唯讀：不得修改它資料夾中的任何檔案，也不得把它的狀態改回進行中，要修正時回報改在最新的 plan 處理或開立新的 plan。最新的 plan 交付過仍是進行中的 plan，修 bug、改需求與技術調整都在它裡面進行並再次交付，不得以「已經交付過」為由要求開立新的 plan。以下 Example 皆對照此情境：
 
 ```text
-使用者：003-room-chat 的 spec.md 有個錯字，幫我改掉
-check 的結果：拒絕，003-room-chat 已交付
+specs/plans/：003-room-chat（已結案）、004-ranking（進行中，已交付 1 次）
+使用者：003-room-chat 的 spec.md 有個錯字；另外排行榜第 11 名以後沒有顯示
+check 的結果：003-room-chat 拒絕，已結案（已有後續的 plan 004-ranking）；004-ranking 通過，deliveries 為 1
 ```
 
 ### Good Example
 
-這個範例回報唯讀與處理方式後停止，沒有修改已交付的檔案。
+這個範例對已結案的 003 回報唯讀後不修改，交付過的 004 照常接手排行榜的問題。
 
 ```text
-003-room-chat 已交付，內容唯讀。要修正請以 /specify 開立新的 plan。
-（停止）
+003-room-chat 已結案，內容唯讀；它的需求若仍要修正，請在最新的 004-ranking 以 /clarify-over-specs 修改。
+排行榜第 11 名以後沒有顯示：004-ranking 是進行中的 plan（已交付 1 次），以 /dev-finding record 記錄後修正，完成後第 2 次交付。
 ```
 
 ### Bad Example
 
-這個範例以只是錯字為由直接修改，已交付的 spec.md 與當時 commit 的內容不再一致，之後無法得知 PM 當時核准的是哪個版本。
+這個範例直接修改已結案的 003，又因為 004 交付過就要求另開 plan；003 的 spec.md 與當時 commit 的內容不再一致，排行榜的修正也和它的功能拆到兩個 plan，追溯時要同時翻兩處。
 
 ```text
-只是錯字，不影響內容，直接修改 specs/plans/003-room-chat/spec.md。
+只是錯字，直接修改 specs/plans/003-room-chat/spec.md。
+004-ranking 已交付，排行榜的問題請以 /specify 開立 005 處理。
 ```
 
 ## Rule 4 -- 放棄只轉述還原步驟
 
 **強度：MUST**
 
-abandon 只把腳本輸出的還原步驟、將被捨棄的變更與提醒轉述給使用者，由使用者自行執行。不得執行其中任何指令，也不得刪除 plan 資料夾或修改 `.plan.json`。
+abandon 只把腳本輸出的還原步驟、將被捨棄的變更與提醒轉述給使用者，由使用者自行執行。交付過的 plan 只還原到上次交付的 commit、不刪 plan 資料夾；從沒交付過的 plan 會另列把前一個 plan 改回進行中的步驟，同樣要逐項轉述。不得執行其中任何指令，也不得刪除 plan 資料夾或修改 `.plan.json`。
 
 ### Good Example
 
@@ -119,7 +121,7 @@ abandon 只把腳本輸出的還原步驟、將被捨棄的變更與提醒轉述
 
 **強度：MUST**
 
-check 必須以 `--plan` 帶入呼叫者的目標 plan 資料夾名稱（Planner 是呼叫參數指定的 plan.md 所在的資料夾），呼叫者是相依表中的擁有者、而且是要開始執行它的 SOP 時另以 `--owner` 帶入它的 skill 名稱（帶 `--owner` 會記下開始時間，之後要以 record 結束）；只想查詢狀態或某個擁有者的輸入差異、不是要開始執行它的 SOP 時（例如使用者呼叫 /plan-package check 查看待補跑），必須另加 `--peek`，否則這個擁有者在 record 之前會一直列為待補跑；不是擁有者的 skill（例如 implement、analyze、planner-provisioning）不帶 `--owner`。不得省略 `--plan` 而依賴唯一進行中的 plan，否則呼叫者指定的已交付 plan 會被換成另一個進行中的 plan。以下 Example 皆對照此呼叫：
+check 必須以 `--plan` 帶入呼叫者的目標 plan 資料夾名稱（Planner 是呼叫參數指定的 plan.md 所在的資料夾），呼叫者是相依表中的擁有者、而且是要開始執行它的 SOP 時另以 `--owner` 帶入它的 skill 名稱（帶 `--owner` 會記下開始時間，之後要以 record 結束）；只想查詢狀態或某個擁有者的輸入差異、不是要開始執行它的 SOP 時（例如使用者呼叫 /plan-package check 查看待補跑），必須另加 `--peek`，否則這個擁有者在 record 之前會一直列為待補跑；不是擁有者的 skill（例如 implement、analyze、planner-provisioning）不帶 `--owner`。不得省略 `--plan` 而依賴唯一進行中的 plan，否則呼叫者指定的已結案 plan 會被換成另一個進行中的 plan。以下 Example 皆對照此呼叫：
 
 ```text
 api-plan 由 system-analysis 委派，呼叫參數指定 specs/plans/004-ranking/plan.md

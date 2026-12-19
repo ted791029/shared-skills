@@ -789,7 +789,7 @@ class Tracker:
         plan = load_plan(plan_arg)
         self.plan_dir, self.data, self.truth_dir = plan["dir"], plan["data"], plan["truth_dir"]
         if self.data.get("status") != IN_PROGRESS:
-            raise Abort(f"{self.plan_dir.name} 的狀態是「{self.data.get('status') or '未知'}」，只有進行中的 plan 有串接紀錄；已交付的 plan 唯讀。")
+            raise Abort(f"{self.plan_dir.name} 的狀態是「{self.data.get('status') or '未知'}」，只有進行中的 plan 有串接紀錄；已結案的 plan 唯讀。")
         self.kind = self.data.get("kind") or KIND_DEFAULT
         self.base = str(self.data.get("base") or "")
         self.deps = load_deps()

@@ -2,7 +2,7 @@
 # requires-python = ">=3.10"
 # dependencies = []
 # ///
-"""檢查 research.md：R 編號是否依出現順序遞增且不重複（刪除決策留下的空號不補、不重用）、每項決策「對應需求」的引用是否存在（spec.md 的 FR、NFR、SC 與使用者故事，acceptance 中標 @開發發現 的 AC，技術項.md 的技術項）、「取代」欄引用的已交付 plan 決策是否存在，以及殘留樣板內容，並列出 spec.md 中未被任何決策引用的需求。技術修正 plan（.plan.json 的 kind 為技術修正）沒有 spec.md，對應需求只接受技術項或「跨領域」。有問題時以 exit code 1 結束。"""
+"""檢查 research.md：R 編號是否依出現順序遞增且不重複（刪除決策留下的空號不補、不重用）、每項決策「對應需求」的引用是否存在（spec.md 的 FR、NFR、SC 與使用者故事，acceptance 中標 @開發發現 的 AC，技術項.md 的技術項）、「取代」欄引用的先前（已結案）plan 決策是否存在，以及殘留樣板內容，並列出 spec.md 中未被任何決策引用的需求。技術修正 plan（.plan.json 的 kind 為技術修正）沒有 spec.md，對應需求只接受技術項或「跨領域」。有問題時以 exit code 1 結束。"""
 
 import argparse
 import sys

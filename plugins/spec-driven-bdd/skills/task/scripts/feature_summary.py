@@ -73,8 +73,8 @@ BACKEND = "backend"
 FIXED_PHASES = ("Setup", "Foundational", RERUN, "移除", "技術項", "NFR 重構", "Polish", "Verify")
 BLOCK_KEYS = ("core", "defaults", "other")
 PREAMBLE_KEYS = ("header", "core", "defaults", "other")
-NOT_IN_PROGRESS = ("{plan} 不是進行中的 plan（狀態：{status}）：已交付的 plan 唯讀，也無法再由 git 的差異得知它這次異動的 Rule；"
-                   "要修改或補做時請開立新的 plan（有需求時以 /specify，只為技術修正時以 plan-package 的 open）。")
+NOT_IN_PROGRESS = ("{plan} 不是進行中的 plan（狀態：{status}）：已結案的 plan 唯讀，也無法再由 git 的差異得知它這次異動的 Rule；"
+                   "要修改或補做時請在最新的 plan 進行，或開立新的 plan（有需求時以 /specify，只為技術修正時以 plan-package 的 open）。")
 
 
 def problem(kind: str, message: str) -> dict:

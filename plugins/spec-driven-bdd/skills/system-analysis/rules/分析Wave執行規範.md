@@ -95,7 +95,7 @@ Planner 依憲法套用規範處理的衝突分兩種。照條款撰寫後 PM �
 ```text
 Wave 3 data-plan 回傳：改了；techstack.md「資料庫」列引用的 001/R-03 決定「主鍵使用自動遞增整數」，與 C-DATA-02 衝突 → 主鍵已改為 UUID，使用者看到的行為不變
 → 以 dev-finding 記成技術項：- 001/R-03 的主鍵使用自動遞增整數，與 C-DATA-02 衝突（data-plan；001 的 research.md R-03 與憲法 C-DATA-02；修正：technical-research）
-→ 記入「憲法衝突」：資料庫端 | 001 的 research.md R-03 | 主鍵使用自動遞增整數 | C-DATA-02 | 各表主鍵改為 UUID | 已記成技術項（修正：technical-research）；001 已交付，由 technical-research 在本 plan 新增決策取代 001/R-03
+→ 記入「憲法衝突」：資料庫端 | 001 的 research.md R-03 | 主鍵使用自動遞增整數 | C-DATA-02 | 各表主鍵改為 UUID | 已記成技術項（修正：technical-research）；001 已結案，由 technical-research 在本 plan 新增決策取代 001/R-03
 → 繼續下一個 Wave
 
 Wave 2 api-plan 回傳：不能改；AC-12「聊天室一次列出全部訊息」與 C-API-03「列表 API 必須分頁」衝突，無法在不違反 AC-12 的前提下化解

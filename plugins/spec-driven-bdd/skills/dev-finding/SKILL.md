@@ -1,6 +1,6 @@
 ---
 name: dev-finding
-description: 工作流中 /specify 之後的任何 skill 在開發過程發現規格、truth 或程式沒寫清楚、互相不一致或有缺陷，要留下紀錄，或使用者要在技術修正 plan 記下要修的技術問題，或要在拆任務前與交付前請使用者確認開發中發現的 AC，或呼叫 /dev-finding 時使用此 skill。問題的修正由出錯資料的擁有者負責，需求缺口的訪談交由 clarify，PM 提出的驗收案例交由 spec-by-example，需求的改寫交由 clarify-over-specs，truth 異動的紀錄與查詢交由 truth-changes，plan 的開立、記錄與交付交由 plan-package。
+description: 工作流中 /specify 之後的任何 skill 在開發過程發現規格、truth 或程式沒寫清楚、互相不一致或有缺陷，要留下紀錄，或使用者要在進行中的 plan 記下要修的 bug 或技術調整，或其他 skill 轉來使用者直接提出的修改，或要在拆任務前與交付前請使用者確認開發中發現的 AC，或呼叫 /dev-finding 時使用此 skill。問題的修正由出錯資料的擁有者負責，需求缺口的訪談交由 clarify，PM 提出的驗收案例交由 spec-by-example，需求的改寫交由 clarify-over-specs，truth 異動的紀錄與查詢交由 truth-changes，plan 的開立、記錄與交付交由 plan-package。
 ---
 
 ## SOP
@@ -17,11 +17,11 @@ description: 工作流中 /specify 之後的任何 skill 在開發過程發現�
 2. ASK 依 [串接規範](../plan-package/rules/串接規範.md) 在技術修正 plan 中每個發現都判定為 PM 看得到的行為時，以「不能改」回覆擋住它們的規則與需以有需求的 plan 處理，不記錄並停止。
 3. THINK 依 [修正擁有者規範](rules/修正擁有者規範.md) 判定每個發現應修正的擁有者、要修正的內容與交辦方式。
 4. WRITE 依 [開發發現 AC 規範](rules/開發發現AC規範.md) 與 [Gherkin 撰寫規範](../spec-by-example/rules/Gherkin撰寫規範.md) 與 [功能.feature](../spec-by-example/templates/功能.feature) 在需求 plan 中發現屬於 PM 看得到的行為時，於 `features/acceptance/` 新增標上 `@開發發現` 的 AC。
-5. WRITE 依 [技術項.md](templates/技術項.md) 與 [技術項.example.md](templates/技術項.example.md) 在發現屬於看不到的技術問題，或屬於直接修而應修正的擁有者不是呼叫者時，於 plan 的 `技術項.md`（不存在時依樣板建立）加一行並寫上應修正的擁有者。
+5. WRITE 依 [技術項.md](templates/技術項.md) 與 [技術項.example.md](templates/技術項.example.md) 在發現屬於看不到的技術問題、屬於直接修而應修正的擁有者不是呼叫者，或是使用者直接提出的直接修時，於 plan 的 `技術項.md`（不存在時依樣板建立）加一行並寫上應修正的擁有者。
 6. DELEGATE 依 [check_findings.py](scripts/check_findings.py) 與 [腳本執行規範](rules/script-執行規範.md) 在新增 AC 或技術項後檢查它們的寫法與修正的擁有者。
 7. WRITE 修正檢查發現的問題。
 8. DELEGATE 依 [plan-package](../plan-package/SKILL.md) 在新增了 AC 或技術項時以 record 記錄這次的結果是「改了」。
-9. WRITE 回覆呼叫者每個發現的分類結果、新增的 AC 編號、技術項或被違反的需求編號、應修正的擁有者、要修正的內容與交辦方式，技術修正 plan 中不能處理的發現另寫擋住它的規則與需以有需求的 plan 處理。
+9. WRITE 回覆呼叫者每個發現的分類結果、新增的 AC 編號、技術項或被違反的需求編號、應修正的擁有者、要修正的內容與交辦方式，使用者直接提出要新增或改變需求時寫出交給 clarify-over-specs，技術修正 plan 中不能處理的發現另寫擋住它的規則與需以有需求的 plan 處理。
 
 ### Phase 3 --- 列出並確認（review）
 

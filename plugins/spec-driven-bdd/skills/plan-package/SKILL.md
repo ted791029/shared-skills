@@ -1,6 +1,6 @@
 ---
 name: plan-package
-description: 工作流的 skill 要開立新的 plan package、確認目標是進行中的 plan 並取得待補跑、在跑完後記錄這次的結果、一次分流多個待補跑的擁有者、在實作完成後交付這次迭代，或使用者要放棄進行中的 plan，或呼叫 /plan-package 時使用此 skill。待補跑的補跑由使用者依序執行各擁有者，spec.md 的撰寫交由 specify，任務的拆解與執行交由 task 與 implement，truth 異動的紀錄與核對交由 truth-changes，開發發現的紀錄與確認交由 dev-finding，測試的執行交由 bdd。
+description: 工作流的 skill 要開立新的 plan package、確認目標是進行中的 plan 並取得待補跑、在跑完後記錄這次的結果、一次分流多個待補跑的擁有者、在實作完成或交付後又修改時交付進行中的 plan，或使用者要放棄進行中的 plan 尚未交付的修改，或呼叫 /plan-package 時使用此 skill。待補跑的補跑由使用者依序執行各擁有者，spec.md 的撰寫交由 specify，任務的拆解與執行交由 task 與 implement，truth 異動的紀錄與核對交由 truth-changes，開發發現的紀錄與確認交由 dev-finding，測試的執行交由 bdd。
 ---
 
 ## SOP
@@ -13,7 +13,7 @@ description: 工作流的 skill 要開立新的 plan package、確認目標是�
 
 ### Phase 2 --- 開立 plan（open）
 
-1. DELEGATE 依 [plan_state.py](scripts/plan_state.py) 與 [腳本執行規範](rules/script-執行規範.md) 以英文短名與種類開立新的 plan 資料夾與 `.plan.json`。
+1. DELEGATE 依 [plan_state.py](scripts/plan_state.py) 與 [腳本執行規範](rules/script-執行規範.md) 以英文短名與種類開立新的 plan 資料夾與 `.plan.json`，並把前一個 plan 標為已結案。
 2. ASK 依 [plan 狀態處理規範](rules/plan狀態處理規範.md) 在開立被拒絕時回報原因與下一步並停止。
 3. WRITE 依 [truth-changes.md](../truth-changes/templates/truth-changes.md) 在新的 plan 資料夾建立 `truth-changes.md`，開立結果列出的每個 truth owner 各一節只有表頭的表格。
 4. WRITE 依 [技術項.md](../dev-finding/templates/技術項.md) 在種類為技術修正時，於新的 plan 資料夾建立只有標題與說明、還沒有任何一行的 `技術項.md`。
@@ -48,5 +48,5 @@ description: 工作流的 skill 要開立新的 plan package、確認目標是�
 10. DELEGATE 依 [check_findings.py](../dev-finding/scripts/check_findings.py) 與 [腳本執行規範](rules/script-執行規範.md) 列出這個 plan 標 `@開發發現` 的 AC 與技術項。
 11. WRITE 依 [commit-message.md](templates/commit-message.md) 與 [commit-message.example.md](templates/commit-message.example.md) 撰寫交付的 commit 訊息。
 12. ASK 依 [交付規範](rules/交付規範.md) 列出將被 commit 的檔案、commit 訊息、交叉檢查的提醒與由分流判定的擁有者，詢問使用者是否交付。
-13. DELEGATE 依 [plan_state.py](scripts/plan_state.py) 與 [腳本執行規範](rules/script-執行規範.md) 在使用者同意時把 plan 標為已交付並建立單一 commit。
+13. DELEGATE 依 [plan_state.py](scripts/plan_state.py) 與 [腳本執行規範](rules/script-執行規範.md) 在使用者同意時記下這次的交付次數並建立一個 commit。
 14. WRITE 回報交付結果。

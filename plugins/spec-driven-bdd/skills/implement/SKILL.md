@@ -8,10 +8,11 @@ description: 使用者已有任務清單（tasks.md），要依任務把功能�
 ### Phase 1 --- 讀取輸入
 
 1. READ 讀取使用者輸入的範圍篩選。
-2. DELEGATE 依 [plan-package](../plan-package/SKILL.md) 以 check 帶入目標 plan 確認目標是進行中的 plan，被拒絕，或列出待補跑的擁有者時停止（tasks.md 可能已經過時，請使用者先依待補跑依序補跑）。
-3. DELEGATE 依 [tasks_state.py](scripts/tasks_state.py) 與 [腳本執行規範](rules/script-執行規範.md) 解析這個 plan 的 tasks.md 的任務狀態、Phase 標頭、階段任務的範疇與必讀錨點檔案是否存在。
-4. THINK 依 [輸入完整性規範](rules/輸入完整性規範.md) 確認輸入完整，並界定範圍內要執行的任務。
-5. ASK 有輸入缺漏或範圍內任務之前有未完成的範圍外任務時列出缺漏，並請使用者先處理。
+2. DELEGATE 依 [dev-finding](../dev-finding/SKILL.md) 在使用者這次直接提出修改、還沒有記錄成開發發現的 AC 或技術項時，以 record 記錄並取得分類與應修正的擁有者。
+3. DELEGATE 依 [plan-package](../plan-package/SKILL.md) 以 check 帶入目標 plan 確認目標是進行中的 plan，被拒絕，或列出待補跑的擁有者時停止（tasks.md 可能已經過時，請使用者先依待補跑依序補跑）。
+4. DELEGATE 依 [tasks_state.py](scripts/tasks_state.py) 與 [腳本執行規範](rules/script-執行規範.md) 解析這個 plan 的 tasks.md 的任務狀態、Phase 標頭、階段任務的範疇與必讀錨點檔案是否存在。
+5. THINK 依 [輸入完整性規範](rules/輸入完整性規範.md) 確認輸入完整，並界定範圍內要執行的任務。
+6. ASK 有輸入缺漏或範圍內任務之前有未完成的範圍外任務時列出缺漏，並請使用者先處理。
 
 ### Phase 2 --- 準備專案
 
