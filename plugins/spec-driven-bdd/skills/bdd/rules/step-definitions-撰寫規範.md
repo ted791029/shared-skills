@@ -360,33 +360,36 @@ backend/dsl.md：系統處於 "雙方已加入" → 建立房間、兩人加入�
 處理：直接修改既有分支加上技能次數 → 既有 feature 的 42 個 Example 行為被改
 ```
 
-## Rule 13 -- Driver 的等待與動作必須明確指定逾時
+## Rule 13 -- 設定的預設逾時管不到的等待必須明確指定逾時
 
 **強度：MUST**
 
-Driver 中所有等待與動作（Playwright 的 `click`、`fill`、`waitFor`、`expect(...).toBeVisible()`、`waitForResponse`、`waitForURL`，以及 HTTP 請求）必須明確指定逾時（例如 8 秒），不得依賴測試設定的預設值：`playwright.config.js` 沒有設定 `actionTimeout`，缺元素時單一動作會等到整個測試的 `timeout`（300 秒），紅燈時每個 Example 都要等 5 分鐘。逾時的值寫成 Driver 內的具名常數。
+測試設定為單一動作設的預設逾時（範疇與執行規範 Rule 3 的就緒標準）已涵蓋的動作，沿用設定值即可。Driver 中設定的預設逾時管不到的等待，必須明確指定逾時，不得讓它等到整個測試逾時才失敗：例如 Playwright 的導覽（`goto`、`waitForURL` 由 `navigationTimeout` 管，預設不限時）、HTTP 請求，以及自行撰寫的輪詢迴圈。需要和設定值不同的等待時間時也明確指定。明確指定的值寫成 Driver 內的具名常數。
 
 ### Good Example
 
-這個範例的 Driver 對每個等待與動作都明確帶 8 秒逾時，缺元素的紅燈 8 秒內就失敗。
+這個範例的測試設定 `use.actionTimeout` 為 8 秒，`fill`、`click` 沿用設定值；導覽與輪詢不受它管，各自帶具名常數的逾時，缺元素或頁面沒跳轉時 8 秒內就失敗。
 
 ```js
-const ACTION_TIMEOUT = 8_000;
+const NAVIGATION_TIMEOUT = 8_000;
+const POLL_TIMEOUT = 8_000;
 async submitNewAnswer(answer) {
-  await this.page.locator('#answer-input').fill(answer, { timeout: ACTION_TIMEOUT });
-  await this.page.getByRole('button', { name: '改答案' }).click({ timeout: ACTION_TIMEOUT });
-  await expect(this.page.locator('#my-answer')).toHaveText(answer, { timeout: ACTION_TIMEOUT });
+  await this.page.locator('#answer-input').fill(answer);
+  await this.page.getByRole('button', { name: '改答案' }).click();
+  await this.page.waitForURL('**/rooms/*/history', { timeout: NAVIGATION_TIMEOUT });
+  await expect.poll(() => this.api.myAnswer(), { timeout: POLL_TIMEOUT }).toBe(answer);
 }
 ```
 
 ### Bad Example
 
-這個範例沒有指定逾時，`#answer-input` 尚未實作時 `fill` 等到測試的 300 秒逾時，一個紅燈 Example 就要 5 分鐘，整個端點資料夾的基準跑不完。
+這個範例以為設定的 `actionTimeout` 管得到所有等待，`waitForURL` 與自行撰寫的輪詢都沒帶逾時；改答案後頁面尚未跳轉時，`waitForURL` 等到測試的 300 秒逾時，一個紅燈 Example 就要 5 分鐘。
 
 ```js
 async submitNewAnswer(answer) {
-  await this.page.locator('#answer-input').fill(answer);
   await this.page.getByRole('button', { name: '改答案' }).click();
+  await this.page.waitForURL('**/rooms/*/history');
+  while ((await this.api.myAnswer()) !== answer) await this.page.waitForTimeout(200);
 }
 ```
 
