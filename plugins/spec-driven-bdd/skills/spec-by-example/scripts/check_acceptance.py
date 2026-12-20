@@ -212,7 +212,7 @@ def cited_numbers(plan_dir: Path) -> list[int]:
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="檢查 plan 資料夾 features/acceptance/ 底下驗收 feature 的 AC 編號、PM 提出的 Example 數、澄清標籤（合計至多 10 個）、涵蓋的需求編號、起點句與 Background（0 或 1 個；沒有時每個 Example 第一句必須是起點句，全部相同時提示應抽成 Background），並輸出新增 AC 應使用的下一個編號與沒有被任何 AC 涵蓋的使用者故事、FR、NFR（uncovered）。")
-    parser.add_argument("plan_dir", help="plan 資料夾，內含 spec.md 與 features/acceptance/，例如 specs/plans/004-ranking")
+    parser.add_argument("plan_dir", help="plan 資料夾，內含 spec.md 與 features/acceptance/，例如 specs/plans/20261212-093000-ranking")
     parser.add_argument("--clarified", action="store_true",
                         help="澄清並把答案改進 feature 之後使用：不得殘留任何 [NEED CLARIFICATION]（下游的 dsl-refine 不接受殘留的澄清標籤）")
     return parser.parse_args()
@@ -226,7 +226,7 @@ def main() -> int:
     spec_path = plan_dir / "spec.md"
     acceptance = plan_dir / "features" / "acceptance"
     if not spec_path.is_file():
-        print(f"錯誤：找不到 {spec_path}。請傳入含 spec.md 的 plan 資料夾，例如 specs/plans/004-ranking", file=sys.stderr)
+        print(f"錯誤：找不到 {spec_path}。請傳入含 spec.md 的 plan 資料夾，例如 specs/plans/20261212-093000-ranking", file=sys.stderr)
         return 1
     feature_paths = sorted(acceptance.glob("*.feature")) if acceptance.is_dir() else []
     if not feature_paths:

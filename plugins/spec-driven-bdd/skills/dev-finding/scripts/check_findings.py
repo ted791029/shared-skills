@@ -240,7 +240,7 @@ def cited_numbers(plan_dir: Path) -> list[int]:
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="列出 plan 中標 @開發發現 的驗收案例（含 review 的確認狀態）與技術項（含修正的擁有者），並檢查它們的寫法；--confirm 記下 review 中使用者保留或改寫後的 AC。")
-    parser.add_argument("plan_dir", help="plan 資料夾，例如 specs/plans/004-ranking")
+    parser.add_argument("plan_dir", help="plan 資料夾，例如 specs/plans/20261212-093000-ranking")
     parser.add_argument("--confirm", action="append", default=[], metavar="AC-xx[=取代的編號,…]",
                         help=f"review 後使用：把使用者保留或改寫後的 AC 連同目前的內容摘要記進 {RECORD_FILE}；保留並取代時在等號後寫被取代的 AC、FR、NFR 或 SC 編號，例如 AC-08=AC-02,FR-005；可重複。寫法有問題時不寫入")
     return parser.parse_args()
@@ -248,7 +248,7 @@ def parse_args() -> argparse.Namespace:
 
 def run(plan_dir: Path, confirm: list[str]) -> int:
     if not plan_dir.is_dir():
-        raise Abort(f"找不到資料夾 {plan_dir}。請傳入 plan 資料夾，例如 specs/plans/004-ranking")
+        raise Abort(f"找不到資料夾 {plan_dir}。請傳入 plan 資料夾，例如 specs/plans/20261212-093000-ranking")
     acceptance = plan_dir.joinpath(*ACCEPTANCE_PARTS)
     examples, problems = [], []
     if acceptance.is_dir():

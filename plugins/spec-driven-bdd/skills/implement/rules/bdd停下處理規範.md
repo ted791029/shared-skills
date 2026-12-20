@@ -153,7 +153,7 @@ bdd 停下：其他端點尚未實作；frontend/改答案.feature 的 Given 系
 這個範例對類別是 dsl.md 句子撞句的回歸也重試 green，這類問題 green 無法解決，只是多花 16 分鐘 verify 又停下；重試仍失敗後還再重試第二輪，沒有上限。
 
 ```text
-/bdd verify 停下：類別：feature、dsl.md 或用語表有問題（與 001 撞句），建議交由 dsl-refine
+/bdd verify 停下：類別：feature、dsl.md 或用語表有問題（與 20261022-101500 撞句），建議交由 dsl-refine
 處理：/bdd green …改答案.feature:45 → /bdd verify → 仍有回歸 → /bdd green → /bdd verify → …
 ```
 

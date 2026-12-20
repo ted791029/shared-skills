@@ -1,6 +1,6 @@
 # 功能規格：照片相簿整理器
 
-**Plan**：`001-photo-album-organizer`
+**Plan**：`20261022-101500-photo-album-organizer`
 
 **建立日期**：2026-10-21
 

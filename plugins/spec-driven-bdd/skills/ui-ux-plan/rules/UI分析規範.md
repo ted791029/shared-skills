@@ -125,8 +125,8 @@
 這個範例依 DESIGN.md 委派撰寫原型，DESIGN.md 不存在的另一個 plan 則停止並交給 ui-direction。
 
 ```text
-plan 005：specs/truth/ui/DESIGN.md 存在 → 委派 ui-design，以 DESIGN.md 的品牌藍、表格與按鈕元件撰寫 export.html，契約的四種狀態都能以 ?state= 切換。
-plan 006：specs/truth/ui/DESIGN.md 不存在 → 不撰寫原型，結果不能改，交給 ui-direction 建立設計方向。
+plan 20261216-153045：specs/truth/ui/DESIGN.md 存在 → 委派 ui-design，以 DESIGN.md 的品牌藍、表格與按鈕元件撰寫 export.html，契約的四種狀態都能以 ?state= 切換。
+plan 20261218-104500：specs/truth/ui/DESIGN.md 不存在 → 不撰寫原型，結果不能改，交給 ui-direction 建立設計方向。
 ```
 
 ### Bad Example
@@ -134,7 +134,7 @@ plan 006：specs/truth/ui/DESIGN.md 不存在 → 不撰寫原型，結果不能
 這個範例在沒有 DESIGN.md 時自行挑選配色寫出原型，實作照原型做出的畫面沒有經過設計方向的決定，下一個功能的頁面也找不到可以沿用的視覺系統。
 
 ```text
-plan 006：specs/truth/ui/DESIGN.md 不存在 → 先用灰階配色與系統字體寫出 signup.html，之後再補設計。
+plan 20261218-104500：specs/truth/ui/DESIGN.md 不存在 → 先用灰階配色與系統字體寫出 signup.html，之後再補設計。
 ```
 
 ## Rule 7 -- 修改與移除的介面只寫這次的改變
@@ -145,27 +145,27 @@ plan 006：specs/truth/ui/DESIGN.md 不存在 → 先用灰階配色與系統字
 
 ```text
 介面列：| UI-02 | 相簿平鋪預覽介面（點擊縮圖下載原圖） | 前端 | MOD | FR-022 |
-既有的描述：specs/plans/001-photo-album-organizer/ui/ui-contract.md 的 UI-03，點擊縮圖開啟燈箱
+既有的描述：specs/plans/20261022-101500-photo-album-organizer/ui/ui-contract.md 的 UI-03，點擊縮圖開啟燈箱
 ```
 
 ### Good Example
 
-這個範例只寫改變後的操作、狀態與文案，沒有改變的部分以「沿用」指向 001 的 UI-03，狀態表保留四列，被移除的定位以「移除」列出。
+這個範例只寫改變後的操作、狀態與文案，沒有改變的部分以「沿用」指向 20261022-101500 的 UI-03，狀態表保留四列，被移除的定位以「移除」列出。
 
 ```markdown
 | 操作 | 互動 | 需要內層提供 |
 |---|---|---|
 | 下載原圖 | 點擊縮圖後下載該照片的原圖，縮圖上顯示「下載中…」 | 照片的原圖 |
-| 沿用 | 捲動載入、刪除照片，見 001 的 UI-03 | — |
+| 沿用 | 捲動載入、刪除照片，見 20261022-101500 的 UI-03 | — |
 ```
 
 ```markdown
 | 狀態 | 呈現 | 原型 | 驗收 AC |
 |---|---|---|---|
-| 成功 | 沿用，見 001 的 UI-03 | — | — |
+| 成功 | 沿用，見 20261022-101500 的 UI-03 | — | — |
 | 載入 | 點擊的縮圖上顯示「下載中…」，其餘縮圖照常可捲動與刪除 | `album.html?id=2026-10-01&state=downloading` | 無：「下載中…」只出現到原圖下載完成，沒有驗收情境停在這個狀態 |
-| 空狀態 | 沿用，見 001 的 UI-03 | — | — |
-| 錯誤 | 沿用，見 001 的 UI-03 | — | — |
+| 空狀態 | 沿用，見 20261022-101500 的 UI-03 | — | — |
+| 錯誤 | 沿用，見 20261022-101500 的 UI-03 | — | — |
 ```
 
 ```markdown
@@ -173,12 +173,12 @@ plan 006：specs/truth/ui/DESIGN.md 不存在 → 先用灰階配色與系統字
 |---|---|
 | 下載中的提示 | 「下載中…」 |
 | 移除 | 開啟燈箱的定位 `[data-testid="open-lightbox"]` |
-| 沿用 | 空狀態、載入與刪除的文案，見 001 的 UI-03 |
+| 沿用 | 空狀態、載入與刪除的文案，見 20261022-101500 的 UI-03 |
 ```
 
 ### Bad Example
 
-這個範例把 001 的 UI-03 整節重抄一次再改掉一列，兩份契約描述同一個畫面，讀者看不出這次改了什麼；被移除的定位也沒有交代，實作時不知道要刪除哪個元素。
+這個範例把 20261022-101500 的 UI-03 整節重抄一次再改掉一列，兩份契約描述同一個畫面，讀者看不出這次改了什麼；被移除的定位也沒有交代，實作時不知道要刪除哪個元素。
 
 ```markdown
 | 操作 | 互動 | 需要內層提供 |
@@ -200,7 +200,7 @@ testid 的家是 UI 契約。技術項或交辦指出 dsl-refine 為某個元素
 - dsl.md 擬定了連猜確認鈕的 testid `triple-guess-ok`，UI 契約沒有（dsl-refine；`specs/truth/features/frontend/dsl.md:112`；修正：ui-ux-plan）
 - dsl.md 擬定了連猜確認視窗關閉鈕的 testid `triple-guess-close`，UI 契約沒有（dsl-refine；`specs/truth/features/frontend/dsl.md:114`；修正：ui-ux-plan）
 本 plan 的介面列：| UI-02 | 對戰畫面技能介面（連猜確認視窗） | 前端 | MOD | FR-003 |
-最近一次的描述（002 的 UI-01「文案與無障礙」）：
+最近一次的描述（20261128-140512 的 UI-01「文案與無障礙」）：
 - 連猜取消鈕 | 取消（沒有定位）
 - 連猜確認鈕 | 確認使用（定位 `[data-testid="triple-guess-confirm"]`）
 - 沒有關閉鈕

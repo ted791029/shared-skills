@@ -14,8 +14,8 @@ DECISION_PATTERN = re.compile(r"^## R-(\d{2}) ")
 FIELD_PATTERN = re.compile(r"^- \*\*([^*]+)\*\*[：:]")
 PACKAGE_PATTERN = re.compile(r"`(@?[^`@\s]+)@([^`\s]+)`")
 PACKAGE_NAME_PATTERN = re.compile(r"`([^`]+)`")
-DECISION_REF_PATTERN = re.compile(r"(?:(?<!\d)(\d{3})/)?(?<![A-Z-])R-(\d{2})(?!\d)")
-PLAN_DIR_PATTERN = re.compile(r"^(\d{3})-")
+DECISION_REF_PATTERN = re.compile(r"(?:(?<!\d)(\d{8}-\d{6})/)?(?<![A-Z-])R-(\d{2})(?!\d)")
+PLAN_DIR_PATTERN = re.compile(r"^(\d{8}-\d{6})-")
 LEFTOVER_PATTERN = re.compile(r"\{\{[^}]*\}\}|<!-- 重複(開始|結束)")
 DIVIDER_PATTERN = re.compile(r"^\|[\s|:-]+\|$")
 TECH_TYPES = ("套件", "內建", "自行實作")
@@ -24,7 +24,7 @@ RESEARCH_FILE = "research.md"
 # 技術層級表格只寫技術與模組；以下是能機械辨識、家在介面文檔或程式的識別碼。元件與類別名稱、沒有底線的資料表名稱與數值無法可靠辨識，由撰寫者依技術堆疊撰寫規範判斷。
 CODE_SPAN_PATTERN = re.compile(r"`([^`]+)`")
 HTTP_ROUTE_PATTERN = re.compile(r"\b(?:GET|POST|PUT|PATCH|DELETE)\s+/\S*")
-MIGRATION_PATTERN = re.compile(r"^\d{3,}_\w+$")
+MIGRATION_PATTERN = re.compile(r"^(?:\d{3,}_|V\d+(?:[._]\d+)*__)\w+$")
 HOOK_PATTERN = re.compile(r"^use[A-Z][A-Za-z0-9]*$")
 SNAKE_PATTERN = re.compile(r"^[a-z][a-z0-9]*(?:_[a-z0-9]+)+$")
 CONSTANT_PATTERN = re.compile(r"^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+$")
@@ -68,7 +68,7 @@ def read_research(lines: list[str]) -> tuple[set[int], dict[str, str]]:
 
 
 def load_plans(plans_dir: Path) -> dict[str, dict]:
-    """讀取每個 plan 的 research.md，鍵為 plan 資料夾名稱開頭的三位數編號。"""
+    """讀取每個 plan 的 research.md，鍵為 plan 資料夾名稱開頭的編號（YYYYMMDD-HHMMSS）。"""
     plans = {}
     for folder in sorted(plans_dir.iterdir()):
         match = PLAN_DIR_PATTERN.match(folder.name)
@@ -110,14 +110,14 @@ def check_row_refs(line_no: int, cells: dict, plans: dict[str, dict]) -> tuple[l
         problems.append({
             "type": "reference",
             "line": line_no,
-            "message": f"「{cells.get('技術', '')}」缺少研究紀錄的編號，請填入選用此技術的決策，寫成 <plan>/R-xx，例如 004/R-03。",
+            "message": f"「{cells.get('技術', '')}」缺少研究紀錄的編號，請填入選用此技術的決策，寫成 <plan>/R-xx，例如 20261212-093000/R-03。",
         })
     for plan, number in refs:
         if not plan:
             problems.append({
                 "type": "reference",
                 "line": line_no,
-                "message": f"R-{number} 沒有 plan 前綴，請寫成 <plan>/R-{number}（plan 是 plan 資料夾名稱開頭的三位數，例如 004/R-{number}）。",
+                "message": f"R-{number} 沒有 plan 前綴，請寫成 <plan>/R-{number}（plan 是 plan 資料夾名稱開頭的 YYYYMMDD-HHMMSS，例如 20261212-093000/R-{number}）。",
             })
         elif plan not in plans:
             problems.append({
@@ -157,7 +157,7 @@ def check_package_row(line_no: int, cells: dict, plans: dict[str, dict], referen
         return [{
             "type": "version",
             "line": line_no,
-            "message": f"套件 `{name}` 的版本為 {cells['版本']}，與 {plans[sources[0]]['name']}/research.md 的 {expected} 不一致；多個 plan 寫到同一個套件時以編號最大的為準，請照抄它的版本範圍。",
+            "message": f"套件 `{name}` 的版本為 {cells['版本']}，與 {plans[sources[0]]['name']}/research.md 的 {expected} 不一致；多個 plan 寫到同一個套件時以編號（開立時間）最新的為準，請照抄它的版本範圍。",
         }], name
     return [], name
 
@@ -282,9 +282,9 @@ def check_techstack(lines: list[str], plans: dict[str, dict], current: str | Non
 
 
 def find_plan_folder(plans_dir: Path, wanted: str) -> Path | None:
-    """以 plan 資料夾名稱、路徑或開頭的三位數編號找出 plan 資料夾，不要求它有 research.md。"""
+    """以 plan 資料夾名稱、路徑或開頭的編號（YYYYMMDD-HHMMSS）找出 plan 資料夾，不要求它有 research.md。"""
     name = Path(wanted.replace("\\", "/").rstrip("/")).name
-    match = PLAN_DIR_PATTERN.match(name + "-") if name.isdigit() else PLAN_DIR_PATTERN.match(name)
+    match = PLAN_DIR_PATTERN.match(name + "-")
     if not match:
         return None
     for folder in sorted(plans_dir.iterdir()):
@@ -298,7 +298,7 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="檢查 techstack.md 的研究紀錄編號（<plan>/R-xx）、技術類型、套件版本與各 plan 的 research.md 是否一致、技術層級表格重述的識別碼，以及殘留佔位符；有問題時以 exit code 1 結束。")
     parser.add_argument("techstack_path", help="要檢查的 techstack.md 路徑，例如 specs/truth/techstack.md")
     parser.add_argument("--plans", help="plan 資料夾所在的目錄；省略時使用 techstack.md 上兩層的 plans/（specs/truth/techstack.md 對應 specs/plans/）")
-    parser.add_argument("--plan", help="這次的 plan 資料夾名稱或編號，例如 004-ranking 或 004；它有 research.md 時另檢查決策寫到的套件都已收錄（技術修正 plan 沒有 research.md 時略過這項）")
+    parser.add_argument("--plan", help="這次的 plan 資料夾名稱或編號，例如 20261212-093000-ranking 或 20261212-093000；它有 research.md 時另檢查決策寫到的套件都已收錄（技術修正 plan 沒有 research.md 時略過這項）")
     return parser.parse_args()
 
 
@@ -319,7 +319,7 @@ def main() -> int:
     if args.plan:
         folder = find_plan_folder(plans_dir, args.plan)
         if folder is None:
-            print(f"錯誤：--plan {args.plan} 在 {plans_dir} 底下找不到對應的 plan 資料夾。請傳入 plan 資料夾名稱或開頭的三位數編號，例如 004-ranking 或 004。", file=sys.stderr)
+            print(f"錯誤：--plan {args.plan} 在 {plans_dir} 底下找不到對應的 plan 資料夾。請傳入 plan 資料夾名稱或開頭的編號，例如 20261212-093000-ranking 或 20261212-093000。", file=sys.stderr)
             return 1
         number = PLAN_DIR_PATTERN.match(folder.name).group(1)
         if number in plans:

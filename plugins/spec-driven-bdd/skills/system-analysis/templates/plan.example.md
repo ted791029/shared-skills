@@ -1,15 +1,15 @@
 # 實作計畫：照片相簿整理器
 
-**Plan**：`001-photo-album-organizer` | **日期**：2026-10-22 | **規格**：[spec.md](./spec.md) | **研究紀錄**：[research.md](./research.md) | **技術堆疊**：[techstack.md](../../truth/techstack.md)
+**Plan**：`20261022-101500-photo-album-organizer` | **日期**：2026-10-22 | **規格**：[spec.md](./spec.md) | **研究紀錄**：[research.md](./research.md) | **技術堆疊**：[techstack.md](../../truth/techstack.md)
 
-**輸入**：來自 `specs/plans/001-photo-album-organizer/spec.md` 的功能規格
+**輸入**：來自 `specs/plans/20261022-101500-photo-album-organizer/spec.md` 的功能規格
 
 ## 專案結構
 
 ### 文件（這個 plan）
 
 ```text
-specs/plans/001-photo-album-organizer/
+specs/plans/20261022-101500-photo-album-organizer/
 ├── spec.md              # 功能規格（由 /specify 產生）
 ├── research.md          # 技術決策與理由（由 /technical-research 產生）
 ├── truth-changes.md     # 這個 plan 對 truth 的異動紀錄（由修改 truth 的各個指令記錄）
@@ -47,7 +47,7 @@ apps/
 │   │   └── db/                  # 資料庫與檔案存取
 │   │       ├── pool.js
 │   │       ├── migrate.js
-│   │       ├── migrations/001_init.sql
+│   │       ├── migrations/20261022113000_init.sql
 │   │       ├── albumRepository.js
 │   │       ├── photoRepository.js
 │   │       ├── settingsRepository.js

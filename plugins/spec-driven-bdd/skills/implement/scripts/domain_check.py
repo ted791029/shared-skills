@@ -76,7 +76,7 @@ def parse_diagram(path: Path) -> tuple[dict[str, list[str]], list[tuple[str, str
 
 
 def plan_with_source(plans_dir: Path, plan: str) -> Path:
-    """原始碼段取自指定的 plan；它沒有 plan.md（技術修正 plan）時取編號最大、有 plan.md 的 plan。"""
+    """原始碼段取自指定的 plan；它沒有 plan.md（技術修正 plan）時取最新的、有 plan.md 的 plan。"""
     own = plans_dir / plan / "plan.md"
     if own.is_file():
         return own
@@ -337,7 +337,7 @@ def check(root: Path, specs: Path, plan: str, scope: list[str] | None, stage: st
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="主圖檢查：產品程式的類別與操作名稱照主圖，且不是空殼。")
     parser.add_argument("specs_dir", help="專案的 specs 資料夾（例如 specs），專案根目錄為它的上一層")
-    parser.add_argument("--plan", required=True, help="進行中 plan 的資料夾名稱，例如 004-ranking")
+    parser.add_argument("--plan", required=True, help="進行中 plan 的資料夾名稱，例如 20261212-093000-ranking")
     scope = parser.add_mutually_exclusive_group(required=True)
     scope.add_argument("--phase", help="只查 tasks.md 這個 Phase 必讀列出的主圖類別，例如 7")
     scope.add_argument("--classes", help="只查這些主圖類別，以逗號分隔")

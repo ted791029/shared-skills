@@ -1,6 +1,6 @@
 ---
 name: bdd
-description: 使用者已有 dsl-refine 產出的端點 feature 與 dsl.md，要對指定範疇（端點資料夾、feature、Rule 或 Example）執行 BDD 的紅燈、綠燈或重構其中一個階段，或句型只改說明、要確認既有 step 不用改並重新執行範疇，或要執行所有端點的測試確認有沒有回歸，或呼叫 /bdd red、/bdd green、/bdd refactor、/bdd rerun、/bdd verify，或 implement 委派紅燈、綠燈、重構、重跑或驗證任務時使用此 skill。feature、dsl.md 與用語表的產生與修正交由 dsl-refine，介面文檔的錯誤與規格沒寫的行為交由 dev-finding，依 tasks.md 逐任務執行交由 implement，任務的拆解交由 task。
+description: 使用者已有 dsl-refine 產出的端點 feature 與 dsl.md，要對指定範疇（端點資料夾、feature、Rule 或 Example）執行 BDD 的紅燈、綠燈或重構其中一個階段，或句型只改說明、要確認既有 step 不用改並重新執行範疇，或要執行所有端點的測試確認有沒有回歸，或呼叫 /bdd red、/bdd green、/bdd refactor、/bdd rerun、/bdd verify，或 implement、merge-review 委派紅燈、綠燈、重構、重跑或驗證任務時使用此 skill。feature、dsl.md 與用語表的產生與修正交由 dsl-refine，介面文檔的錯誤與規格沒寫的行為交由 dev-finding，依 tasks.md 逐任務執行交由 implement，任務的拆解交由 task。
 ---
 
 ## SOP

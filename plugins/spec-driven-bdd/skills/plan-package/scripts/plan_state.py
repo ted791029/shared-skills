@@ -2,11 +2,11 @@
 # requires-python = ">=3.10"
 # dependencies = []
 # ///
-"""管理 plan package 的狀態。編號最大的 plan 是進行中的 plan，交付過也可以繼續修改並再次交付；開立下一個 plan 時它才標為已結案，已結案的 plan 唯讀。
-open 以既有最大編號加一開立 plan 資料夾並寫入 .plan.json（狀態、種類、基準 commit），不是 git 倉庫、進行中的 plan 還沒交付過、交付後在 truth 或它的資料夾還有尚未交付的修改，或 truth 有不屬於任何 plan 的未 commit 修改時拒絕，通過時把前一個 plan 標為已結案；
+"""管理 plan package 的狀態。分支上 main 還沒有的最新 plan 是進行中的 plan，交付過也可以繼續修改並再次交付；併入 main 或在同一個分支開立下一個 plan 之後就是已結案，唯讀。建議一個分支一個 plan，不強制。直接在 main 上開發時，編號最大的 plan 是進行中的 plan。判斷方式見 plan_git.py。
+open 以目前的本地時間（YYYYMMDD-HHMMSS）為編號開立 plan 資料夾並寫入 .plan.json（狀態、種類、基準 commit），編號重複、不是 git 倉庫、進行中的 plan 還沒交付過或有尚未交付的修改、這個分支的 plan 都已經在 main 上，或 truth 有不屬於任何 plan 的未 commit 修改時拒絕；在同一個分支接著開立時，把前一個 plan 的狀態改為已結案，並提醒 PR 會變大、要一起合併；
 check 確認目標是進行中的 plan，輸出路徑、基準、種類、交付次數、待補跑的擁有者與呼叫者自己的輸入差異，沒有待補跑時一併執行交叉檢查，帶 --owner 時記下擁有者的開始時間（加 --peek 只查詢、不記）；
-abandon 只輸出還原步驟（交付過時只還原到最後一次交付的 commit）；files 列出交付時會被 commit 的檔案；deliver 在有可交付的修改、沒有待補跑且交付階段的交叉檢查通過時，記下交付次數並以指定的訊息建立一個 commit，不推送。
-plan 資料夾中以「.」開頭的檔案是各 skill 的記帳檔，不算尚未交付或可交付的修改。舊格式的「已交付」：編號最大的 plan 在執行任何指令時寫回進行中，其他的視同已結案。
+abandon 只輸出還原步驟（交付過時只還原到最後一次交付的 commit，之後併入過 main 時還原到併入的 commit）；files 列出交付時會被 commit 的檔案，正在合併時把和 main 完全相同的檔案只算數量；deliver 在有可交付的修改、沒有未解決的合併衝突、沒有待補跑、交付階段的交叉檢查通過，且要求合併檢查時 review.md 通過且未過期時，記下交付次數並以指定的訊息建立一個 commit，不推送，並輸出下一步是 /merge-review 還是開 PR。
+plan 資料夾中以「.」開頭的檔案是各 skill 的記帳檔，不算尚未交付或可交付的修改。
 提醒與拒絕原因只放在 stdout 的 JSON（warnings、refusals），不另印到 stderr，合併兩者讀取時整份輸出仍是 JSON；stderr 只有無法執行時的錯誤。"""
 
 import argparse
@@ -20,18 +20,18 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import cross_check  # noqa: E402
+import plan_git  # noqa: E402
 import plan_trace  # noqa: E402
 
-PLAN_DIR_PATTERN = re.compile(r"^(\d{3})-([a-z0-9]+(?:-[a-z0-9]+)*)$")
+sys.path.append(str(Path(__file__).resolve().parents[2] / "merge-review" / "scripts"))
+import review_state  # noqa: E402
+
 NAME_PATTERN = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 OWNER_PATTERN = re.compile(r"^##\s+(.+?)\s*[（(]\s*(.+?)\s*[）)]\s*$")
-PLAN_FILE = ".plan.json"
-IN_PROGRESS = "進行中"
-CLOSED = "已結案"
-LEGACY_DELIVERED = "已交付"
-STATUSES = (IN_PROGRESS, CLOSED, LEGACY_DELIVERED)
+PLAN_FILE = plan_git.PLAN_FILE
+IN_PROGRESS = plan_git.IN_PROGRESS
 KINDS = ("需求", "技術修正")
-NEXT_OPEN = "以 /specify 開立新的 plan；只為技術修正時以 plan-package open --kind 技術修正 開立"
+NEXT_OPEN = "以 /specify 開立新的 plan，只為技術修正時以 plan-package open --kind 技術修正 開立；建議先從最新的 main 開新的分支"
 
 
 class Abort(Exception):
@@ -71,45 +71,21 @@ def repo_relative(specs_dir: Path, *parts: str) -> str:
     return "/".join([part for part in (prefix, *parts) if part])
 
 
-def load_plans(plans_dir: Path) -> list[dict]:
-    plans = []
-    if not plans_dir.is_dir():
-        return plans
-    for folder in sorted(plans_dir.iterdir()):
-        match = PLAN_DIR_PATTERN.match(folder.name)
-        if not folder.is_dir() or not match:
-            continue
-        plan = {"name": folder.name, "number": int(match.group(1)), "dir": folder, "data": None}
-        plan_file = folder / PLAN_FILE
-        if plan_file.is_file():
-            try:
-                data = json.loads(plan_file.read_text(encoding="utf-8"))
-            except json.JSONDecodeError:
-                data = None
-            if isinstance(data, dict) and data.get("status") in STATUSES:
-                plan["data"] = data
-        plans.append(plan)
-    return plans
+def load_context(specs_dir: Path) -> dict:
+    """倉庫根目錄、所有 plan 與進行中的 plan；不是 git 倉庫時拒絕。"""
+    plans_dir = specs_dir / "plans"
+    root = repo_root(specs_dir)
+    if root is None:
+        raise Refused([{"reason": "這個專案不是 git 倉庫，無法判斷 plan 的狀態與 truth 的基準", "next": "在專案根目錄執行 git init 並建立第一個 commit 後再執行"}])
+    plans = plan_git.read_plans(plans_dir)
+    plans_rel = repo_relative(specs_dir, "plans")
+    return {"root": root, "plans": plans, "plans_rel": plans_rel, "active": plan_git.active_plans(plans, root, plans_rel)}
 
 
-def write_plan_file(plan: dict, data: dict) -> None:
-    (plan["dir"] / PLAN_FILE).write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
-    plan["data"] = data
-
-
-def latest(plans: list[dict]) -> dict | None:
-    """編號最大、有 .plan.json 的 plan；只有它可以是進行中的 plan。"""
-    known = [plan for plan in plans if plan["data"] is not None]
-    return max(known, key=lambda item: item["number"]) if known else None
-
-
-def is_closed(plan: dict, plans: list[dict]) -> bool:
-    """已結案：狀態是已結案或舊格式的已交付，或已有編號更大的 plan。"""
-    return plan["data"]["status"] != IN_PROGRESS or plan is not latest(plans)
-
-
-def in_progress(plans: list[dict]) -> list[dict]:
-    return [plan for plan in plans if plan["data"] and plan["data"]["status"] == IN_PROGRESS]
+def unknown_folders(plans_dir: Path) -> list[str]:
+    """名稱不是 YYYYMMDD-HHMMSS-短名 的資料夾；它們不會被當成 plan。"""
+    return [item.name for item in sorted(plans_dir.iterdir()) if item.is_dir() and not item.name.startswith(".")
+            and plan_git.plan_id(item.name) is None] if plans_dir.is_dir() else []
 
 
 def delivery_commits(root: Path, name: str) -> list[str]:
@@ -118,19 +94,15 @@ def delivery_commits(root: Path, name: str) -> list[str]:
     return [line for line in out.split() if line] if code == 0 else []
 
 
-def migrate_legacy(specs_dir: Path, plans: list[dict], write: bool = True) -> list[str]:
-    """舊格式中編號最大、狀態為已交付的 plan 改回進行中（write 為 False 時只改記憶體中的資料），交付次數由 git log 推算；其他舊格式的已交付視同已結案，不改檔。"""
-    plan = latest(plans)
-    if plan is None or plan["data"] is None or plan["data"]["status"] != LEGACY_DELIVERED:
-        return []
-    root = repo_root(specs_dir)
-    count = max(len(delivery_commits(root, plan["name"])), 1) if root else 1
-    data = dict(plan["data"], status=IN_PROGRESS, deliveries=count)
-    if write:
-        write_plan_file(plan, data)
-    else:
-        plan["data"] = data
-    return [f"{plan['name']} 是舊格式的已交付 plan，已改回進行中（已交付 {count} 次）；它是最新的 plan，交付後仍可修改"]
+def existing_paths(root: Path, source: str, paths: list[str]) -> list[str]:
+    """source 或索引中有的路徑；兩邊都沒有的路徑會讓 git restore 整個失敗。"""
+    return [path for path in paths if git(root, "ls-tree", "--name-only", source, "--", path).strip() or git(root, "ls-files", "--", path).strip()]
+
+
+def changed_between(root: Path, older: str, newer: str, paths: list[str]) -> list[str]:
+    """兩個 commit 之間，指定路徑底下改動的檔案；其中一個 commit 已經不在倉庫時是空的。"""
+    code, out, _ = run_git(root, "diff", "--name-only", "--no-renames", "-z", older, newer, "--", *paths)
+    return [path for path in out.split("\0") if path] if code == 0 else []
 
 
 def is_bookkeeping(path: str, plan_rel: str) -> bool:
@@ -185,18 +157,18 @@ def working_changes(root: Path, pathspec: str | None = None) -> list[dict]:
     return changes
 
 
-def single_in_progress(plans: list[dict]) -> dict:
-    current = in_progress(plans)
+def single_in_progress(context: dict) -> dict:
+    current = context["active"]
     if not current:
         raise Refused([{"reason": "沒有進行中的 plan", "next": NEXT_OPEN}])
     if len(current) > 1:
         names = "、".join(plan["name"] for plan in current)
-        raise Refused([{"reason": f"同時有多個進行中的 plan：{names}", "next": "一次只能有一個進行中的 plan；請先交付或放棄多出來的 plan"}])
+        raise Refused([{"reason": f"這個分支有多個進行中的 plan：{names}", "next": plan_git.MANY_ACTIVE_NEXT}])
     return current[0]
 
 
 def previous_owners(plans: list[dict]) -> list[dict]:
-    """沿用編號最大的既有 plan 在 truth-changes.md 中的各節標題。"""
+    """沿用最新的既有 plan 在 truth-changes.md 中的各節標題。"""
     for plan in sorted(plans, key=lambda item: item["number"], reverse=True):
         record = plan["dir"] / "truth-changes.md"
         if not record.is_file():
@@ -211,6 +183,12 @@ def previous_owners(plans: list[dict]) -> list[dict]:
     return []
 
 
+def truth_changed_between(root: Path, older: str, newer: str, truth_rel: str, patterns: list[str]) -> list[str]:
+    """兩個 commit 之間 truth 底下（.truthignore 以外）改動的檔案。"""
+    paths = git(root, "diff", "--name-only", "--no-renames", "-z", older, newer, "--", truth_rel).split("\0")
+    return [path for path in paths if path and not is_ignored(path[len(truth_rel) + 1:], patterns)]
+
+
 def run_open(specs_dir: Path, name: str, kind: str) -> dict:
     if kind not in KINDS:
         raise Abort(f"--kind 只接受 {'、'.join(KINDS)}，收到 {kind}。用法：plan_state.py open specs --name ranking --kind 技術修正")
@@ -223,29 +201,47 @@ def run_open(specs_dir: Path, name: str, kind: str) -> dict:
     code, head, _ = run_git(root, "rev-parse", "--verify", "--quiet", "HEAD")
     if code != 0:
         raise Refused([{"reason": "倉庫還沒有任何 commit，無法記錄 truth 的基準", "next": "先把目前的專案內容建立第一個 commit，再開立 plan"}])
-    plans = load_plans(plans_dir)
+    context = load_context(specs_dir)
+    plans = context["plans"]
     refusals = []
     for plan in plans:
         if plan["data"] is None:
-            refusals.append({"reason": f"{plan['name']} 沒有 {PLAN_FILE}，或其中的狀態無法辨識", "next": f"確認它是已結案還是進行中的 plan；不是 plan 的資料夾請移出 {plans_dir.name}/"})
+            refusals.append({"reason": f"{plan['name']} 沒有 {PLAN_FILE}，或它不是合法的 JSON", "next": f"plan 必須由 plan-package 的 open 開立；不是 plan 的資料夾請移出 {plans_dir.name}/"})
     if refusals:
         raise Refused(refusals)
-    migrate_legacy(specs_dir, plans, write=False)
+    number = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
+    taken = {plan["name"] for plan in plans} | plan_git.plans_on_main(root, context["plans_rel"])
+    same = sorted(item for item in taken if plan_git.plan_id(item) == number)
+    if same:
+        raise Refused([{"reason": f"編號 {number} 已經被 {same[0]} 使用", "next": "等一秒後重新開立，編號會取新的時間"}])
     warnings = []
-    previous = latest(plans)
-    for plan in in_progress(plans):
-        if plan is not previous:
-            refusals.append({"reason": f"{plan['name']} 的狀態是進行中，但已有編號更大的 plan {previous['name']}", "next": f"只有最新的 plan 可以是進行中；請確認 {plan['name']}/{PLAN_FILE} 是否被手動修改，還原後再開立"})
+    ignored = unknown_folders(plans_dir)
+    if ignored:
+        warnings.append(f"{plans_dir.name}/ 有 {len(ignored)} 個資料夾的名稱不是 YYYYMMDD-HHMMSS-短名，不會被當成 plan：{'、'.join(ignored)}")
+    working_on_main = plan_git.on_main(root)
+    previous = single_in_progress(context) if context["active"] else None
+    fork = plan_git.fork_point(root)
+    base = fork or head.strip()
+    own = []
+    if not working_on_main:
+        at_fork, on_main = plan_git.plans_at(root, base, context["plans_rel"]), plan_git.plans_on_main(root, context["plans_rel"])
+        opened = [plan["name"] for plan in plans if plan["name"] not in at_fork]
+        own = [name for name in opened if name not in on_main]
+        if opened and not own:
+            refusals.append({"reason": f"這個分支的 plan {'、'.join(opened)} 已經在 main 上", "next": "從最新的 main 開新的分支，再開立 plan"})
+        if own:  # 從前一個 plan 最後一次交付算起，之前的異動屬於先前的 plan
+            base = next(iter(delivery_commits(root, own[-1])), head.strip())
     truth_rel = repo_relative(specs_dir, "truth")
     patterns = load_ignore(truth_dir)
     all_changes = working_changes(root)
     dirty = [item for item in all_changes if item["path"].startswith(truth_rel + "/") and not is_ignored(item["path"][len(truth_rel) + 1:], patterns)]
     pending_changes = []
-    if previous is not None and previous["data"]["status"] == IN_PROGRESS:
+    if previous is not None:
         if not previous["data"].get("deliveries"):
-            refusals.append({"reason": f"已有進行中的 plan {previous['name']}，還沒交付過", "next": "先完成並交付它（plan-package deliver），或放棄它（plan-package abandon）"})
+            refusals.append({"reason": f"已有進行中的 plan {previous['name']}，還沒交付過", "next": "先完成並交付它（plan-package deliver），或放棄它（plan-package abandon）" + ("" if working_on_main else "；要同時做別的功能時，從最新的 main 開新的分支再開立")})
         else:
-            pending_changes = undelivered(specs_dir, root, previous, all_changes)
+            previous_rel = repo_relative(specs_dir, "plans", previous["name"])
+            pending_changes = undelivered(specs_dir, root, previous, all_changes) if working_on_main else [item for item in all_changes if not is_bookkeeping(item["path"], previous_rel)]
             if pending_changes:
                 refusals.append({
                     "reason": f"{previous['name']} 交付後還有 {len(pending_changes)} 個尚未交付的修改",
@@ -261,57 +257,64 @@ def run_open(specs_dir: Path, name: str, kind: str) -> dict:
         })
     if refusals:
         raise Refused(refusals)
-    closed = None
-    if previous is not None and previous["data"]["status"] == IN_PROGRESS:
-        write_plan_file(previous, dict(previous["data"], status=CLOSED, closed=datetime.date.today().isoformat()))
-        closed = previous["name"]
-    number = max((plan["number"] for plan in plans), default=0) + 1
-    plan_name = f"{number:03d}-{name}"
+    earlier = [] if base == head.strip() else truth_changed_between(root, plan_git.effective_base(root, base), head.strip(), truth_rel, patterns)
+    if earlier:
+        warnings.append(f"這個分支在開立 plan 之前已 commit 了 {len(earlier)} 個 truth 的修改，算進這個 plan，請由各 truth owner 記進 truth-changes.md：" + "、".join(earlier))
+    if own:
+        warnings.append(f"這個分支另有 {len(own)} 個還沒併入 main 的 plan（{'、'.join(own)}）：PR 會變大，而且只能一起合併。要分開合併時，請改為從最新的 main 開新的分支再開立。{own[-1]} 已結案、唯讀，之後的修正記在新的 plan")
+    if working_on_main and plan_git.main_refs(root):
+        warnings.append("目前直接在 main 上開發；多人協作時請先開新的分支再開立 plan，一個 plan 一個分支、一個 PR")
+    plan_name = f"{number}-{name}"
     plan_dir = plans_dir / plan_name
     plan_dir.mkdir(parents=True)
     data = {
         "id": plan_name,
         "status": IN_PROGRESS,
         "kind": kind,
-        "base": head.strip(),
+        "base": base,
         "opened": datetime.date.today().isoformat(),
     }
+    if base != head.strip():
+        data["head"] = head.strip()
+    if previous and not working_on_main:
+        data["previous"] = previous["name"]
+        closed = dict(previous["data"], status=plan_git.CLOSED, closed=datetime.date.today().isoformat())
+        (previous["dir"] / PLAN_FILE).write_text(json.dumps(closed, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
     (plan_dir / PLAN_FILE).write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
     others = [item for item in all_changes if item not in dirty]
     if others:
         warnings.append(f"工作區另有 {len(others)} 個未 commit 的變更，交付這個 plan 時會一併 commit：" + "、".join(item["path"] for item in others))
     return {
         "ok": True, "plan": plan_name, "path": repo_relative(specs_dir, "plans", plan_name),
-        "status": IN_PROGRESS, "kind": kind, "base": data["base"], "closed": closed, "truth_owners": previous_owners(plans), "warnings": warnings,
+        "status": IN_PROGRESS, "kind": kind, "base": data["base"], "closed": previous["name"] if previous else None, "truth_owners": previous_owners(plans), "warnings": warnings,
     }
 
 
 def run_check(specs_dir: Path, target: str | None, owner: str | None, peek: bool = False) -> dict:
-    plans = load_plans(specs_dir / "plans")
-    migrated = migrate_legacy(specs_dir, plans)
+    context = load_context(specs_dir)
+    plans, active = context["plans"], context["active"]
     if target is None:
-        plan = single_in_progress(plans)
+        plan = single_in_progress(context)
     else:
         name = Path(target.replace("\\", "/").rstrip("/")).name
         matched = [item for item in plans if item["name"] == name]
         if not matched:
-            raise Refused([{"reason": f"找不到 plan {name}", "next": NEXT_OPEN}])
+            hint = "" if plan_git.plan_id(name) else "；plan 的名稱是 YYYYMMDD-HHMMSS-短名，例如 20261212-093000-ranking"
+            raise Refused([{"reason": f"找不到 plan {name}{hint}", "next": NEXT_OPEN}])
         plan = matched[0]
         if plan["data"] is None:
-            raise Refused([{"reason": f"{name} 沒有 {PLAN_FILE}，或其中的狀態無法辨識", "next": "plan 必須由 plan-package 的 open 開立"}])
-        if is_closed(plan, plans):
-            current = latest(plans)
-            if current is plan:
-                raise Refused([{"reason": f"{name} 的狀態是已結案，但沒有編號更大的 plan",
-                                "next": f"後續的 plan 被放棄時，要依 abandon 列出的步驟以 git restore 還原 {name}/{PLAN_FILE}，還原後再執行"}])
-            raise Refused([{"reason": f"{name} 已結案（已有後續的 plan {current['name']}），已結案的 plan 唯讀",
-                            "next": f"要修改請在最新的 plan {current['name']} 進行，或{NEXT_OPEN}"}])
+            raise Refused([{"reason": f"{name} 沒有 {PLAN_FILE}，或它不是合法的 JSON", "next": "plan 必須由 plan-package 的 open 開立"}])
+        if plan not in active:
+            why = plan_git.closed_reason(name, plans, context["root"], context["plans_rel"])
+            current = f"要修改請在進行中的 plan {active[-1]['name']} 進行，或" if active else ""
+            raise Refused([{"reason": f"{name} 已結案（{why}），已結案的 plan 唯讀", "next": f"{current}{NEXT_OPEN}"}])
+        single_in_progress(context)
     data = plan["data"]
     plan_path = specs_dir / "plans" / plan["name"]
     result = {
         "ok": True, "plan": plan["name"], "path": plan_path.as_posix(),
-        "status": data["status"], "kind": data.get("kind") or KINDS[0], "base": data.get("base", ""),
-        "deliveries": data.get("deliveries", 0), "warnings": list(migrated),
+        "status": data["status"], "kind": data.get("kind") or KINDS[0], "base": plan_git.effective_base(context["root"], str(data.get("base") or "")),
+        "deliveries": data.get("deliveries", 0), "warnings": [],
     }
     try:
         status = plan_trace.run_status(str(plan_path), owner)
@@ -322,6 +325,8 @@ def run_check(specs_dir: Path, target: str | None, owner: str | None, peek: bool
         result["warnings"].append(f"無法判定待補跑：{error}")
         return result
     result["pending"] = status["pending"]
+    if status["from_main"]:
+        result["from_main"] = status["from_main"]
     if owner:
         result["self"] = status["self"]
         result["upstream_pending"] = status["upstream_pending"]
@@ -342,71 +347,125 @@ def run_check(specs_dir: Path, target: str | None, owner: str | None, peek: bool
     return result
 
 
+def restore_steps(title: str, root: Path, source: str, paths: list[str]) -> list[str]:
+    """還原指定路徑的步驟；source 與索引中都沒有這些路徑時不需要還原。"""
+    found = existing_paths(root, source, paths)
+    return [f"{title}：git restore --source={source[:12]} --staged --worktree -- " + " ".join(f'"{path}"' for path in found)] if found else []
+
+
 def run_abandon(specs_dir: Path) -> dict:
-    plans = load_plans(specs_dir / "plans")
-    warnings = migrate_legacy(specs_dir, plans)
-    plan = single_in_progress(plans)
-    root = repo_root(specs_dir)
-    if root is None:
-        raise Abort("這個專案不是 git 倉庫，無法列出還原步驟。")
+    context = load_context(specs_dir)
+    plan, root, warnings = single_in_progress(context), context["root"], []
     truth_rel = repo_relative(specs_dir, "truth")
     plan_rel = repo_relative(specs_dir, "plans", plan["name"])
     specs_rel = repo_relative(specs_dir)
     changes = working_changes(root)
     outside = [item for item in changes if not item["path"].startswith(specs_rel + "/")]
     deliveries = plan["data"].get("deliveries", 0)
+    if plan_git.merge_head(root):
+        return {"ok": True, "plan": plan["name"], "source": git(root, "rev-parse", "HEAD").strip(),
+                "steps": ["取消還沒 commit 的合併，並捨棄合併後的所有修改：git merge --abort"], "changed_outside_specs": outside, "warnings": warnings,
+                "note": "正在合併 main，只能先取消合併；要還原更早的修改時，取消後再執行一次 abandon。本指令沒有修改任何檔案"}
     if deliveries:
         commits = delivery_commits(root, plan["name"])
         if not commits:
             raise Abort(f"{plan['name']} 已交付 {deliveries} 次，但 git log 找不到主旨為 deliver({plan['name']}) 的 commit。請確認交付的 commit 仍在目前的分支上。")
-        source = commits[0]
+        merges = git(root, "rev-list", "--first-parent", "--merges", f"{commits[0]}..HEAD").split()
+        source = merges[0] if merges else commits[0]  # 交付後併入過 main 時還原到併入的 commit，別人的內容才會留著
+        scope = "上次交付後併入 main 的 commit" if merges else "上次交付"
+        kept = int(git(root, "rev-list", "--first-parent", "--no-merges", "--count", f"{commits[0]}..{source}"))
+        if kept:
+            warnings.append(f"上次交付之後、併入 main 之前已有 {kept} 個 commit，它們的修改會保留，請自行決定是否還原")
         pending = undelivered(specs_dir, root, plan, changes)
-        if not pending and not outside:
+        restored = [truth_rel, plan_rel]
+        if not pending and not outside and not changed_between(root, source, "HEAD", restored):
             return {"ok": True, "plan": plan["name"], "source": source, "steps": [], "changed_outside_specs": [], "warnings": warnings,
-                    "note": f"{plan['name']} 在上次交付（{source[:12]}）之後沒有尚未交付的修改，不需要還原；本指令沒有修改任何檔案"}
-        steps = [
-            f"還原 truth 與 plan 資料夾中被修改與刪除的檔案：git restore --source={source[:12]} --staged --worktree -- \"{truth_rel}\" \"{plan_rel}\"",
-            f"刪除上次交付之後新增的檔案：先以 git clean -nd -- \"{truth_rel}\" \"{plan_rel}\" 預覽，確認後執行 git clean -fd -- \"{truth_rel}\" \"{plan_rel}\"",
+                    "note": f"{plan['name']} 在{scope}（{source[:12]}）之後沒有尚未交付的修改，不需要還原；本指令沒有修改任何檔案"}
+        steps = restore_steps("還原 truth 與 plan 資料夾中被修改與刪除的檔案", root, source, restored)
+        steps += [
+            f"刪除{scope}之後新增的檔案：先以 git clean -nd -- \"{truth_rel}\" \"{plan_rel}\" 預覽，確認後執行 git clean -fd -- \"{truth_rel}\" \"{plan_rel}\"",
         ]
-        reference, scope = source, "上次交付"
     else:
-        base = plan["data"].get("base", "")
-        steps = [
-            f"還原 truth 中被修改與刪除的檔案：git restore --source={base[:12]} --staged --worktree -- \"{truth_rel}\"",
+        stored, opened_at = str(plan["data"].get("base") or ""), str(plan["data"].get("head") or "")
+        source, scope, restored = plan_git.effective_base(root, stored), "基準", [truth_rel]
+        # 開立之前就 commit 在這個分支的 truth 修改不屬於要放棄的內容；之後併入過 main 時，從 main 的內容開始逐檔補回
+        earlier = changed_between(root, stored, opened_at, restored) if opened_at else []
+        if earlier and source == stored:
+            source, scope, earlier = opened_at, "開立", []
+        steps = restore_steps("還原 truth 中被修改與刪除的檔案", root, source, restored)
+        steps += [
             f"刪除 truth 中這次新增的檔案：先以 git clean -nd -- \"{truth_rel}\" 預覽，確認後執行 git clean -fd -- \"{truth_rel}\"",
             f"刪除 plan 資料夾：\"{plan_rel}\"",
         ]
-        closed = [item for item in plans if item["data"] and item["data"]["status"] == CLOSED and item["number"] < plan["number"]]
-        previous = max(closed, key=lambda item: item["number"]) if closed else None
-        if previous is not None and base:
-            prev_file = repo_relative(specs_dir, "plans", previous["name"], PLAN_FILE)
-            steps.append(f"把 {previous['name']} 改回進行中（開立 {plan['name']} 時把它標為已結案）：git restore --source={base[:12]} --staged --worktree -- \"{prev_file}\"")
-        reference, scope = base, "基準"
+        if plan["data"].get("previous"):
+            steps.append(f"把 {plan['data']['previous']} 改回進行中：git restore --source={stored[:12]} --staged --worktree -- \"{repo_relative(specs_dir, 'plans', plan['data']['previous'], PLAN_FILE)}\"")
+        both = set(changed_between(root, stored, source, restored))
+        own = [path for path in earlier if path not in both]
+        if own:
+            steps.append(f"補回開立 plan 之前就 commit 的修改：git restore --source={opened_at[:12]} --staged --worktree -- " + " ".join(f'"{path}"' for path in own))
+        if len(own) < len(earlier):
+            warnings.append("以下檔案在開立 plan 之前就 commit 過修改，之後 main 也改了，還原後只剩 main 的內容，要保留開立前的修改請自行合併："
+                            + "、".join(path for path in earlier if path in both))
     if outside:
         steps.append(f"還原這次修改的程式：{specs_rel}/ 以外有 {len(outside)} 個未 commit 的變更，逐一確認後以 git restore <路徑> 還原，新增的檔案自行刪除")
-    commits_after = git(root, "rev-list", "--count", f"{reference}..HEAD").strip() if reference else "0"
-    if commits_after != "0":
-        warnings.append(f"{scope}之後已有 {commits_after} 個 commit，上述步驟不會移除它們，請自行決定是否保留")
+    undone = changed_between(root, source, "HEAD", restored)
+    if undone:
+        warnings.append(f"{scope}之後已經 commit 的 {len(undone)} 個檔案也會被還原，commit 本身不會移除，還原後要再 commit 一次：" + "、".join(undone))
     return {
-        "ok": True, "plan": plan["name"], "source": reference, "steps": steps, "changed_outside_specs": outside, "warnings": warnings,
+        "ok": True, "plan": plan["name"], "source": source, "steps": steps, "changed_outside_specs": outside, "warnings": warnings,
         "note": "以上步驟只供使用者自行執行，本指令沒有修改任何檔案",
     }
 
 
 def run_files(specs_dir: Path) -> dict:
-    plans = load_plans(specs_dir / "plans")
-    warnings = migrate_legacy(specs_dir, plans)
-    plan = single_in_progress(plans)
-    root = repo_root(specs_dir)
-    if root is None:
-        raise Abort("這個專案不是 git 倉庫，無法列出將被 commit 的檔案。")
+    context = load_context(specs_dir)
+    plan, root = single_in_progress(context), context["root"]
     files = working_changes(root)
-    return {"ok": True, "plan": plan["name"], "delivery": plan["data"].get("deliveries", 0) + 1, "count": len(files), "files": files, "warnings": warnings}
+    same = same_as_main(root, files)
+    listed = [item for item in files if item["path"] not in same]
+    result = {"ok": True, "plan": plan["name"], "delivery": plan["data"].get("deliveries", 0) + 1, "count": len(listed), "files": listed, "warnings": []}
+    merging = plan_git.merge_head(root)
+    return result | {"from_main": {"commit": merging, "count": len(same)}} if merging else result
+
+
+def same_as_main(root: Path, changes: list[dict]) -> set[str]:
+    """正在合併時，變更中和併入的 main 內容完全相同的檔案。"""
+    merging = plan_git.merge_head(root)
+    if not merging:
+        return set()
+    differs = {path for path in git(root, "diff", "--name-only", "--no-renames", "-z", merging).split("\0") if path}
+    known = {path for path in git(root, "ls-tree", "-r", "-z", "--name-only", merging).split("\0") if path}
+    return {item["path"] for item in changes if item["path"] not in differs and (item["path"] in known or item["status"] == "DEL")}
+
+
+def review_check(specs_dir: Path, name: str, ref: str | None = None) -> dict:
+    """merge-review 的檢查結果；沒有 ref 時是交付前的檢查，有 ref 時檢查那個 commit 能不能開 PR。"""
+    root, plans_rel = plan_git.locate(specs_dir / "plans")
+    return review_state.run_check(root, plans_rel, argparse.Namespace(plan=name, ref=ref, fetch=False, delivery=ref is None))
+
+
+def review_blockers(plan_path: Path) -> list[dict]:
+    """要求合併檢查時，review.md 沒有通過或已經過期就不能交付。"""
+    result = review_check(plan_path.parent.parent, plan_path.name)
+    return [{"reason": f"合併檢查：{item['reason']}", **({"files": item["files"]} if item.get("files") else {}), "next": item["next"]} for item in result["failures"]]
+
+
+def after_delivery(specs_dir: Path, name: str, commit: str) -> dict:
+    """交付之後該做什麼。"""
+    if plan_git.on_main(plan_git.locate(specs_dir / "plans")[0]):
+        return {"next": "不需要合併檢查", "why": "目前直接在 main 上開發"}
+    try:
+        result = review_check(specs_dir, name, commit)
+    except (review_state.ReviewError, plan_git.GitError) as error:
+        return {"next": "執行 /merge-review", "why": str(error)}
+    if result["ok"]:
+        return {"next": "不需要合併檢查", "why": result["note"]} if "note" in result else {"next": "推送並開 PR，已有 PR 時直接推送", "why": f"review.md 和 main 的 {result['main'][:7]} 比對通過"}
+    return {"next": "執行 /merge-review", "why": "；".join(item["reason"] for item in result["failures"])}
 
 
 def delivery_blockers(plan_path: Path) -> list[dict]:
-    """交付前的防呆：仍有待補跑的擁有者、交付階段的交叉檢查未通過，或主圖檢查、原型檢查有擋下的項目時拒絕。"""
-    refusals = []
+    """交付前的防呆：仍有待補跑的擁有者、交付階段的交叉檢查未通過，主圖檢查、原型檢查有擋下的項目，或要求合併檢查而 review.md 沒通過時拒絕。"""
+    refusals = review_blockers(plan_path)
     status = plan_trace.run_status(str(plan_path), None)
     if status["pending"]:
         names = "、".join(item["owner"] for item in status["pending"])
@@ -469,21 +528,34 @@ def check_summary(result: dict) -> list[str]:
     return lines
 
 
+CONFLICT_PATTERN = re.compile(rb"^(?:<{7}|>{7}) ", re.MULTILINE)
+
+
+def conflict_blockers(root: Path, changes: list[dict]) -> list[dict]:
+    """還沒解決的合併衝突：git 標為未合併的檔案，或變更的檔案中留有衝突標記。"""
+    unmerged = {path for path in git(root, "diff", "--name-only", "--diff-filter=U", "-z").split("\0") if path}
+    for item in changes:
+        path = root / item["path"]
+        if item["status"] != "DEL" and path.is_file() and CONFLICT_PATTERN.search(path.read_bytes()):
+            unmerged.add(item["path"])
+    return [{"reason": f"有 {len(unmerged)} 個檔案的合併衝突還沒解決", "files": sorted(unmerged), "next": "解決衝突、刪除衝突標記並以 git add 標記已解決後再交付"}] if unmerged else []
+
+
 def run_deliver(specs_dir: Path, message_file: Path) -> dict:
-    plans = load_plans(specs_dir / "plans")
-    migrate_legacy(specs_dir, plans)
-    plan = single_in_progress(plans)
-    root = repo_root(specs_dir)
-    if root is None:
-        raise Abort("這個專案不是 git 倉庫，無法交付。")
+    context = load_context(specs_dir)
+    plan, root = single_in_progress(context), context["root"]
     plan_rel = repo_relative(specs_dir, "plans", plan["name"])
     deliveries = plan["data"].get("deliveries", 0)
-    if not [item for item in working_changes(root) if not is_bookkeeping(item["path"], plan_rel)]:
+    changes = working_changes(root)
+    conflicts = conflict_blockers(root, changes)
+    if conflicts:
+        raise Refused(conflicts)
+    if not plan_git.merge_head(root) and not [item for item in changes if not is_bookkeeping(item["path"], plan_rel)]:
         raise Refused([{"reason": f"{plan['name']} 在上次交付之後沒有可交付的修改（只有記帳檔或沒有任何變更）",
                         "next": "不需要交付；有新的修改時再交付"}])
     try:
         blockers = delivery_blockers(specs_dir / "plans" / plan["name"])
-    except plan_trace.Abort as error:
+    except (plan_trace.Abort, review_state.ReviewError, plan_git.GitError) as error:
         raise Abort(f"無法確認交付條件：{error}")
     if blockers:
         raise Refused(blockers)
@@ -502,6 +574,7 @@ def run_deliver(specs_dir: Path, message_file: Path) -> dict:
         raise Abort(f"這是 {plan['name']} 的第 {number} 次交付，commit 訊息的第一行必須是「deliver({label}): 標題」，目前是「{subject}」。")
     plan_file = plan["dir"] / PLAN_FILE
     original = plan_file.read_text(encoding="utf-8")
+    index = git(root, "write-tree").strip()
     data = dict(plan["data"], status=IN_PROGRESS, deliveries=number, delivered=datetime.date.today().isoformat())
     plan_file.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
     code, _, err = run_git(root, "add", "-A")
@@ -509,12 +582,13 @@ def run_deliver(specs_dir: Path, message_file: Path) -> dict:
         code, _, err = run_git(root, "commit", "-F", "-", stdin=message.encode("utf-8"))
     if code != 0:
         plan_file.write_text(original, encoding="utf-8", newline="\n")
-        run_git(root, "reset", "-q")
+        run_git(root, "read-tree", index)  # 不用 git reset：它會一併清掉還沒 commit 的合併狀態
+        run_git(root, "update-index", "-q", "--refresh")
         raise Refused([{"reason": f"git commit 失敗：{err}", "next": f"沒有建立 commit，交付次數維持 {deliveries}；排除原因後重新交付，不要略過 commit hook"}])
     commit = git(root, "rev-parse", "HEAD").strip()
     return {
         "ok": True, "plan": plan["name"], "status": IN_PROGRESS, "delivery": number, "commit": commit, "subject": subject,
-        "clean": not working_changes(root), "pushed": False,
+        "clean": not working_changes(root), "pushed": False, "after": after_delivery(specs_dir, plan["name"], commit),
     }
 
 
@@ -522,13 +596,13 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="管理 plan package 的狀態：開立、檢查、放棄、列出交付檔案與交付。")
     commands = parser.add_subparsers(dest="command", required=True)
     specs_help = "specs 資料夾（其下有 plans/ 與 truth/），例如 specs"
-    open_parser = commands.add_parser("open", help="開立新的 plan 資料夾與 .plan.json，並把前一個 plan 標為已結案；條件不符時拒絕且不建立或修改任何檔案")
+    open_parser = commands.add_parser("open", help="以目前的本地時間為編號開立新的 plan 資料夾與 .plan.json；條件不符時拒絕且不建立或修改任何檔案")
     open_parser.add_argument("specs_dir", help=specs_help)
     open_parser.add_argument("--name", required=True, help="英文短名（小寫英數與連字號），例如 ranking")
     open_parser.add_argument("--kind", default="需求", help="plan 的種類：需求（預設，由 specify 開立）或 技術修正（沒有需求、只為技術修正 truth 或程式）")
-    check = commands.add_parser("check", help="確認目標是進行中的 plan（最新、交付過也算），輸出路徑、基準、種類、交付次數、待補跑，沒有待補跑時一併執行交叉檢查；已結案的 plan 拒絕")
+    check = commands.add_parser("check", help="確認目標是進行中的 plan（分支上 main 還沒有的那個，交付過也算），輸出路徑、基準、種類、交付次數、待補跑，沒有待補跑時一併執行交叉檢查；已結案的 plan 拒絕")
     check.add_argument("specs_dir", help=specs_help)
-    check.add_argument("--plan", help="目標 plan 的資料夾名稱或路徑，例如 004-ranking；省略時採用唯一進行中的 plan")
+    check.add_argument("--plan", help="目標 plan 的資料夾名稱或路徑，例如 20261212-093000-ranking；省略時採用唯一進行中的 plan")
     check.add_argument("--owner", help="呼叫者的 skill 名稱（相依表中的擁有者，例如 api-plan）；有帶時另輸出它自己的輸入差異與上游的待補跑，並記下它開始執行，之後要以 plan_trace.py record 結束；不是擁有者的 skill 不帶")
     check.add_argument("--peek", action="store_true", help="只查詢，不記下擁有者開始執行；不是要開始執行擁有者的 SOP、只想看狀態或某個擁有者的輸入差異時加上")
     abandon = commands.add_parser("abandon", help="輸出放棄進行中 plan 的還原步驟（交付過時只還原到上次交付的 commit），不修改任何檔案")
@@ -537,7 +611,7 @@ def parse_args() -> argparse.Namespace:
     files.add_argument("specs_dir", help=specs_help)
     deliver = commands.add_parser("deliver", help="記下進行中 plan 的交付次數並建立一個 commit，不推送；可多次交付")
     deliver.add_argument("specs_dir", help=specs_help)
-    deliver.add_argument("--message-file", required=True, help="commit 訊息檔的路徑，必須放在倉庫以外；第一行在第 1 次交付為 deliver(NNN-短名): 標題，第 N 次為 deliver(NNN-短名#N): 標題")
+    deliver.add_argument("--message-file", required=True, help="commit 訊息檔的路徑，必須放在倉庫以外；第一行在第 1 次交付為 deliver(<plan 資料夾名稱>): 標題，第 N 次為 deliver(<plan 資料夾名稱>#N): 標題")
     return parser.parse_args()
 
 
@@ -563,7 +637,7 @@ def main() -> int:
     except Refused as refused:
         print(json.dumps({"ok": False, "refusals": refused.refusals}, ensure_ascii=False, indent=2))
         return 1
-    except Abort as error:
+    except (Abort, plan_git.GitError) as error:
         print(f"錯誤：{error}", file=sys.stderr)
         return 2
     print(json.dumps(result, ensure_ascii=False, indent=2))

@@ -110,7 +110,7 @@
 端點資料夾的異動範圍沒有任何 Example 或步驟要新增、修改或刪除，也沒有 Rule 要新增或刪除，只改 dsl.md（既有句型的測試撰寫語意、參數說明、參數對照與 Step 檔對照，或合併步驟不用改的重複句型）、feature 的註解（含 `# 預設值：` 註解）或既有 Rule 的名稱時，由主 agent 依 Phase 3 的規範直接修改該端點資料夾並通過 check_features.py，不開 sub-agent，在回報的「模式」寫明這個端點資料夾由主 agent 直接修改。用語表本來就由主 agent 增修，不影響判定。異動範圍有任何 Example 或步驟要變動，或有 Rule 要新增或刪除時，依 Rule 2 開 sub-agent。以下 Example 皆對照此異動範圍：
 
 ```text
-技術修正 plan 005-dsl-cleanup 的異動範圍：
+技術修正 plan 20261216-153045-dsl-cleanup 的異動範圍：
 - frontend/dsl.md：句型「系統處於 {前置狀態}」的測試撰寫語意刪去「技能剩餘次數由後端給定為各 1 次」（只改說明）
 - frontend/dsl.md：「進入第 {數字} 輪，輪到玩家 {玩家} 猜測」併入「進入第 {輪次} 輪，輪到玩家 {玩家} 猜測」，feature 的步驟同時符合兩者，不用改
 - backend/房間.feature：Rule「房間滿員時必須顯示「房間已滿」」改名為「房間滿員時再加入的玩家必須看到已滿的提示」，Example 不變

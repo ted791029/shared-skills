@@ -1,4 +1,4 @@
-# Truth 異動紀錄：004-ranking
+# Truth 異動紀錄：20261212-093000-ranking
 
 記錄這個 plan 對 truth 的新增（ADD）、修改（MOD）與刪除（DEL）。對象的路徑相對於 `specs/truth/`；原因是本 plan 的需求編號、開發發現的 AC 編號，或「技術：」加一句說明。
 

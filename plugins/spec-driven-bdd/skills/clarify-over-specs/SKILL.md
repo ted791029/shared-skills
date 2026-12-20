@@ -1,6 +1,6 @@
 ---
 name: clarify-over-specs
-description: 使用者已有 specify 產出的功能規格書（spec.md），要在技術研究前主動找出規格盲點、與使用者澄清並寫回 spec.md，或 plan 進行中使用者或 PM 要修改需求，或 dev-finding、spec-by-example 交辦改寫 spec.md 的需求，或呼叫 /clarify-over-specs 時使用此 skill。從功能描述產出 spec.md 交由 specify，問題撰寫與問答互動交由 clarify，驗收 feature 的改寫交由 spec-by-example，plan 的狀態檢查與記錄交由 plan-package，技術選型交由 technical-research。
+description: 使用者已有 specify 產出的功能規格書（spec.md），要在技術研究前主動找出規格盲點、與使用者澄清並寫回 spec.md，或 plan 進行中使用者或 PM 要修改需求，或 dev-finding、spec-by-example、merge-review 交辦改寫 spec.md 的需求，或呼叫 /clarify-over-specs 時使用此 skill。從功能描述產出 spec.md 交由 specify，問題撰寫與問答互動交由 clarify，驗收 feature 的改寫交由 spec-by-example，plan 的狀態檢查與記錄交由 plan-package，技術選型交由 technical-research。
 ---
 
 ## SOP
@@ -9,7 +9,7 @@ description: 使用者已有 specify 產出的功能規格書（spec.md），要
 
 1. DELEGATE 依 [plan-package](../plan-package/SKILL.md) 以 check 帶入目標 plan 與本 skill 名稱，確認目標是進行中的 plan 並取得待補跑與本 skill 的輸入差異，被拒絕時停止。
 2. READ 讀取這個 plan 的 spec.md、使用者或 PM 這次提出的需求變更或交辦修正的需求（連同交辦引用的 AC 原文），以及 `specs/truth/features/用語表.md` 的「模組」表。
-3. ASK spec.md 不存在時（例如技術修正 plan），回報需求的修改要先交付這個 plan，再以 /specify 開立有需求的 plan 處理，不記錄並停止。
+3. ASK spec.md 不存在時（例如技術修正 plan），回報需求的修改要在交付這個 plan 之後，以 /specify 開立有需求的 plan 處理，並建議先從最新的 main 開新的分支，不記錄並停止。
 4. READ 依 [憲法套用規範](../constitution/rules/憲法套用規範.md) 讀取 spec.md 適用的憲法條款。
 5. THINK 依 [串接規範](../plan-package/rules/串接規範.md) 在只為修改需求而執行（使用者或 PM 提出需求變更，或被交辦修正指定的需求）時，以這些變更為這次的差異，對 spec.md 中涉及它們的每個章節判斷連帶異動或不受影響，只把變更與連帶異動的章節列為這次的範圍；要找出規格盲點時以 spec.md 全文為範圍。
 6. THINK 依 [需求覆蓋分類法](rules/需求覆蓋分類法.md) 在這次的範圍內為每個分類判定 Clear、Partial 或 Missing，建立覆蓋地圖。

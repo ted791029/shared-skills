@@ -244,7 +244,7 @@ def check_plan_dir(plan_dir: Path) -> None:
     if not plan_dir.is_dir() or plan_dir.parent.name != "plans":
         raise Refused(
             f"找不到 plan 資料夾 {plan_dir.as_posix()}。請在專案根目錄執行，並傳入 specs/plans/<plan 資料夾名>，"
-            "例如 specs/plans/002-ranking"
+            "例如 specs/plans/20261212-093000-ranking"
         )
 
 
@@ -346,7 +346,7 @@ def parse_args() -> argparse.Namespace:
     for name, text in (("next-id", "輸出下一個句號 S#"), ("pull", "把 truth 的產出去掉標色後複製到 domain/ 當起點"),
                        ("push", "把 domain/ 的產出發布到 truth，並在模組圖標出這次 plan 新增的類別與成員")):
         cmd = sub.add_parser(name, help=text)
-        cmd.add_argument("plan", help="plan 資料夾，例如 specs/plans/002-ranking（在專案根目錄執行）；資料夾名就是標色寫出的 plan 名稱")
+        cmd.add_argument("plan", help="plan 資料夾，例如 specs/plans/20261212-093000-ranking（在專案根目錄執行）；資料夾名就是標色寫出的 plan 名稱")
         if name == "push":
             cmd.add_argument("--dry-run", action="store_true", help="只列出對 truth 的 ADD、MOD、DEL（只有標色不同的註明「只有標色變動」），不寫入")
     return parser.parse_args()

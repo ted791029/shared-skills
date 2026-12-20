@@ -616,7 +616,7 @@ def parse_own_docs(values: list[str]) -> dict[str, set[str]]:
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="檢查進行中的 plan 的 tasks.md：編號、已勾選任務的位置與內容、Phase 結構與順序（已開始的部分之後可重新開始一輪、Verify 唯一且在最後並在追加任務時重新開放）、"
                                                  "每個尚未開始的 Feature Phase 與修正 Phase 的三個任務與範疇、紅燈 Rule／Example 數、Phase 標頭、[重跑] 任務、非 Feature 任務的必讀、技術項、DEL 列與撤回 Rule 的涵蓋、NFR 重構分割與錨點。")
-    parser.add_argument("tasks_path", help="要檢查的 tasks.md 路徑，例如 specs/plans/004-ranking/tasks.md；它所在的資料夾就是 plan 資料夾")
+    parser.add_argument("tasks_path", help="要檢查的 tasks.md 路徑，例如 specs/plans/20261212-093000-ranking/tasks.md；它所在的資料夾就是 plan 資料夾")
     parser.add_argument("--own-doc", action="append", default=[], metavar="端點資料夾=路徑",
                         help="該端點 Planner 產出的介面文檔，Feature Phase 必讀不得列入；路徑的寫法與必讀相同（plan 的檔案相對於 plan 資料夾，truth 的檔案相對於 specs/truth/），以 / 結尾時視為資料夾；可重複，例如 --own-doc backend=contracts/ --own-doc database=data/ --own-doc frontend=ui/。未提供時略過此項並列在 skipped")
     parser.add_argument("--interfaces", action="append", default=[], metavar="端點資料夾/檔名.feature=介面ID,介面ID",
@@ -632,7 +632,7 @@ def main() -> int:
     args = parse_args()
     tasks_path = Path(args.tasks_path)
     if not tasks_path.is_file():
-        print(f"錯誤：找不到 {tasks_path}，請傳入 plan 資料夾中 tasks.md 的路徑，例如 specs/plans/004-ranking/tasks.md。", file=sys.stderr)
+        print(f"錯誤：找不到 {tasks_path}，請傳入 plan 資料夾中 tasks.md 的路徑，例如 specs/plans/20261212-093000-ranking/tasks.md。", file=sys.stderr)
         return 1
     plan_dir = tasks_path.resolve().parent
     truth_dir = plan_dir.parent.parent / "truth"

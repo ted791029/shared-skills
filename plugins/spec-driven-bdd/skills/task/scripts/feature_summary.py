@@ -21,6 +21,7 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "truth-changes" / "scripts"))
 import truth_changes  # noqa: E402
+import plan_trace  # noqa: E402  truth_changes 已把 plan-package 的 scripts 加進搜尋路徑
 
 REQUIREMENT_ID_PATTERN = re.compile(r"\b(?:FR|NFR|SC)-\d+\b")
 NFR_ID_PATTERN = re.compile(r"\bNFR-\d+\b")
@@ -74,7 +75,7 @@ FIXED_PHASES = ("Setup", "Foundational", RERUN, "移除", "技術項", "NFR 重�
 BLOCK_KEYS = ("core", "defaults", "other")
 PREAMBLE_KEYS = ("header", "core", "defaults", "other")
 NOT_IN_PROGRESS = ("{plan} 不是進行中的 plan（狀態：{status}）：已結案的 plan 唯讀，也無法再由 git 的差異得知它這次異動的 Rule；"
-                   "要修改或補做時請在最新的 plan 進行，或開立新的 plan（有需求時以 /specify，只為技術修正時以 plan-package 的 open）。")
+                   "要修改或補做時請在進行中的 plan 進行，或從最新的 main 開新的分支開立新的 plan（有需求時以 /specify，只為技術修正時以 plan-package 的 open）。")
 
 
 def problem(kind: str, message: str) -> dict:
@@ -381,20 +382,41 @@ def pattern_regex(pattern: str, cache: dict) -> re.Pattern:
     return cache[pattern]
 
 
-def truth_state(truth_features: Path) -> dict:
-    features = {f"{path.parent.name}/{path.name}": feature_state(path.read_text(encoding="utf-8"))
-                for path in sorted(truth_features.glob("*/*.feature"))}
-    patterns, values = {}, {}
-    for folder in sorted(path for path in truth_features.iterdir() if path.is_dir() and not path.name.startswith(".")):
-        dsl = folder / "dsl.md"
-        if dsl.is_file():
-            text = dsl.read_text(encoding="utf-8")
-            patterns[folder.name] = dsl_patterns(text)
-            values[f"{folder.name}/dsl.md"] = value_units(text, glossary=False)
-    glossary = truth_features / GLOSSARY
-    if glossary.is_file():
-        values[GLOSSARY] = value_units(glossary.read_text(encoding="utf-8"), glossary=True)
+def state_of(files: dict[str, str]) -> dict:
+    """一組 truth 的 features/ 檔案（相對路徑 → 內容）的摘要。"""
+    features, patterns, values = {}, {}, {}
+    for rel, text in sorted(files.items()):
+        if rel.count("/") == 1 and rel.endswith(".feature"):
+            features[rel] = feature_state(text)
+        elif rel.count("/") == 1 and rel.endswith("/dsl.md"):
+            patterns[rel.split("/")[0]] = dsl_patterns(text)
+            values[rel] = value_units(text, glossary=False)
+        elif rel == GLOSSARY:
+            values[GLOSSARY] = value_units(text, glossary=True)
     return {"features": features, "patterns": patterns, "values": values}
+
+
+def truth_state(truth_features: Path) -> dict:
+    paths = [*truth_features.glob("*/*.feature"), *truth_features.glob("[!.]*/dsl.md"), truth_features / GLOSSARY]
+    return state_of({path.relative_to(truth_features).as_posix(): path.read_text(encoding="utf-8") for path in paths if path.is_file()})
+
+
+def truth_snapshot_at(context: dict, commit: str) -> dict:
+    """某個 commit 的 truth 摘要，格式與紀錄的 truth 相同。"""
+    source = plan_trace.BaseSource(context["root"], commit, context["truth_rel"], context["truth_dir"])
+    state = state_of({rel[len(FEATURES_DIR) + 1:]: text for rel, text in source.files.items() if rel.startswith(FEATURES_DIR + "/")})
+    return {**state, "features": {key: snapshot(value) for key, value in state["features"].items()}}
+
+
+def move_base(recorded, old, new):
+    """把紀錄換算到新的基準：記錄時和當時的基準相同的單位（本 plan 沒有改過）改用新基準的內容，其餘保留紀錄；None 表示沒有這個單位。"""
+    if recorded == old:
+        return new
+    if not (isinstance(recorded, dict) and isinstance(old, (dict, type(None))) and isinstance(new, (dict, type(None)))):
+        return recorded
+    old, new = old or {}, new or {}
+    merged = {key: move_base(recorded.get(key), old.get(key), new.get(key)) for key in dict.fromkeys([*recorded, *old, *new])}
+    return {key: value for key, value in merged.items() if value is not None}
 
 
 def base_state(context: dict, current: dict) -> dict:
@@ -1049,6 +1071,10 @@ def analyze(plan_dir: Path, interface_overrides: dict[str, list[str]] | None = N
     checked = set(state["checked"])
     carry_work, carry_rerun = carried(record, checked)
     record_truth = record["truth"] if record else None
+    if record_truth and record.get("base") and record["base"] != context["base"]:
+        # 記錄之後才由 main 併入的內容已經實作過，不能當成這個 plan 的修改再排一次任務
+        plan_trace.plan_git.rebuild_bases(context["root"], context["opened_base"], record["base"])
+        record_truth = move_base(record_truth, truth_snapshot_at(context, record["base"]), truth_snapshot_at(context, context["base"]))
     record_patterns, record_values = {}, {}
     if record_truth:
         record_patterns = {endpoint: changed_patterns_of(endpoint, record_truth, current, feature_rows) for endpoint in current["patterns"]}
@@ -1204,7 +1230,8 @@ def analyze(plan_dir: Path, interface_overrides: dict[str, list[str]] | None = N
         "unverified_nfrs": [nfr for nfr in all_nfrs if nfr not in verified],
         "warnings": warnings,
     }
-    return summary, problems, {"current": current, "task_state": task_state, "record": record, "scope_root": scope_root, "plan_dir": plan_dir}
+    return summary, problems, {"current": current, "task_state": task_state, "record": record, "scope_root": scope_root, "plan_dir": plan_dir,
+                               "base": context["base"]}
 
 
 def build_record(summary: dict, extra: dict) -> dict:
@@ -1238,6 +1265,7 @@ def build_record(summary: dict, extra: dict) -> dict:
     keys = {entry["key"] for entry in tasks.values()}
     return {
         "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "base": extra["base"],
         "truth": {"features": {key: pack(snapshot(state)) for key, state in current["features"].items() if key in keys},
                   "patterns": current["patterns"], "values": current["values"]},
         "phases": phases,
@@ -1249,7 +1277,7 @@ def build_record(summary: dict, extra: dict) -> dict:
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="統計進行中的 plan 要排的 Feature Phase、修正 Phase 與 [重跑] 任務的範疇、Rule 數、Example 數、驗收 AC、需求聯集與最高優先故事，列出預設的 Phase 順序、tasks.md 的進度、"
                                                  "被刪除的 feature、truth-changes.md 的每一列 DEL、只刪除了 Example 的 Rule、撤回的 Rule、技術項與沒有被任何 Rule 驗證的 NFR；--record 寫入這次拆解的紀錄。")
-    parser.add_argument("plan_dir", help="plan 資料夾（含 truth-changes.md；需求 plan 另含 spec.md、plan.md 與 features/），例如 specs/plans/004-ranking")
+    parser.add_argument("plan_dir", help="plan 資料夾（含 truth-changes.md；需求 plan 另含 spec.md、plan.md 與 features/），例如 specs/plans/20261212-093000-ranking")
     parser.add_argument("--brief", action="store_true", help="省略每個 Phase、[重跑] 與 feature 的 Rule 清單，只輸出計數與排序所需欄位")
     parser.add_argument("--interfaces", action="append", default=[], metavar="端點資料夾/檔名.feature=介面ID,介面ID",
                         help="該 feature 經 dsl.md 技術對應走到的介面 ID；可重複。未指定的 feature 預設為該端點在 plan.md 介面盤點的全部介面")
@@ -1278,7 +1306,7 @@ def main() -> int:
     args = parse_args()
     plan_dir = Path(args.plan_dir)
     if not plan_dir.is_dir():
-        print(f"錯誤：找不到 plan 資料夾 {plan_dir}，請傳入 plan 的路徑，例如 specs/plans/004-ranking。", file=sys.stderr)
+        print(f"錯誤：找不到 plan 資料夾 {plan_dir}，請傳入 plan 的路徑，例如 specs/plans/20261212-093000-ranking。", file=sys.stderr)
         return 1
     summary, problems, extra = analyze(plan_dir, parse_interface_overrides(args.interfaces), parse_id_list(args.verified_nfr))
     if summary is None:

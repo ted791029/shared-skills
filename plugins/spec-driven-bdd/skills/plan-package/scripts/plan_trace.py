@@ -5,7 +5,7 @@
 """串接器：依相依表（同目錄的 dependencies.json）以內容計算每個擁有者輸入的摘要（以節為單位）。
 record 在擁有者跑完、結果是「改了」或「不用改」時把它目前的輸入摘要寫入 plan 的 .plan-trace.json；
 分流（--source 分流）時一次替多個待補跑的擁有者記錄「不用改」，並記下每個擁有者的理由；
-status 列出待補跑的擁有者、順序與變了的輸入單位（本 plan 沒有紀錄的擁有者以基準 commit 時的輸入比較），
+status 列出待補跑的擁有者、順序與變了的輸入單位（本 plan 沒有紀錄的擁有者以基準 commit 時的輸入比較；有紀錄的擁有者，記錄之後才由 main 併入、本 plan 沒有改過的單位不算變了，另列在 from_main），
 以及目前的紀錄是由分流判定的擁有者；--detail 時每個待補跑的擁有者都列出變了的單位（分流用）；
 deps 輸出相依表（產物的節、寫入者、事實的家與直接依據它的擁有者）。"""
 
@@ -21,12 +21,14 @@ import sys
 import time
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import plan_git  # noqa: E402
+
 SCRIPT_DIR = Path(__file__).resolve().parent
 DEPS_FILE = SCRIPT_DIR / "dependencies.json"
 PLAN_FILE = ".plan.json"
 TRACE_FILE = ".plan-trace.json"
 LOCK_FILE = ".plan-trace.lock"
-IN_PROGRESS = "進行中"
 KIND_DEFAULT = "需求"
 RESULTS = ("改了", "不用改")
 SOURCE_OWNER = "擁有者"
@@ -743,7 +745,7 @@ def diff_units(before: dict[str, str], after: dict[str, str]) -> list[dict]:
 def load_plan(plan_arg: str) -> dict:
     plan_dir = Path(plan_arg)
     if not plan_dir.is_dir():
-        raise Abort(f"找不到 plan 資料夾 {plan_dir}。請傳入 plan 的路徑，例如 specs/plans/004-ranking")
+        raise Abort(f"找不到 plan 資料夾 {plan_dir}。請傳入 plan 的路徑，例如 specs/plans/20261212-093000-ranking")
     plan_dir = plan_dir.resolve()
     plan_file = plan_dir / PLAN_FILE
     if not plan_file.is_file():
@@ -782,19 +784,28 @@ def git_context(plan_dir: Path) -> tuple[Path, str]:
     return root, truth_rel
 
 
+def plan_state_of(plan_dir: Path) -> dict:
+    """plan 是不是進行中、原因與基準（plan_git.py）。"""
+    try:
+        return plan_git.plan_status(plan_dir)
+    except plan_git.GitError as error:
+        raise Abort(str(error))
+
+
 class Tracker:
     """一個 plan 的串接狀態：目前與基準時的輸入、紀錄與待補跑。"""
 
     def __init__(self, plan_arg: str):
         plan = load_plan(plan_arg)
         self.plan_dir, self.data, self.truth_dir = plan["dir"], plan["data"], plan["truth_dir"]
-        if self.data.get("status") != IN_PROGRESS:
-            raise Abort(f"{self.plan_dir.name} 的狀態是「{self.data.get('status') or '未知'}」，只有進行中的 plan 有串接紀錄；已結案的 plan 唯讀。")
+        status = plan_state_of(self.plan_dir)
+        if not status["active"]:
+            raise Abort(f"{self.plan_dir.name} {status['label']}，只有進行中的 plan 有串接紀錄；已結案的 plan 唯讀。")
         self.kind = self.data.get("kind") or KIND_DEFAULT
-        self.base = str(self.data.get("base") or "")
+        self.base = status["base"]
         self.deps = load_deps()
         self.current = WorkingSource(self.plan_dir, self.truth_dir)
-        self._base_source = None
+        self._base_sources: dict[str, BaseSource] = {}
         self.trace = load_trace(self.plan_dir)
         tech = self.current.plan_text("技術項.md")
         changes = self.current.plan_text("truth-changes.md")
@@ -805,13 +816,32 @@ class Tracker:
         }
         self.owners = owners_for(self.deps, self.ctx)
 
-    def base_source(self):
-        if self._base_source is None:
-            if not self.base:
-                raise Abort(f"{self.plan_dir.name} 的 .plan.json 沒有基準 commit（base），無法判斷本 plan 還沒有紀錄的擁有者。請以 plan-package 重新開立 plan。")
+    def base_source(self, commit: str | None = None) -> "BaseSource":
+        commit = commit or self.base
+        if not commit:
+            raise Abort(f"{self.plan_dir.name} 的 .plan.json 沒有基準 commit（base），無法判斷本 plan 還沒有紀錄的擁有者。請以 plan-package 重新開立 plan。")
+        if commit not in self._base_sources:
             root, truth_rel = git_context(self.plan_dir)
-            self._base_source = BaseSource(root, self.base, truth_rel, self.truth_dir)
-        return self._base_source
+            plan_git.rebuild_bases(root, str(self.data.get("base") or ""), commit)
+            self._base_sources[commit] = BaseSource(root, commit, truth_rel, self.truth_dir)
+        return self._base_sources[commit]
+
+    def recorded_inputs(self, owner: dict, exprs: list[str], record: dict) -> tuple[dict[str, str], list[str]]:
+        """上次紀錄的輸入，換算到目前的基準：記錄時和當時的基準相同的單位（本 plan 沒有改過）改用目前基準的內容。
+        回傳換算後的輸入與被換算的單位；記錄之後基準沒有變時原樣回傳。"""
+        inputs, recorded_base = record.get("inputs", {}), record.get("base")
+        if not recorded_base or recorded_base == self.base:
+            return inputs, []
+        old = compute_inputs(owner, exprs, self.base_source(recorded_base), self.ctx)
+        new = compute_inputs(owner, exprs, self.base_source(), self.ctx)
+        moved = [unit for unit in sorted(set(old) | set(new)) if old.get(unit) != new.get(unit) and inputs.get(unit) == old.get(unit)]
+        result = dict(inputs)
+        for unit in moved:
+            if unit in new:
+                result[unit] = new[unit]
+            else:
+                result.pop(unit, None)
+        return result, moved
 
     def owner(self, name: str) -> dict:
         for item in self.owners:
@@ -836,8 +866,10 @@ class Tracker:
         current = compute_inputs(owner, exprs, self.current, self.ctx)
         scheduled = planner_scheduled(owner, self.ctx) if "prefix" in owner else None
         fresh = record is not None and "prefix" in owner and record.get("scheduled") is False and scheduled
+        from_main: list[str] = []
         if record is not None:
-            changes = diff_units(record.get("inputs", {}), current)
+            before, from_main = self.recorded_inputs(owner, exprs, record)
+            changes = diff_units(before, current)
             basis = "排進 Wave 後第一次執行（輸入集合擴大）" if fresh else "上次紀錄"
         elif exprs:
             changes = diff_units(compute_inputs(owner, exprs, self.base_source(), self.ctx), current)
@@ -851,7 +883,7 @@ class Tracker:
             "owner": owner["name"], "order": owner.get("order", 0), "wave": self.wave_order(owner) if "prefix" in owner else None,
             "recorded": record is not None and not fresh and not unfinished, "last_result": record.get("result") if record else None,
             "basis": basis, "pending": bool(changes) or unfinished, "unfinished": unfinished, "changes": changes,
-            "inputs": len(current), "via": owner.get("via", ""), "current": current, "scheduled": scheduled,
+            "inputs": len(current), "via": owner.get("via", ""), "current": current, "scheduled": scheduled, "from_main": from_main,
         }
 
     def all_status(self) -> list[dict]:
@@ -889,7 +921,9 @@ def run_status(plan_arg: str, owner_name: str | None, detail: bool = False) -> d
     pending = [public(item, None if detail else SAMPLE_LIMIT, detail=detail) for item in statuses if item["pending"]]
     triaged = [{"owner": name, "recorded_at": entry.get("recorded_at"), "reason": entry.get("reason", "")}
                for name, entry in sorted(tracker.trace["owners"].items()) if entry.get("source") == SOURCE_TRIAGE]
-    result = {"plan": tracker.plan_dir.name, "kind": tracker.kind, "base": tracker.base, "pending": pending, "triaged": triaged}
+    result = {"plan": tracker.plan_dir.name, "kind": tracker.kind, "base": tracker.base, "pending": pending, "triaged": triaged,
+              "from_main": [{"owner": item["owner"], "units": item["from_main"] if detail else item["from_main"][:SAMPLE_LIMIT], "count": len(item["from_main"])}
+                            for item in statuses if item["from_main"]]}
     if owner_name:
         owner = tracker.owner(owner_name)
         mine = next((item for item in statuses if item["owner"] == owner["name"]), None) or tracker.status_of(owner)
@@ -946,7 +980,7 @@ def run_record(plan_arg: str, owner_names: list[str], result_text: str, source: 
     now = datetime.datetime.now().astimezone().isoformat(timespec="seconds")
     entries = {}
     for owner, status in zip(owners, statuses):
-        entry = {"recorded_at": now, "result": result_text, "inputs": status["current"]}
+        entry = {"recorded_at": now, "result": result_text, "base": tracker.base, "inputs": status["current"]}
         if status["scheduled"] is not None:
             entry["scheduled"] = status["scheduled"]
         if source == SOURCE_TRIAGE:
@@ -1034,11 +1068,11 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="串接器：記錄擁有者的輸入摘要、列出待補跑與輸出相依表。")
     commands = parser.add_subparsers(dest="command", required=True)
     status = commands.add_parser("status", help="列出待補跑的擁有者、順序與變了的輸入單位")
-    status.add_argument("plan_dir", help="plan 資料夾，例如 specs/plans/004-ranking")
+    status.add_argument("plan_dir", help="plan 資料夾，例如 specs/plans/20261212-093000-ranking")
     status.add_argument("--owner", help="呼叫者的 skill 名稱；有帶時另輸出它自己的輸入差異（self）與上游的待補跑")
     status.add_argument("--detail", action="store_true", help="每個待補跑的擁有者都列出變了的單位（不截斷），分流時用")
     record = commands.add_parser("record", help="擁有者跑完、結果是改了或不用改時，記錄它目前的輸入摘要")
-    record.add_argument("plan_dir", help="plan 資料夾，例如 specs/plans/004-ranking")
+    record.add_argument("plan_dir", help="plan 資料夾，例如 specs/plans/20261212-093000-ranking")
     record.add_argument("--owner", required=True, action="append", help="擁有者的 skill 名稱，例如 api-plan；分流時可重複，一次記錄多個")
     record.add_argument("--result", required=True, help="這次的結果：改了 或 不用改（不能改不記錄）；分流只能是不用改")
     record.add_argument("--source", default=SOURCE_OWNER, help="判定來源：擁有者（預設，擁有者自己跑完）或 分流（plan-package 判定所有變了的單位都不受影響）")

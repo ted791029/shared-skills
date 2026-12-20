@@ -12,6 +12,9 @@ import subprocess
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "plan-package" / "scripts"))
+import plan_git  # noqa: E402
+
 SECTION_PATTERN = re.compile(r"^##\s+(.+?)\s*[（(]\s*(.+?)\s*[）)]\s*$")
 CELL_SPLIT_PATTERN = re.compile(r"(?<!\\)\|")
 SEPARATOR_PATTERN = re.compile(r"^:?-{3,}:?$")
@@ -34,7 +37,6 @@ TYPES = ("ADD", "MOD", "DEL")
 NO_CHANGE = "無異動"
 GIT_STATUS = {"A": "ADD", "D": "DEL"}
 STATUS_TEXT = {"ADD": "新增", "DEL": "刪除"}
-IN_PROGRESS = "進行中"
 
 
 class Abort(Exception):
@@ -194,7 +196,7 @@ def finding_acs(plan_dir: Path) -> set[str]:
 def load_context(plan_arg: str) -> dict:
     plan_dir = Path(plan_arg)
     if not plan_dir.is_dir():
-        raise Abort(f"找不到 plan 資料夾 {plan_dir}。請傳入 plan 的路徑，例如 specs/plans/004-ranking")
+        raise Abort(f"找不到 plan 資料夾 {plan_dir}。請傳入 plan 的路徑，例如 specs/plans/20261212-093000-ranking")
     plan_dir = plan_dir.resolve()
     plan_file = plan_dir / ".plan.json"
     if not plan_file.is_file():
@@ -213,23 +215,26 @@ def load_context(plan_arg: str) -> dict:
     prefix = git(plan_dir, "rev-parse", "--show-prefix").strip().strip("/")
     truth_rel = "/".join(prefix.split("/")[:-2] + ["truth"])
     sections, issues = parse_sections(record.read_text(encoding="utf-8"), truth_dir, truth_rel)
-    base = str(plan.get("base") or "")
-    status = str(plan.get("status") or "")
+    try:
+        state = plan_git.plan_status(plan_dir)
+    except plan_git.GitError as error:
+        raise Abort(str(error))
+    base, status = state["base"], state["label"]
     changes = None
-    if status == IN_PROGRESS:
-        if not base:
+    if state["active"]:
+        if not str(plan.get("base") or ""):
             raise Abort(f"{plan_dir.name} 的 .plan.json 沒有基準 commit（base）。請以 plan-package 重新開立 plan。")
         git(root, "rev-parse", "--verify", "--quiet", f"{base}^{{commit}}")
         changes = changed_files(root, base, truth_rel, load_ignore(truth_dir))
         print(f"基準 {base[:7]}，truth 底下實際異動 {len(changes)} 個檔案", file=sys.stderr)
     else:
-        print(f"{plan_dir.name} 的狀態是「{status or '未知'}」，只輸出已記錄的列，不比對 git 差異", file=sys.stderr)
+        print(f"{plan_dir.name} {status}，只輸出已記錄的列，不比對 git 差異", file=sys.stderr)
     spec = plan_dir / "spec.md"
     known_ids = None
     if spec.is_file():
         known_ids = set(REQUIREMENT_PATTERN.findall(spec.read_text(encoding="utf-8"))) | finding_acs(plan_dir)
     return {
-        "plan": plan_dir.name, "status": status, "base": base, "root": root, "truth_dir": truth_dir,
+        "plan": plan_dir.name, "status": status, "base": base, "opened_base": str(plan.get("base") or ""), "root": root, "truth_dir": truth_dir,
         "truth_rel": truth_rel, "sections": sections, "issues": issues, "changes": changes, "known_ids": known_ids,
     }
 
@@ -431,13 +436,13 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="解析 plan 的 truth-changes.md 並與 git 的實際差異比對。")
     commands = parser.add_subparsers(dest="command", required=True)
     query = commands.add_parser("query", help="輸出各 truth owner 已記錄的列與基準以來實際異動的 truth 檔案")
-    query.add_argument("plan_dir", help="plan 資料夾，例如 specs/plans/004-ranking")
+    query.add_argument("plan_dir", help="plan 資料夾，例如 specs/plans/20261212-093000-ranking")
     query.add_argument("--owner", help="只看這個 truth owner（truth-changes.md 中的節名，例如 api-plan）")
     mode = query.add_mutually_exclusive_group()
     mode.add_argument("--ac", help="只列原因含這個開發發現 AC 編號的列，例如 AC-08")
     mode.add_argument("--rules", action="store_true", help="改為列出異動的 feature 中新增、修改、刪除的 Rule 標題")
     check = commands.add_parser("check", help="核對表格與基準以來的實際異動是否一致，不一致時 exit code 為 1")
-    check.add_argument("plan_dir", help="plan 資料夾，例如 specs/plans/004-ranking")
+    check.add_argument("plan_dir", help="plan 資料夾，例如 specs/plans/20261212-093000-ranking")
     check.add_argument("--owner", help="只核對這個 truth owner；省略時核對所有 owner 與不屬於任何 owner 的異動")
     return parser.parse_args()
 

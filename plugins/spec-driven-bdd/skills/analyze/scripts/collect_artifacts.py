@@ -298,7 +298,7 @@ def endpoints_without_cases(endpoints: list[dict], feature_endpoints: list[dict]
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="盤點進行中的 plan 與 specs/truth/ 的必要產物、truth 用語表登記的端點資料夾、各端點的介面文檔（plan 的 ui/，或 truth-changes.md 中該 Planner 一節列出的對象）、這次有異動介面、涵蓋表卻沒有任何一列落在其端點資料夾的端點，以及 wave-report.md 中每個 Planner 的狀態與不能改的原因。")
-    parser.add_argument("plan_dir", help="plan 資料夾路徑，例如 specs/plans/004-ranking")
+    parser.add_argument("plan_dir", help="plan 資料夾路徑，例如 specs/plans/20261212-093000-ranking")
     return parser.parse_args()
 
 
@@ -309,7 +309,7 @@ def main() -> int:
     plan_dir = Path(args.plan_dir)
     truth_dir = plan_dir.resolve().parent.parent / "truth"
     if not plan_dir.is_dir() or plan_dir.resolve().parent.name != "plans" or not truth_dir.is_dir():
-        print(f"錯誤：{plan_dir} 不是 <specs>/plans/<plan 資料夾>，或找不到 <specs>/truth/；請傳入 plan 資料夾，例如 specs/plans/004-ranking。", file=sys.stderr)
+        print(f"錯誤：{plan_dir} 不是 <specs>/plans/<plan 資料夾>，或找不到 <specs>/truth/；請傳入 plan 資料夾，例如 specs/plans/20261212-093000-ranking。", file=sys.stderr)
         return 1
     root = project_root(plan_dir)
     required = [

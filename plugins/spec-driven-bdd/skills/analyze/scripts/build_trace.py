@@ -14,6 +14,8 @@ from pathlib import Path
 SCRIPTS = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPTS))
 sys.path.insert(0, str(SCRIPTS.parents[1] / "task" / "scripts"))
+sys.path.insert(0, str(SCRIPTS.parents[1] / "plan-package" / "scripts"))
+import plan_git  # noqa: E402
 from collect_artifacts import (GLOSSARY, collect_endpoints, display_path, project_root, read_feature_endpoints,  # noqa: E402
                                read_inventory, read_table, read_truth_changes, strip_code)
 from feature_summary import summarize  # noqa: E402
@@ -289,7 +291,7 @@ def yaml_operations(lines: list[str], route: str | None) -> list[dict]:
 
 
 def index_text(lines: list[str], suffix: str, doc: str, prefix: str, route: str | None, id_prefix: str = "") -> list[dict]:
-    """id_prefix 是這個 plan 的編號加斜線（例如 004/）：介面 ID 只在各 plan 內唯一，truth 的 dsl.md 以 `004/UI-01` 引用。
+    """id_prefix 是這個 plan 的編號加斜線（例如 20261212-093000/）：介面 ID 只在各 plan 內唯一，truth 的 dsl.md 以 `20261212-093000/UI-01` 引用。
     Markdown 段落的 interface 是它所在的、標題以介面 ID 開頭的段落的介面 ID（子段落沿用上層的）。"""
     sections = []
     parts = doc.split("/")
@@ -372,7 +374,8 @@ def mark_operation_changes(found: list[dict], base_lines: list[str] | None, rout
 
 def index_docs(plan_dir: Path, truth_dir: Path, endpoints: list[dict], routes: dict[str, str], show_base) -> tuple[list[dict], list[str]]:
     root = project_root(plan_dir)
-    id_prefix = plan_dir.resolve().name[:3] + "/"
+    number = plan_git.plan_id(plan_dir.resolve().name)
+    id_prefix = f"{number}/" if number else ""
     sections, unindexed = [], []
     for endpoint in endpoints:
         in_plan = endpoint["record"] == "plan"
@@ -1052,7 +1055,7 @@ def public_section(section: dict) -> dict:
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="解析進行中的 plan 與 specs/truth/，只追溯這個 plan 的異動，輸出需求（含所屬故事與優先順序）、受影響的既有功能、介面、介面文檔段落（含 operation 的每個回應）、Rule 與任務之間的追溯 JSON；段落與任務以操作或查證它的 Rule 對應，不以介面 ID 前綴推定。")
-    parser.add_argument("plan_dir", help="進行中的 plan 資料夾路徑，例如 specs/plans/004-ranking")
+    parser.add_argument("plan_dir", help="進行中的 plan 資料夾路徑，例如 specs/plans/20261212-093000-ranking")
     return parser.parse_args()
 
 
@@ -1063,7 +1066,7 @@ def main() -> int:
     plan_dir = Path(args.plan_dir)
     truth_dir = plan_dir.resolve().parent.parent / "truth"
     if not plan_dir.is_dir() or plan_dir.resolve().parent.name != "plans" or not truth_dir.is_dir():
-        print(f"錯誤：{plan_dir} 不是 <specs>/plans/<plan 資料夾>，或找不到 <specs>/truth/；請傳入 plan 資料夾，例如 specs/plans/004-ranking。", file=sys.stderr)
+        print(f"錯誤：{plan_dir} 不是 <specs>/plans/<plan 資料夾>，或找不到 <specs>/truth/；請傳入 plan 資料夾，例如 specs/plans/20261212-093000-ranking。", file=sys.stderr)
         return 1
     needed = [plan_dir / "spec.md", plan_dir / "plan.md", plan_dir / "tasks.md", plan_dir / COVERAGE, truth_dir / GLOSSARY]
     missing = [display_path(path, project_root(plan_dir)) for path in needed if not path.is_file()]
@@ -1076,8 +1079,8 @@ def main() -> int:
         print(f"錯誤：{error}", file=sys.stderr)
         return 1
     if context["changes"] is None:
-        print(f"錯誤：{context['plan']} 的狀態是「{context['status'] or '未知'}」，不是進行中的 plan；已結案的 plan 唯讀，不做分析。"
-              "請改為指定進行中的 plan，要開始新的迭代時以 /specify 開立新的 plan。", file=sys.stderr)
+        print(f"錯誤：{context['plan']} {context['status']}，不是進行中的 plan；已結案的 plan 唯讀，不做分析。"
+              "請改為指定進行中的 plan，要開始新的迭代時從最新的 main 開新的分支，以 /specify 開立新的 plan。", file=sys.stderr)
         return 1
     summary, problems = summarize(plan_dir)
     if summary is None:

@@ -24,7 +24,7 @@ description: "照片相簿整理器的實作任務清單"
   - NFR 約束：NFR-018
   - 📎 必讀：`research.md › R-16、R-18` — 環境變數載入方式與只監聽本機的決定以此為準
   - 📎 必讀：`spec.md › NFR-018` — 照片庫只能由使用者本人存取的要求以此為準
-- [ ] T006 實作 `apps/backend/src/db/pool.js` 與 `apps/backend/src/db/migrate.js`：依檔名順序執行 `apps/backend/src/db/migrations/*.sql` 並記錄已執行的版本，建立空的 `apps/backend/src/db/migrations/001_init.sql`
+- [ ] T006 實作 `apps/backend/src/db/pool.js` 與 `apps/backend/src/db/migrate.js`：依檔名順序執行 `apps/backend/src/db/migrations/*.sql` 並記錄已執行的版本，建立空的 `apps/backend/src/db/migrations/20261022113000_init.sql`
   - 📎 必讀：`research.md › R-16` — 遷移機制的做法以此為準
 - [ ] T007 實作 `apps/backend/src/server.js`、`apps/backend/src/app.js`、`apps/backend/src/lib/router.js` 與 `apps/backend/src/lib/http.js`：建立 http server、提供 `apps/frontend/dist` 靜態檔，未知路由回 404 與繁中錯誤訊息的 JSON
   - NFR 約束：NFR-019
@@ -41,15 +41,15 @@ description: "照片相簿整理器的實作任務清單"
 
 **驗收 AC**：無
 
-**預計修改**：`apps/backend/src/db/migrations/001_init.sql`
+**預計修改**：`apps/backend/src/db/migrations/20261022113000_init.sql`
 
 **📎 必讀**：
 
 - `plan.md › 原始碼（repo 根目錄）` — 遷移檔的位置以此為準
 
 - [ ] T010 [紅燈] 範疇：`specs/truth/features/database/匯入與分組.feature`：撰寫 3 條 Rule、3 個 Example 的 step definitions 與資料表 Driver，確認因 `albums` 資料表尚未建立而失敗
-- [ ] T011 [綠燈] 範疇：`specs/truth/features/database/匯入與分組.feature`：在 `001_init.sql` 建立 `albums`、`photos`、`uk_albums_album_date`、`uk_photos_content_hash` 與 `fk_photos_album_id`，讓 feature 通過
-- [ ] T012 [重構] 範疇：`specs/truth/features/database/匯入與分組.feature`：整理 `001_init.sql` 與資料表 Driver，不改變行為
+- [ ] T011 [綠燈] 範疇：`specs/truth/features/database/匯入與分組.feature`：在 `20261022113000_init.sql` 建立 `albums`、`photos`、`uk_albums_album_date`、`uk_photos_content_hash` 與 `fk_photos_album_id`，讓 feature 通過
+- [ ] T012 [重構] 範疇：`specs/truth/features/database/匯入與分組.feature`：整理 `20261022113000_init.sql` 與資料表 Driver，不改變行為
 
 ## Phase 4：filesystem/匯入與分組.feature
 
@@ -150,15 +150,15 @@ description: "照片相簿整理器的實作任務清單"
 
 **驗收 AC**：無
 
-**預計修改**：`apps/backend/src/db/migrations/001_init.sql`
+**預計修改**：`apps/backend/src/db/migrations/20261022113000_init.sql`
 
 **📎 必讀**：
 
 - `plan.md › 原始碼（repo 根目錄）` — 遷移檔的位置以此為準
 
 - [ ] T028 [紅燈] 範疇：`specs/truth/features/database/相簿排序.feature`：撰寫 1 條 Rule、1 個 Example 的 step definitions，確認因 `app_settings` 資料表尚未建立而失敗
-- [ ] T029 [綠燈] 範疇：`specs/truth/features/database/相簿排序.feature`：在 `001_init.sql` 建立 `app_settings`、預設列 `album_order_mode = date` 與 `ix_albums_position`，讓 feature 通過
-- [ ] T030 [重構] 範疇：`specs/truth/features/database/相簿排序.feature`：整理 `001_init.sql` 與資料表 Driver，不改變行為
+- [ ] T029 [綠燈] 範疇：`specs/truth/features/database/相簿排序.feature`：在 `20261022113000_init.sql` 建立 `app_settings`、預設列 `album_order_mode = date` 與 `ix_albums_position`，讓 feature 通過
+- [ ] T030 [重構] 範疇：`specs/truth/features/database/相簿排序.feature`：整理 `20261022113000_init.sql` 與資料表 Driver，不改變行為
 
 ## Phase 10：backend/相簿排序.feature
 

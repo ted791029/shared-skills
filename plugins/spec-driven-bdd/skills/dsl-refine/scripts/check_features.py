@@ -524,7 +524,7 @@ def check_coverage(plan_features: Path, features: Path, folders: list[Path], tec
 
 
 def check_ids(features: Path, folders: list[Path], include_glossary: bool) -> list[dict]:
-    """truth 的 dsl.md 與用語表引用 plan 的編號時必須帶 plan 前綴（例如 002/R-08）。"""
+    """truth 的 dsl.md 與用語表引用 plan 的編號時必須帶 plan 前綴（例如 20261128-140512/R-08）。"""
     paths = [folder / "dsl.md" for folder in folders] + ([features / GLOSSARY] if include_glossary else [])
     problems = []
     for path in paths:
@@ -533,7 +533,7 @@ def check_ids(features: Path, folders: list[Path], include_glossary: bool) -> li
         for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
             for match in BARE_ID.finditer(line):
                 problems.append({"file": path.relative_to(features).as_posix(), "line": number, "id": match.group(0),
-                                 "problem": f"引用 plan 的編號必須帶 plan 前綴，例如 002/{match.group(0)}"})
+                                 "problem": f"引用 plan 的編號必須帶 plan 前綴，例如 20261128-140512/{match.group(0)}"})
     return problems
 
 
@@ -548,7 +548,7 @@ def endpoint_name(folder: Path, features: Path) -> str:
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="檢查 truth 各端點的 feature 與 dsl.md：句型比對、DSL 範例、Data Table、起點句位置、Then 句型的回應與查證斷言、Outline、一句 When、標題不帶編號、dsl.md 指向 acceptance、編號的 plan 前綴，以及 plan 的 acceptance 的 AC 涵蓋（技術修正 plan 沒有 acceptance，只檢查涵蓋表的補充案例）。")
-    parser.add_argument("plan_dir", help="plan 資料夾，內含 features/acceptance/ 與 features/涵蓋表.md（.plan.json 的種類為技術修正時不需要 acceptance），例如 specs/plans/004-ranking")
+    parser.add_argument("plan_dir", help="plan 資料夾，內含 features/acceptance/ 與 features/涵蓋表.md（.plan.json 的種類為技術修正時不需要 acceptance），例如 specs/plans/20261212-093000-ranking")
     parser.add_argument("--features", help="truth 的 features 資料夾，預設為 plan 資料夾往上兩層的 truth/features，例如 specs/truth/features")
     parser.add_argument("--endpoint", action="append", help="只檢查指定的端點資料夾（相對 truth 的 features/ 的路徑，例如 backend 或 frontend），可重複；預設檢查全部並加做用語表的編號與 AC 涵蓋檢查")
     parser.add_argument("--fix-tables", action="store_true", help="檢查前先依顯示寬度對齊所有 feature 的表格")
@@ -561,13 +561,13 @@ def main() -> int:
     args = parse_args()
     plan_dir = Path(args.plan_dir)
     if not plan_dir.is_dir():
-        print(f"錯誤：找不到 plan 資料夾 {plan_dir}。請傳入 specs/plans/ 底下的 plan 資料夾，例如 specs/plans/004-ranking", file=sys.stderr)
+        print(f"錯誤：找不到 plan 資料夾 {plan_dir}。請傳入 specs/plans/ 底下的 plan 資料夾，例如 specs/plans/20261212-093000-ranking", file=sys.stderr)
         return 1
     plan_features = plan_dir / "features"
     acceptance = plan_features / "acceptance"
     technical = plan_kind(plan_dir) == TECH_FIX
     if not technical and (not acceptance.is_dir() or not any(acceptance.glob("*.feature"))):
-        print(f"錯誤：{plan_dir} 底下需要 features/acceptance/（含 .feature）。請先執行 spec-by-example，再傳入 plan 資料夾，例如 specs/plans/004-ranking；"
+        print(f"錯誤：{plan_dir} 底下需要 features/acceptance/（含 .feature）。請先執行 spec-by-example，再傳入 plan 資料夾，例如 specs/plans/20261212-093000-ranking；"
               f"只為技術修正的 plan 要以 plan-package open --kind 技術修正 開立", file=sys.stderr)
         return 1
     if technical:

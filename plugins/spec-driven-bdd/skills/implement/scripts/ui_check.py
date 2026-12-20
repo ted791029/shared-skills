@@ -237,7 +237,7 @@ def run(specs: Path, plan: str, phase: str | None, captures: Path, stage: str, s
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="UI 原型檢查：以 data-testid 配對原型與正式畫面的元素，比對 computed style。")
     parser.add_argument("specs_dir", help="專案的 specs 資料夾（例如 specs），專案根目錄為它的上一層")
-    parser.add_argument("--plan", required=True, help="進行中 plan 的資料夾名稱，例如 004-ranking")
+    parser.add_argument("--plan", required=True, help="進行中 plan 的資料夾名稱，例如 20261212-093000-ranking")
     scope = parser.add_mutually_exclusive_group(required=True)
     scope.add_argument("--phase", help="只查 tasks.md 這個 Phase 驗收 AC 對應的原型狀態，例如 7")
     scope.add_argument("--all", action="store_true", help="查 UI 契約列出的全部原型狀態")

@@ -1,6 +1,6 @@
 ---
 name: implement
-description: 使用者已有任務清單（tasks.md），要依任務把功能實作成程式碼，或呼叫 /implement 時使用此 skill。任務的拆解與未勾選任務的修正交由 task，BDD 紅燈、綠燈、重構、重跑與全端點驗證的執行交由 bdd，feature 與 dsl.md 交由 dsl-refine，plan.md 的原始碼段交由 system-analysis，主圖的修改交由 domain-design，UI 契約與原型的修改交由 ui-ux-plan，開發中發現的問題交由 dev-finding，plan 的狀態檢查與交付交由 plan-package。
+description: 使用者已有任務清單（tasks.md），要依任務把功能實作成程式碼，或呼叫 /implement 時使用此 skill。任務的拆解與未勾選任務的修正交由 task，BDD 紅燈、綠燈、重構、重跑與全端點驗證的執行交由 bdd，feature 與 dsl.md 交由 dsl-refine，plan.md 的原始碼段交由 system-analysis，主圖的修改交由 domain-design，UI 契約與原型的修改交由 ui-ux-plan，開發中發現的問題交由 dev-finding，plan 的狀態檢查與交付交由 plan-package，交付後把 main 併入分支與合併檢查交由 merge-review。
 ---
 
 ## SOP

@@ -19,8 +19,8 @@ REFERENCE_PATTERN = re.compile(r"(?<![A-Z])(FR|NFR|SC)-(\d{3})")
 STORY_REFERENCE_PATTERN = re.compile(r"(?<![A-Z])US(\d+)")
 AC_REFERENCE_PATTERN = re.compile(r"(?<![A-Za-z0-9])(AC-\d+)(?!\d)")
 TECH_ITEM_REFERENCE_PATTERN = re.compile(r"技術項「([^」]+)」")
-DECISION_REF_PATTERN = re.compile(r"(?<!\d)(\d{3})/R-(\d{2})(?!\d)")
-PLAN_DIR_PATTERN = re.compile(r"^(\d{3})-")
+DECISION_REF_PATTERN = re.compile(r"(?<!\d)(\d{8}-\d{6})/R-(\d{2})(?!\d)")
+PLAN_DIR_PATTERN = re.compile(r"^(\d{8}-\d{6})-")
 LEFTOVER_PATTERN = re.compile(r"\{\{[^}]*\}\}|<!-- 重複(開始|結束)")
 EXAMPLE_TITLE_PATTERN = re.compile(r"^(?:Example|Scenario Outline|Scenario Template|Scenario|例子|場景大綱|場景|劇本大綱|劇本)\s*[:：]\s*(AC-\d+)")
 TECH_ITEM_LINE_PATTERN = re.compile(r"^[-*]\s+(\S.*)$")
@@ -145,7 +145,7 @@ def check_requirement_refs(line_no: int, refs: str, context: dict, referenced: s
 def check_replaces(line_no: int, refs: str, context: dict) -> list[dict]:
     found = DECISION_REF_PATTERN.findall(refs)
     if not found:
-        return [{"type": "replaces", "line": line_no, "message": "「取代」欄沒有寫出被取代的決策；請寫成 <plan 編號>/R-<編號> 的「<被取代的部分>」，例如 001/R-07 的「長邊 400px」。"}]
+        return [{"type": "replaces", "line": line_no, "message": "「取代」欄沒有寫出被取代的決策；請寫成 <plan 編號>/R-<編號> 的「<被取代的部分>」，例如 20261120-101500/R-07 的「長邊 400px」。"}]
     problems = []
     for plan, number in found:
         if plan == context["plan_number"]:

@@ -1,6 +1,6 @@
 # 研究紀錄（Phase 0）：照片相簿整理器
 
-**Plan**：`001-photo-album-organizer` | **日期**：2026-10-22 | **規格**：[spec.md](./spec.md)
+**Plan**：`20261022-101500-photo-album-organizer` | **日期**：2026-10-22 | **規格**：[spec.md](./spec.md)
 
 使用者於規劃階段指定的技術方向：
 

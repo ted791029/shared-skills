@@ -57,14 +57,14 @@ python -m uv run "D:/work/report/.claude/skills/skill-pdf-form/scripts/extract_f
 
 **強度：MUST**
 
-腳本一律在專案根目錄執行。腳本的路徑參數（例如 `specs`、`specs/plans/004-ranking`）以專案根目錄為基準。
+腳本一律在專案根目錄執行。腳本的路徑參數（例如 `specs`、`specs/plans/20261212-093000-ranking`）以專案根目錄為基準。
 
 ### Good Example
 
 這個範例在專案根目錄執行，參數 `specs` 從專案根目錄出發。
 
 ```bash
-uv run "D:/work/report/.claude/skills/plan-package/scripts/plan_state.py" check specs --plan 004-ranking
+uv run "D:/work/report/.claude/skills/plan-package/scripts/plan_state.py" check specs --plan 20261212-093000-ranking
 ```
 
 ### Bad Example
@@ -73,7 +73,7 @@ uv run "D:/work/report/.claude/skills/plan-package/scripts/plan_state.py" check 
 
 ```bash
 cd "D:/work/report/.claude/skills/plan-package"
-uv run "D:/work/report/.claude/skills/plan-package/scripts/plan_state.py" check specs --plan 004-ranking
+uv run "D:/work/report/.claude/skills/plan-package/scripts/plan_state.py" check specs --plan 20261212-093000-ranking
 ```
 
 ## Rule 4 -- 腳本路徑必須取自 skill 實際位置
@@ -87,7 +87,7 @@ SKILL.md 掛載的腳本連結（例如 `scripts/plan_state.py`）相對於該 s
 這個範例以 SKILL.md 實際所在目錄組成絕對路徑，skill 裝在專案外也能找到腳本。
 
 ```bash
-uv run "D:/plugins/skill-workshop/skills/plan-package/scripts/plan_state.py" check specs --plan 004-ranking
+uv run "D:/plugins/skill-workshop/skills/plan-package/scripts/plan_state.py" check specs --plan 20261212-093000-ranking
 ```
 
 ### Bad Example
@@ -95,7 +95,7 @@ uv run "D:/plugins/skill-workshop/skills/plan-package/scripts/plan_state.py" che
 這個範例假設 skill 位於專案的 `.claude/skills/`，實際上由 plugin 安裝在專案外，執行時找不到腳本。
 
 ```bash
-uv run .claude/skills/plan-package/scripts/plan_state.py check specs --plan 004-ranking
+uv run .claude/skills/plan-package/scripts/plan_state.py check specs --plan 20261212-093000-ranking
 ```
 
 ## Rule 5 -- 參數一律加引號

@@ -1,6 +1,6 @@
 # 規格分析報告：照片相簿整理器
 
-**Plan**：`001-photo-album-organizer` | **日期**：2026-11-14 | **產生方式**：`/analyze`
+**Plan**：`20261022-101500-photo-album-organizer` | **日期**：2026-11-14 | **產生方式**：`/analyze`
 
 **結論**：可以進入 `/implement`。共 0 個 CRITICAL、1 個 HIGH，建議先處理 U1。
 

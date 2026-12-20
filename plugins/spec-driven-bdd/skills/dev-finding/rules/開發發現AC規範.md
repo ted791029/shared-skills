@@ -357,7 +357,7 @@ task 前的 review：PM 保留 AC-08（取代 AC-02）與 AC-09，已以 --confi
 已確認、不再詢問：AC-08（取代 AC-02，已完成）
 
 （使用者回覆：都保留）
-uv run "D:/plugins/spec-driven-bdd/skills/dev-finding/scripts/check_findings.py" specs/plans/004-ranking --confirm AC-09=AC-05 --confirm AC-10
+uv run "D:/plugins/spec-driven-bdd/skills/dev-finding/scripts/check_findings.py" specs/plans/20261212-093000-ranking --confirm AC-09=AC-05 --confirm AC-10
 ```
 
 ### Bad Example

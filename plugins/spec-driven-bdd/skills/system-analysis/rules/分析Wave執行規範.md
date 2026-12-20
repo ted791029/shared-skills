@@ -12,13 +12,13 @@
 
 ```text
 完整流程 Wave 3（並行）：
-- sub-agent 1 → data-plan：specs/plans/001-photo-album-organizer/plan.md、Wave 3、資料庫端
-- sub-agent 2 → storage-plan：specs/plans/001-photo-album-organizer/plan.md、Wave 3、檔案系統端
+- sub-agent 1 → data-plan：specs/plans/20261022-101500-photo-album-organizer/plan.md、Wave 3、資料庫端
+- sub-agent 2 → storage-plan：specs/plans/20261022-101500-photo-album-organizer/plan.md、Wave 3、檔案系統端
 
 依差異（範圍：後端、沒有排進 Wave 的資料庫端）：
 - Wave 1 前端不在範圍，不重跑
-- Wave 2 → sub-agent → api-plan：specs/plans/004-chat-pin/plan.md、Wave 2、後端
-- 最後 → sub-agent → data-plan：specs/plans/004-chat-pin/plan.md、Wave 無、資料庫端
+- Wave 2 → sub-agent → api-plan：specs/plans/20261212-093000-chat-pin/plan.md、Wave 2、後端
+- 最後 → sub-agent → data-plan：specs/plans/20261212-093000-chat-pin/plan.md、Wave 無、資料庫端
 ```
 
 ### Bad Example
@@ -93,9 +93,9 @@ Planner 依憲法套用規範處理的衝突分兩種。照條款撰寫後 PM �
 這個範例中 data-plan 照條款撰寫後使用者看到的行為不變，上游的研究決策經 dev-finding 記成技術項、衝突記入「憲法衝突」段後繼續；另一次執行的 api-plan 無法在不違反 AC-12 的前提下化解而回傳不能改，Wave 停止並交給 PM 決定。
 
 ```text
-Wave 3 data-plan 回傳：改了；techstack.md「資料庫」列引用的 001/R-03 決定「主鍵使用自動遞增整數」，與 C-DATA-02 衝突 → 主鍵已改為 UUID，使用者看到的行為不變
-→ 以 dev-finding 記成技術項：- 001/R-03 的主鍵使用自動遞增整數，與 C-DATA-02 衝突（data-plan；001 的 research.md R-03 與憲法 C-DATA-02；修正：technical-research）
-→ 記入「憲法衝突」：資料庫端 | 001 的 research.md R-03 | 主鍵使用自動遞增整數 | C-DATA-02 | 各表主鍵改為 UUID | 已記成技術項（修正：technical-research）；001 已結案，由 technical-research 在本 plan 新增決策取代 001/R-03
+Wave 3 data-plan 回傳：改了；techstack.md「資料庫」列引用的 20261022-101500/R-03 決定「主鍵使用自動遞增整數」，與 C-DATA-02 衝突 → 主鍵已改為 UUID，使用者看到的行為不變
+→ 以 dev-finding 記成技術項：- 20261022-101500/R-03 的主鍵使用自動遞增整數，與 C-DATA-02 衝突（data-plan；20261022-101500 的 research.md R-03 與憲法 C-DATA-02；修正：technical-research）
+→ 記入「憲法衝突」：資料庫端 | 20261022-101500 的 research.md R-03 | 主鍵使用自動遞增整數 | C-DATA-02 | 各表主鍵改為 UUID | 已記成技術項（修正：technical-research）；20261022-101500 已結案，由 technical-research 在本 plan 新增決策取代 20261022-101500/R-03
 → 繼續下一個 Wave
 
 Wave 2 api-plan 回傳：不能改；AC-12「聊天室一次列出全部訊息」與 C-API-03「列表 API 必須分頁」衝突，無法在不違反 AC-12 的前提下化解

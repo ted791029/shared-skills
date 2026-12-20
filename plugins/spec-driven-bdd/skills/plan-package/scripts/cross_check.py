@@ -541,16 +541,17 @@ def check_techstack(plan_dir: Path, truth_dir: Path, base: str) -> tuple[list[di
             issues.append(problem("techstack 與 research", where + item["message"], "technical-research", "由 technical-research 修正 techstack.md"))
         else:
             reminders.append(problem("techstack 與 research", where + item["message"], "technical-research",
-                                     "先前 plan 留下、本 plan 沒有改到的問題，不擋本 plan 的傳遞與交付；交付後另開技術修正 plan，以技術項交給 technical-research 修正"))
+                                     "先前 plan 留下、本 plan 沒有改到的問題，不擋本 plan 的傳遞與交付；之後從最新的 main 開新的分支，另開技術修正 plan，以技術項交給 technical-research 修正"))
     return issues, reminders
 
 
 def run(plan_arg: str, stage: str) -> dict:
     plan = trace.load_plan(plan_arg)
-    plan_dir, truth_dir, data = plan["dir"], plan["truth_dir"], plan["data"]
-    if data.get("status") != trace.IN_PROGRESS:
-        raise trace.Abort(f"{plan_dir.name} 不是進行中的 plan，已結案的 plan 唯讀，不做交叉檢查。")
-    base = str(data.get("base") or "")
+    plan_dir, truth_dir = plan["dir"], plan["truth_dir"]
+    status = trace.plan_state_of(plan_dir)
+    if not status["active"]:
+        raise trace.Abort(f"{plan_dir.name} {status['label']}，已結案的 plan 唯讀，不做交叉檢查。")
+    base = status["base"]
     if not base:
         raise trace.Abort(f"{plan_dir.name} 的 .plan.json 沒有基準 commit（base）。請以 plan-package 重新開立 plan。")
     techstack_issues, reminders = check_techstack(plan_dir, truth_dir, base)
@@ -569,7 +570,7 @@ def run(plan_arg: str, stage: str) -> dict:
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="交叉檢查：dsl.md 的識別碼、AC 的測試、tasks.md 的範疇、技術項的任務與 techstack 的一致。")
-    parser.add_argument("plan_dir", help="進行中的 plan 資料夾，例如 specs/plans/004-ranking")
+    parser.add_argument("plan_dir", help="進行中的 plan 資料夾，例如 specs/plans/20261212-093000-ranking")
     parser.add_argument("--stage", choices=("round", "deliver"), default="round",
                         help="round：每輪傳遞結束時（技術項只要求有任務）；deliver：交付前（技術項的任務要已勾選、truth 有異動就要有 tasks.md）")
     return parser.parse_args()

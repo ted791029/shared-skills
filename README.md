@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | `skill-workshop` | 建立與優化 skill 的工作流（12 個 skill） | `requirement-clarify` plugin、`uv` |
 | `requirement-clarify` | 以選項題訪談使用者，釐清需求缺口（1 個 skill） | 無 |
-| `spec-driven-bdd` | 以規格驅動（SDD）規劃、以 BDD 實作，從功能規格到通過測試的開發工作流（19 個 skill） | `requirement-clarify`、`skill-workshop`、`ui-studio` plugin、`uv` |
+| `spec-driven-bdd` | 以規格驅動（SDD）規劃、以 BDD 實作，從功能規格到通過測試的開發工作流（21 個 skill） | `requirement-clarify`、`skill-workshop`、`ui-studio` plugin、`uv` |
 | `ui-studio` | 設計前端畫面，產出原型、設計系統、修改規格與素材，不修改專案程式碼（2 個 skill） | `uv`（實測時另需 Chromium，第一次使用時會詢問是否安裝） |
 | `ooad-workflow` | 依物件導向分析（OOA）與設計（OOD）詳細思路圖，從需求文字產出主圖（類別圖）與軟體架構（7 個 skill） | `uv`（渲染檢查另需 PlantUML 與 mmdc，沒有時標為未驗證） |
 

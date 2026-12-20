@@ -15,9 +15,9 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
-# 專案檔案清單摘要的排除項目：只在專案根目錄排除的資料夾（skill、備份、版本庫）與 Markdown 文件（說明與待辦清單不影響測試結果），任何深度都排除的套件安裝目錄；
+# 專案檔案清單摘要的排除項目：只在專案根目錄排除的資料夾（skill、備份、版本庫、只在 GitHub 上執行的設定）與 Markdown 文件（說明與待辦清單不影響測試結果），任何深度都排除的套件安裝目錄；
 # specs/ 底下只計 specs/truth 的 .feature（plan 的文件與驗收案例、dsl.md、用語表與結果檔不影響測試結果，勾選任務或新增驗收案例不會讓結果失效）
-ROOT_EXCLUDED = {".claude", ".backup", ".git"}
+ROOT_EXCLUDED = {".claude", ".backup", ".git", ".github"}
 ROOT_EXCLUDED_SUFFIXES = (".md",)
 ANYWHERE_EXCLUDED = {"node_modules", ".venv"}
 SPECS_DIR = "specs"
@@ -105,7 +105,7 @@ def parse_args() -> argparse.Namespace:
         description="依序執行測試指令並輸出每個指令的結束碼與耗時。指令之間序列執行（它們共用同一個測試資料庫，不得同時執行）；"
         "測試失敗時結束碼非 0 是正常結果，只有逾時或無法啟動才讓本腳本以非零結束。"
         "全部指令結束後（含逾時）在 --out 寫出執行紀錄 run-<代號>.json：每個指令的結果與專案檔案清單摘要（路徑、大小、修改時間；"
-        "排除根目錄的 .claude、.backup、.git 與 Markdown 文件（*.md），任何深度的 node_modules、.venv，以及 specs/ 底下 specs/truth 的 .feature 以外的檔案），"
+        "排除根目錄的 .claude、.backup、.git、.github 與 Markdown 文件（*.md），任何深度的 node_modules、.venv，以及 specs/ 底下 specs/truth 的 .feature 以外的檔案），"
         "stdout 的 run_record 是它的路徑，存回結果時以 verify_result.py --run 傳入。"
         "每個指令都會拿到環境變數 SDD_UI_CAPTURE_DIR（正式畫面量測檔的目錄，預設 <root>/specs/truth/features/.ui-capture，會自動建立）"
         "與 SDD_UI_CAPTURE_JS（ui_capture.js 的絕對路徑），驗收測試以它們量測畫面；可用 --env 覆寫。"

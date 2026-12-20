@@ -253,7 +253,7 @@ def locate(args: argparse.Namespace) -> tuple[Path, Path, Path | None, Path, boo
     輸入不齊時印出說明並回傳 None。"""
     plan_dir = Path(args.plan_dir)
     if not plan_dir.is_dir():
-        print(f"錯誤：找不到 plan 資料夾 {plan_dir}。請傳入含 features/acceptance/ 的 plan 資料夾，例如 specs/plans/004-ranking", file=sys.stderr)
+        print(f"錯誤：找不到 plan 資料夾 {plan_dir}。請傳入含 features/acceptance/ 的 plan 資料夾，例如 specs/plans/20261212-093000-ranking", file=sys.stderr)
         return None
     plan_features = plan_dir / "features"
     acceptance = plan_features / "acceptance"
@@ -262,7 +262,7 @@ def locate(args: argparse.Namespace) -> tuple[Path, Path, Path | None, Path, boo
         print(f"{plan_dir.name} 是技術修正 plan，沒有 acceptance，AC 視為沒有", file=sys.stderr)
         acceptance = None
     elif not acceptance.is_dir() or not any(acceptance.glob("*.feature")):
-        print(f"錯誤：{acceptance} 底下沒有任何 .feature。請先執行 spec-by-example 產出驗收 feature，再傳入 plan 資料夾，例如 specs/plans/004-ranking；"
+        print(f"錯誤：{acceptance} 底下沒有任何 .feature。請先執行 spec-by-example 產出驗收 feature，再傳入 plan 資料夾，例如 specs/plans/20261212-093000-ranking；"
               f"只為技術修正的 plan 要以 plan-package open --kind 技術修正 開立", file=sys.stderr)
         return None
     truth = Path(args.truth) if args.truth else plan_dir.resolve().parent.parent / "truth"
@@ -384,7 +384,7 @@ def parse_args() -> argparse.Namespace:
                        ("diff", "比對 acceptance 與 plan 的產生紀錄，列出新增、修改、刪除的 AC 與它們對應的 Rule；比對 truth 的產生紀錄，列出手改過的 Example"),
                        ("record", f"寫入產生紀錄：plan 的 features/{RECORD_NAME} 記每個 AC 的原文雜湊與涵蓋表，truth 的 features/{RECORD_NAME} 記每個 Example 的雜湊")):
         command = sub.add_parser(name, help=text)
-        command.add_argument("plan_dir", help="plan 資料夾，內含 features/acceptance/（.plan.json 的種類為技術修正時不需要），例如 specs/plans/004-ranking")
+        command.add_argument("plan_dir", help="plan 資料夾，內含 features/acceptance/（.plan.json 的種類為技術修正時不需要），例如 specs/plans/20261212-093000-ranking")
         command.add_argument("--truth", help="truth 資料夾，預設為 plan 資料夾往上兩層的 truth/，例如 specs/truth")
     return parser.parse_args()
 

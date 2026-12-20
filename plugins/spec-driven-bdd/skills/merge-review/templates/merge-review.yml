@@ -1,0 +1,23 @@
+# 檢查 PR 分支的 review.md 還算不算數。檢查的程式由 /merge-review 放進 .github/merge-review/，更新也由它處理。
+# main 有新的 commit 時，GitHub 不會自動重跑已開的 PR。請在 branch protection 開啟「Require branches to be up to date before merging」，過期的報告才擋得住。
+name: merge-review
+
+on:
+  pull_request:
+    branches: ["{{main_branch}}"]
+
+permissions:
+  contents: read
+
+jobs:
+  merge-review:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python .github/merge-review/review_state.py check "{{specs_dir}}"

@@ -5,6 +5,14 @@ deliver({{plan_folder_name}}): {{iteration_title}}
 deliver({{plan_folder_name}}#{{delivery_number}}): {{iteration_title}}
 <!-- 重複結束 -->
 
+<!-- 重複開始：這次交付包含併入 main 的結果時一段，沒有則省略 -->
+合併
+- main 的 {{main_commit}}
+<!-- 重複開始：review.md 中每個已回答的問題一行，沒有則省略；改到同事的規則時寫出規則名稱 -->
+- {{question_title}} → {{decision}}
+<!-- 重複結束 -->
+
+<!-- 重複結束 -->
 需求
 <!-- 重複開始：每個使用者故事一行 -->
 - 使用者故事 {{story_number}} {{story_title}}（{{requirement_ids}}）
