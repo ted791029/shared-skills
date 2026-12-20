@@ -442,3 +442,48 @@ truth-changes.md：沒有 `features/backend/dsl.md ＞ 句型「系統處於 {�
 既有：系統處於 "雙方已加入" → 建立房間、兩人加入
 處理：依 backend/dsl.md 改寫成另把雙方技能次數設為 1 → 既有 feature 的 42 個 Example 起點被改
 ```
+
+## Rule 16 -- 停在原型狀態的 Example 結束前量測畫面
+
+**強度：MUST**
+
+進行中 plan 的 `ui/ui-contract.md` 狀態表「驗收 AC」欄列出某個 AC，而範疇的 Example 屬於該 AC（依 `features/涵蓋表.md`）且最後一個 Then 斷言通過時畫面停在該狀態，必須在這之後、清理之前於頁面中執行環境變數 `SDD_UI_CAPTURE_JS` 指向的 ui_capture.js，把回傳值原樣以 JSON 寫到 `$SDD_UI_CAPTURE_DIR/<原型頁名>@<狀態>.json`：原型頁名是「原型」欄的 HTML 檔名去掉 `.html`，狀態是網址的 `state` 參數，沒有時寫 `default`。量測寫在 Driver 或測試支援程式的共用函式，由 step 或 hook 呼叫，不得寫進產品程式；最後一個 Then 是其他 Example 也在用的既有 step 時，不改寫該 step，改在只於 Example 通過時執行的 After hook 中依 Example 名稱或標籤呼叫量測。量測前等字型載入完成與畫面上的請求結束（框架沒有等待網路閒置的功能時，等畫面上的載入指示消失）；`SDD_UI_CAPTURE_DIR` 沒有設定時略過量測。視窗大小與深淺色照專案測試設定，不為量測另外調整。同一個狀態有多個 Example 走到時，量測其中最後執行的一個即可。以下 Example 皆對照此狀態表：
+
+```markdown
+| 狀態 | 呈現 | 原型 | 驗收 AC |
+|---|---|---|---|
+| 空狀態 | 單字庫沒有單字時顯示說明與前往影片的連結 | `vocabulary.html?state=empty` | AC-09 |
+```
+
+### Good Example
+
+這個範例在 AC-09 的 Example 斷言完空狀態後，以共用的量測函式寫出 `vocabulary@empty.json`，沒有設定量測目錄時不量測。
+
+```ts
+// tests/e2e/support/uiCapture.ts
+export async function captureUi(page: Page, file: string) {
+  const dir = process.env.SDD_UI_CAPTURE_DIR
+  if (!dir) return
+  await page.waitForLoadState('networkidle')
+  await page.evaluate(() => document.fonts.ready)
+  const result = await page.evaluate(fs.readFileSync(process.env.SDD_UI_CAPTURE_JS!, 'utf8'))
+  fs.writeFileSync(path.join(dir, `${file}.json`), JSON.stringify(result))
+}
+
+// tests/e2e/steps/modules/管理單字庫/單字庫.ts
+Then('單字庫顯示沒有單字的說明', async ({ page }) => {
+  await expect(page.getByTestId('web-vocab-empty')).toBeVisible()
+  await captureUi(page, 'vocabulary@empty')
+})
+```
+
+### Bad Example
+
+這個範例在進入頁面的 Given 就量測，畫面還在載入中，量到的是載入狀態；檔名也漏了狀態，原型檢查把它當成成功狀態比對，回報大量不存在的樣式差異，真正的空狀態則顯示未量測。
+
+```ts
+Given('使用者打開單字庫', async ({ page }) => {
+  await page.goto('/vocabulary')
+  await captureUi(page, 'vocabulary')
+})
+```

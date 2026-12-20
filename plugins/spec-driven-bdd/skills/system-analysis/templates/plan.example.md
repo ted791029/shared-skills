@@ -100,6 +100,10 @@ tests/
 **結構決策**：採用前端 ＋ 後端兩個專案的 Web 應用程式結構，並以 npm workspaces 管理；`apps/` 是產品程式，`tests/e2e/` 是驗收測試，feature 由 `tests/e2e/cucumber.mjs` 從 `specs/truth/features/` 收集，step、Driver 與測試設定都放在 `tests/e2e/`，不放進 `specs/`。
 後端分為 `routes/`、`domain/`、`db/`：相簿排序、去重與日期推估等業務規則集中在 `domain/`，`routes/` 只做 HTTP 轉換、`db/` 只做資料庫與檔案存取，讓業務規則可以集中測試，並達到 90% 覆蓋率要求。
 
+**主圖名稱的別名**：
+
+無：這個 plan 沒有主圖（`specs/truth/domain/` 不存在）
+
 ## 分析流程規劃
 
 ### 介面盤點

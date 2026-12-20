@@ -12,7 +12,7 @@ description: 使用者已有 dsl-refine 產出的端點 feature 與 dsl.md，要
 3. THINK subcommand 為 verify 時略過本 Phase 其餘 Step，直接執行 Phase 5。
 4. DELEGATE 依 [全端點驗證規範](rules/全端點驗證規範.md) 執行 Phase 5 的 Step 1 至 Step 3，確認所有端點的測試環境就緒且沒有殘留的測試行程。
 5. DELEGATE 依 [resolve_scope.py](scripts/resolve_scope.py) 與 [腳本執行規範](rules/script-執行規範.md) 把範疇展開為端點資料夾與 Example 行號清單（Rule 行或 Rule 名稱展開為其下全部 Example，換算依範疇與執行規範）。
-6. READ 讀取範疇所屬端點資料夾的 feature 與 dsl.md、`specs/truth/features/用語表.md`、`specs/truth/techstack.md`、`specs/truth/domain/` 的主圖、進行中 plan 的 plan.md 的原始碼、`truth-changes.md` 與該端點介面文檔、呼叫者附帶的必讀與 NFR 約束在 spec.md 的原文，以及既有的 step definitions、Driver 與產品程式。
+6. READ 讀取範疇所屬端點資料夾的 feature 與 dsl.md、`specs/truth/features/用語表.md`、`specs/truth/techstack.md`、`specs/truth/domain/` 的主圖、進行中 plan 的 plan.md 的原始碼、`truth-changes.md` 與該端點介面文檔、`ui/ui-contract.md` 中範疇介面的狀態對應與對應的原型頁面、`features/涵蓋表.md`、呼叫者附帶的必讀與 NFR 約束在 spec.md 的原文，以及既有的 step definitions、Driver 與產品程式。
 7. THINK 依 [範疇與執行規範](rules/範疇與執行規範.md) 從專案測試設定判定範疇的 step 目錄、範疇指令、端點資料夾指令與任務指令組。
 8. ASK 依 [停下回報規範](rules/停下回報規範.md) 在測試設定未依 [範疇與執行規範](rules/範疇與執行規範.md) 的就緒標準就緒時停下回報。
 9. DELEGATE 依 [全端點驗證規範](rules/全端點驗證規範.md) 在 `specs/truth/features/.verify-result.json` 不存在時以完整指令組執行 Phase 5 的 Step 4 至 Step 9 建立上次結果（不傳 `--ran-scope`）。
@@ -23,28 +23,30 @@ description: 使用者已有 dsl-refine 產出的端點 feature 與 dsl.md，要
 ### Phase 2 --- 紅燈（red）
 
 1. WRITE 依 [Step definitions 撰寫規範](rules/step-definitions-撰寫規範.md) 依 dsl.md 撰寫範疇內尚未定義、或句型的測試寫法已改的 step definitions 與 Driver。
-2. DELEGATE 依 [範疇與執行規範](rules/範疇與執行規範.md) 與 [全端點驗證規範](rules/全端點驗證規範.md) 與 [紅燈規範](rules/紅燈規範.md) 以任務指令組（改寫既有 step 時另加範疇外用到它的 Example）或它的部分重跑執行 Phase 5 的 Step 4 至 Step 8，判定範疇內每個 Example 的失敗原因與回歸。
-3. ASK 依 [停下回報規範](rules/停下回報規範.md) 在 feature 或 dsl.md 有問題，或失敗原因是其他端點尚未實作時停下回報。
-4. WRITE 依 [Step definitions 撰寫規範](rules/step-definitions-撰寫規範.md) 在失敗原因是測試程式錯誤或有本階段可修正的回歸時修正測試程式，修正後回到 Step 2。
-5. WRITE 依 [紅燈規範](rules/紅燈規範.md) 在範疇內的 Example 第一次就通過時破壞產品程式，破壞後回到 Step 2。
-6. DELEGATE 依 [全端點驗證規範](rules/全端點驗證規範.md) 以最後一次任務指令組執行與其後各次部分重跑的報告與參數執行 Phase 5 的 Step 9 至 Step 10 存回結果。
-7. WRITE 依 [紅燈規範](rules/紅燈規範.md) 寫出紅燈完成說明。
+2. WRITE 依 [Step definitions 撰寫規範](rules/step-definitions-撰寫規範.md) 與 [ui_capture.js](scripts/ui_capture.js) 在範疇的 Example 走到 UI 契約狀態對應的驗收 AC 時，於該 Example 結束前量測畫面。
+3. DELEGATE 依 [範疇與執行規範](rules/範疇與執行規範.md) 與 [全端點驗證規範](rules/全端點驗證規範.md) 與 [紅燈規範](rules/紅燈規範.md) 以任務指令組（改寫既有 step 時另加範疇外用到它的 Example）或它的部分重跑執行 Phase 5 的 Step 4 至 Step 8，判定範疇內每個 Example 的失敗原因與回歸。
+4. ASK 依 [停下回報規範](rules/停下回報規範.md) 在 feature 或 dsl.md 有問題，或失敗原因是其他端點尚未實作時停下回報。
+5. WRITE 依 [Step definitions 撰寫規範](rules/step-definitions-撰寫規範.md) 在失敗原因是測試程式錯誤或有本階段可修正的回歸時修正測試程式，修正後回到 Step 3。
+6. WRITE 依 [紅燈規範](rules/紅燈規範.md) 在範疇內的 Example 第一次就通過時破壞產品程式，破壞後回到 Step 3。
+7. DELEGATE 依 [全端點驗證規範](rules/全端點驗證規範.md) 以最後一次任務指令組執行與其後各次部分重跑的報告與參數執行 Phase 5 的 Step 9 至 Step 10 存回結果。
+8. WRITE 依 [紅燈規範](rules/紅燈規範.md) 寫出紅燈完成說明。
 
 ### Phase 3 --- 綠燈（green）
 
 1. ASK 依 [階段範圍規範](rules/階段範圍規範.md) 與 [停下回報規範](rules/停下回報規範.md) 在現況中範疇內有 Example 既不是業務行為尚未實作的紅燈，也沒有通過時停下回報。
-2. WRITE 依 [綠燈規範](rules/綠燈規範.md) 依呼叫者附帶的必讀與 NFR 約束撰寫讓範疇通過的最小產品程式，範疇已通過時不新增產品程式，並還原紅燈留下的破壞。
-3. DELEGATE 依 [範疇與執行規範](rules/範疇與執行規範.md) 與 [全端點驗證規範](rules/全端點驗證規範.md) 在本階段修改過檔案時以任務指令組或它的部分重跑執行 Phase 5 的 Step 4 至 Step 8。
-4. ASK 依 [停下回報規範](rules/停下回報規範.md) 在 feature 或 dsl.md 矛盾或無法實作、主圖缺少範疇需要的類別或操作、失敗原因是其他端點尚未實作，或範疇內出現測試程式錯誤時停下回報。
-5. WRITE 依 [階段範圍規範](rules/階段範圍規範.md) 在範疇未全部通過或有本階段可修正的回歸時修正產品程式，修正後回到 Step 3。
-6. DELEGATE 依 [全端點驗證規範](rules/全端點驗證規範.md) 在最後一次執行是部分重跑時以任務指令組執行 Phase 5 的 Step 4 至 Step 8，有失敗或回歸時回到 Step 5。
-7. DELEGATE 依 [全端點驗證規範](rules/全端點驗證規範.md) 以最後一次執行的報告與參數執行 Phase 5 的 Step 9 至 Step 10 存回結果。
-8. WRITE 依 [綠燈規範](rules/綠燈規範.md) 寫出綠燈完成說明。
+2. WRITE 依 [綠燈規範](rules/綠燈規範.md) 在範疇尚未通過、有主圖且範疇用到主圖類別時，把範疇馬上會用到的主圖類別與操作寫成骨架（類別、方法名稱、參數、回傳型別與類別之間的依賴，方法本體留空），已存在的類別只補缺少的操作。
+3. WRITE 依 [綠燈規範](rules/綠燈規範.md) 依呼叫者附帶的必讀與 NFR 約束，在骨架的操作中撰寫讓範疇通過的最小產品程式，畫面照原型對應元素的結構與樣式，範疇已通過時不新增產品程式，並還原紅燈留下的破壞。
+4. DELEGATE 依 [範疇與執行規範](rules/範疇與執行規範.md) 與 [全端點驗證規範](rules/全端點驗證規範.md) 在本階段修改過檔案時以任務指令組或它的部分重跑執行 Phase 5 的 Step 4 至 Step 8。
+5. ASK 依 [停下回報規範](rules/停下回報規範.md) 在 feature 或 dsl.md 矛盾或無法實作、主圖缺少範疇需要的類別或操作、失敗原因是其他端點尚未實作，或範疇內出現測試程式錯誤時停下回報。
+6. WRITE 依 [階段範圍規範](rules/階段範圍規範.md) 在範疇未全部通過或有本階段可修正的回歸時修正產品程式，修正後回到 Step 4。
+7. DELEGATE 依 [全端點驗證規範](rules/全端點驗證規範.md) 在最後一次執行是部分重跑時以任務指令組執行 Phase 5 的 Step 4 至 Step 8，有失敗或回歸時回到 Step 6。
+8. DELEGATE 依 [全端點驗證規範](rules/全端點驗證規範.md) 以最後一次執行的報告與參數執行 Phase 5 的 Step 9 至 Step 10 存回結果。
+9. WRITE 依 [綠燈規範](rules/綠燈規範.md) 寫出綠燈完成說明。
 
 ### Phase 4 --- 重構（refactor）
 
 1. ASK 依 [階段範圍規範](rules/階段範圍規範.md) 與 [停下回報規範](rules/停下回報規範.md) 在現況中範疇內有 Example 未通過時停下回報。
-2. WRITE 依 [重構規範](rules/重構規範.md) 與 [階段範圍規範](rules/階段範圍規範.md) 與 [Step definitions 撰寫規範](rules/step-definitions-撰寫規範.md) 在不改變行為的前提下重構範疇對應的 step definitions、Driver 與產品程式，呼叫者附帶任務描述時依描述重構。
+2. WRITE 依 [重構規範](rules/重構規範.md) 與 [階段範圍規範](rules/階段範圍規範.md) 與 [Step definitions 撰寫規範](rules/step-definitions-撰寫規範.md) 在不改變行為的前提下重構範疇對應的 step definitions、Driver 與產品程式，呼叫者附帶任務描述或檢查問題清單時依它重構。
 3. DELEGATE 依 [範疇與執行規範](rules/範疇與執行規範.md) 與 [全端點驗證規範](rules/全端點驗證規範.md) 在本階段修改過檔案時以任務指令組或它的部分重跑執行 Phase 5 的 Step 4 至 Step 8。
 4. WRITE 依 [重構規範](rules/重構規範.md) 在範疇未全部通過或有本階段可修正的回歸時修正或還原這次重構，修正後回到 Step 3。
 5. DELEGATE 依 [全端點驗證規範](rules/全端點驗證規範.md) 在最後一次執行是部分重跑時以任務指令組執行 Phase 5 的 Step 4 至 Step 8，有失敗或回歸時回到 Step 4。

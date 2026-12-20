@@ -25,7 +25,7 @@ description: 執行 plan.md 分析 Wave 中前端（介面 ID 前綴 UI）的分
 1. WRITE 依憲法條款與 [ui-contract.md](templates/ui-contract.md) 與 [ui-contract.example.md](templates/ui-contract.example.md) 在 plan 資料夾撰寫 `ui/ui-contract.md`。
 2. DELEGATE 使用 ui-design skill（可由 ui-studio plugin 提供，或為與本 skill 資料夾同層的 `ui-design` 資料夾）在這次範圍有新增的頁面或畫面有變動的修改頁面時，以 `ui/ui-contract.md`、`specs/truth/ui/PRODUCT.md`、spec.md 中這些介面列依據的使用者故事、`specs/truth/ui/DESIGN.md`、憲法條款、[UI 分析規範](rules/UI分析規範.md) 的原型要求與 [index.html](templates/prototype.example/index.html) 與 [album.html](templates/prototype.example/album.html) 與 [states.html](templates/prototype.example/states.html) 的結構為依據，以撰寫原型與檢查為範圍、不可詢問的方式，tokens 取自 `specs/truth/ui/tokens.css`、素材位置為 `ui/prototype/assets/`、素材清單為 `ui/prototype/素材清單.md`、截圖放在系統暫存，在 plan 資料夾的 `ui/prototype/` 為每個頁面撰寫 HTML 原型與 `states.html` 狀態入口，並在 `ui/檢查報告.md` 撰寫檢查報告，兩者都沒有時不得自行代替，停止並請使用者安裝 ui-studio plugin，agent 不支援 plugin 時改為把 `ui-design` 與 `ui-assets` 資料夾複製到同層。
 3. WRITE 依 [UI 分析規範](rules/UI分析規範.md) 在這次只為既有元素補上定位時，直接在原型的同一元素加上 `data-testid`。
-4. THINK 依 [UI 分析規範](rules/UI分析規範.md) 逐頁核對 `ui/prototype/` 與 `ui/ui-contract.md` 的頁面、操作、狀態、文案與定位是否一致。
+4. THINK 依 [UI 分析規範](rules/UI分析規範.md) 逐頁核對 `ui/prototype/` 與 `ui/ui-contract.md` 的頁面、操作、狀態、文案、定位，以及狀態對應的原型網址與驗收 AC 是否一致。
 5. THINK 依 [憲法套用規範](../constitution/rules/憲法套用規範.md) 逐條核對 `ui/ui-contract.md` 是否符合憲法條款。
 6. THINK 依 [憲法套用規範](../constitution/rules/憲法套用規範.md) 逐條核對 `ui/prototype/` 的每個 HTML 是否符合憲法條款。
 7. DELEGATE 依 [dev-finding](../dev-finding/SKILL.md) 在依憲法改正會改變 PM 看得到的行為，或衝突的後續處理要由上游擁有者修正時，以 record 記錄。

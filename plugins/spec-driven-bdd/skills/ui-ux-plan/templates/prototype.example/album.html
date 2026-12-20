@@ -160,8 +160,8 @@
   <header class="top">
     <div class="top-inner">
       <a class="back" id="back" href="index.html"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 3.5L5.5 9l5.5 5.5"/></svg>相簿</a>
-      <h1 id="title"></h1>
-      <p class="sub" id="sub"></p>
+      <h1 id="title" data-testid="album-title"></h1>
+      <p class="sub" id="sub" data-testid="album-summary"></p>
     </div>
   </header>
 </div>
@@ -174,34 +174,35 @@
 <dialog class="lightbox" id="lightbox" data-testid="photo-lightbox" aria-label="照片放大檢視">
   <div class="lb-ambient" id="lb-ambient" aria-hidden="true"></div>
   <div class="lb-bar">
-    <button class="lb-btn" id="lb-close"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3L5 8l5 5"/></svg><span>返回相簿</span></button>
-    <div class="lb-info" id="lb-info" aria-live="polite"></div>
-    <button class="lb-btn danger" id="lb-del"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4h11M6 4V2.5h4V4M4 4l.7 9.5h6.6L12 4M6.8 6.5v4.5M9.2 6.5v4.5"/></svg><span class="label">刪除照片</span></button>
+    <button class="lb-btn" id="lb-close" data-testid="lightbox-close"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3L5 8l5 5"/></svg><span>返回相簿</span></button>
+    <div class="lb-info" id="lb-info" data-testid="lightbox-info" aria-live="polite"></div>
+    <button class="lb-btn danger" id="lb-del" data-testid="lightbox-delete"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4h11M6 4V2.5h4V4M4 4l.7 9.5h6.6L12 4M6.8 6.5v4.5M9.2 6.5v4.5"/></svg><span class="label">刪除照片</span></button>
   </div>
   <div class="lb-stage" id="lb-stage">
-    <button class="lb-nav prev" id="lb-prev" aria-label="上一張"><svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4l-7 7 7 7"/></svg></button>
-    <div class="lb-media" id="lb-media"></div>
-    <button class="lb-nav next" id="lb-next" aria-label="下一張"><svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4l7 7-7 7"/></svg></button>
+    <button class="lb-nav prev" id="lb-prev" data-testid="lightbox-prev" aria-label="上一張"><svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4l-7 7 7 7"/></svg></button>
+    <div class="lb-media" id="lb-media" data-testid="lightbox-media"></div>
+    <button class="lb-nav next" id="lb-next" data-testid="lightbox-next" aria-label="下一張"><svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4l7 7-7 7"/></svg></button>
   </div>
   <div class="toast" id="lb-toast" role="status"></div>
 </dialog>
 
-<dialog class="confirm" id="confirm" aria-labelledby="confirm-title" aria-describedby="confirm-desc">
+<dialog class="confirm" id="confirm" data-testid="delete-confirm" aria-labelledby="confirm-title" aria-describedby="confirm-desc">
   <div class="confirm-icon" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4h11M6 4V2.5h4V4M4 4l.7 9.5h6.6L12 4M6.8 6.5v4.5M9.2 6.5v4.5"/></svg></div>
   <h2 id="confirm-title">要從相簿移除這張照片嗎？</h2>
   <p id="confirm-desc">裝置上的原始檔不會被刪除。</p>
   <div class="confirm-actions">
-    <button class="btn" value="cancel" id="confirm-cancel">取消</button>
-    <button class="btn danger" id="confirm-ok">刪除照片</button>
+    <button class="btn" value="cancel" id="confirm-cancel" data-testid="delete-confirm-cancel">取消</button>
+    <button class="btn danger" id="confirm-ok" data-testid="delete-confirm-ok">刪除照片</button>
   </div>
 </dialog>
 
-<div class="toast" id="toast" role="status"></div>
+<div class="toast" id="toast" role="status" data-testid="album-toast"></div>
 
 <script>
 /* ---------- 情境與假資料 ---------- */
 const params = new URLSearchParams(location.search);
-const SCENARIO = ['loading', 'empty', 'error'].includes(params.get('state')) ? params.get('state') : '';
+const STATE = params.get('state') || '';
+const SCENARIO = ['loading', 'empty', 'error'].includes(STATE) ? STATE : (STATE === 'lightbox-error' ? 'error' : '');
 const NS = 'album-proto:' + (SCENARIO || 'default') + ':';
 function load(key, fallback) { try { const v = localStorage.getItem(NS + key); return v ? JSON.parse(v) : fallback; } catch (e) { return fallback; } }
 function save(key, val) { try { localStorage.setItem(NS + key, JSON.stringify(val)); } catch (e) {} }
@@ -351,11 +352,12 @@ function tileFor(p, i) {
   const li = document.createElement('li');
   li.className = 'tile shimmer';
   li.dataset.id = p.id;
+  li.dataset.testid = 'album-photo-tile';
   const alt = `${albumTitle}，第 ${i + 1} 張`;
   const kind = brokenIds.get(p.id);
   li.innerHTML = kind
-    ? `<button class="tile-open" aria-label="${alt}，${BROKEN_TEXT[kind]}"><div class="broken">${BROKEN_ICON}${BROKEN_TEXT[kind]}</div></button>`
-    : `<button class="tile-open"><img alt="${alt}"></button>${p.estimated ? `<span class="badge">${CLOCK}日期為推估</span>` : ''}`;
+    ? `<button class="tile-open" aria-label="${alt}，${BROKEN_TEXT[kind]}"><div class="broken" data-testid="album-photo-broken">${BROKEN_ICON}${BROKEN_TEXT[kind]}</div></button>`
+    : `<button class="tile-open"><img alt="${alt}"></button>${p.estimated ? `<span class="badge" data-testid="album-photo-estimated">${CLOCK}日期為推估</span>` : ''}`;
   li.insertAdjacentHTML('beforeend', `<button class="tile-del" aria-label="刪除第 ${i + 1} 張照片">${TRASH}</button>`);
   if (kind) li.classList.add('loaded');
   else {
@@ -412,7 +414,7 @@ function show(index) {
   lbNext.disabled = index === photos.length - 1;
   lbAmbient.style.backgroundImage = kind ? 'none' : `url("${photoSrc(p)}")`;
   if (kind) {
-    lbMedia.innerHTML = `<div class="lb-broken">${BROKEN_ICON}<div>${kind === 'heic' ? '此瀏覽器無法預覽 HEIC 照片。' : '無法顯示此照片。'}可以下載原始檔，或查看其他照片。</div><button class="lb-btn" id="lb-download">下載原始檔</button></div>`;
+    lbMedia.innerHTML = `<div class="lb-broken" data-testid="lightbox-broken">${BROKEN_ICON}<div>${kind === 'heic' ? '此瀏覽器無法預覽 HEIC 照片。' : '無法顯示此照片。'}可以下載原始檔，或查看其他照片。</div><button class="lb-btn" id="lb-download">下載原始檔</button></div>`;
     document.getElementById('lb-download').onclick = () => toast('已開始下載原始檔');
     return;
   }
@@ -481,6 +483,11 @@ if (photos.length) {
     photos.slice(0, PAGE).forEach((p, i) => grid.appendChild(tileFor(p, i)));
     shown = Math.min(PAGE, photos.length);
     observer.observe(sentinel);
+  }
+  /* 直接開啟需要操作才出現的燈箱狀態，供狀態入口與原型檢查使用 */
+  if (STATE.startsWith('lightbox')) {
+    openLightbox(STATE === 'lightbox-error' ? 3 : 0, null);
+    if (STATE === 'lightbox-loading') { current = -1; lbMedia.innerHTML = '<div class="lb-spin" role="img" aria-label="載入中"></div>'; }
   }
 }
 </script>

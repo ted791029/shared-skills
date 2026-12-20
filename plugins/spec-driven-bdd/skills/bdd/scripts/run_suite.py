@@ -22,6 +22,9 @@ ROOT_EXCLUDED_SUFFIXES = (".md",)
 ANYWHERE_EXCLUDED = {"node_modules", ".venv"}
 SPECS_DIR = "specs"
 TRUTH_DIR = "truth"
+# 驗收測試量測正式畫面的位置與量測程式（ui_check.py 讀同一個目錄）；量測檔是 .json，不計入檔案清單摘要
+UI_CAPTURE_DIR = Path(SPECS_DIR, TRUTH_DIR, "features", ".ui-capture")
+UI_CAPTURE_JS = Path(__file__).resolve().with_name("ui_capture.js")
 
 
 def snapshot_entries(root: Path) -> list[tuple[str, int, int]]:
@@ -104,6 +107,8 @@ def parse_args() -> argparse.Namespace:
         "全部指令結束後（含逾時）在 --out 寫出執行紀錄 run-<代號>.json：每個指令的結果與專案檔案清單摘要（路徑、大小、修改時間；"
         "排除根目錄的 .claude、.backup、.git 與 Markdown 文件（*.md），任何深度的 node_modules、.venv，以及 specs/ 底下 specs/truth 的 .feature 以外的檔案），"
         "stdout 的 run_record 是它的路徑，存回結果時以 verify_result.py --run 傳入。"
+        "每個指令都會拿到環境變數 SDD_UI_CAPTURE_DIR（正式畫面量測檔的目錄，預設 <root>/specs/truth/features/.ui-capture，會自動建立）"
+        "與 SDD_UI_CAPTURE_JS（ui_capture.js 的絕對路徑），驗收測試以它們量測畫面；可用 --env 覆寫。"
     )
     parser.add_argument("--out", required=True, help="報告與紀錄檔的輸出目錄（專案外的暫存目錄，會自動建立）；指令與環境變數值中的 {out} 會換成它的絕對路徑")
     parser.add_argument("--step", nargs=4, action="append", default=[], metavar=("NAME", "CWD", "TIMEOUT_SEC", "COMMAND"),
@@ -136,9 +141,12 @@ def main() -> int:
     out = Path(args.out).resolve()
     out.mkdir(parents=True, exist_ok=True)
     placeholder = out.as_posix()
+    capture_dir = root / UI_CAPTURE_DIR
+    capture_dir.mkdir(parents=True, exist_ok=True)
     results = []
     failed_to_finish = False
     suite_started = time.monotonic()
+    started = datetime.now(timezone.utc)
     for name, cwd_text, timeout_text, command in args.step:
         cwd = Path(cwd_text).resolve()
         try:
@@ -151,6 +159,8 @@ def main() -> int:
             return 1
         env = dict(os.environ)
         env["PYTHONIOENCODING"] = "utf-8"  # Windows 下 Python 輸出含中文時避免 cp950 編碼錯誤
+        env["SDD_UI_CAPTURE_DIR"] = capture_dir.as_posix()
+        env["SDD_UI_CAPTURE_JS"] = UI_CAPTURE_JS.as_posix()
         for env_name, assignment in args.env:
             if env_name == name:
                 key, sep, value = assignment.partition("=")
@@ -165,6 +175,7 @@ def main() -> int:
     run_id = finished.strftime("%Y%m%dT%H%M%S%fZ")
     record = {
         "run_id": run_id,
+        "started_at": started.isoformat(),  # ui_check.py 交付時以此判斷量測檔是不是這次執行寫出的
         "finished_at": finished.isoformat(),
         "root": root.as_posix(),
         "timed_out": failed_to_finish,

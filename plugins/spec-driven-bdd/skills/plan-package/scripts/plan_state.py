@@ -405,7 +405,7 @@ def run_files(specs_dir: Path) -> dict:
 
 
 def delivery_blockers(plan_path: Path) -> list[dict]:
-    """交付前的防呆：仍有待補跑的擁有者，或交付階段的交叉檢查未通過時拒絕。"""
+    """交付前的防呆：仍有待補跑的擁有者、交付階段的交叉檢查未通過，或主圖檢查、原型檢查有擋下的項目時拒絕。"""
     refusals = []
     status = plan_trace.run_status(str(plan_path), None)
     if status["pending"]:
@@ -415,7 +415,58 @@ def delivery_blockers(plan_path: Path) -> list[dict]:
     if not checked["ok"]:
         refusals.append({"reason": f"交付階段的交叉檢查有 {len(checked['problems'])} 個問題", "files": checked["problems"],
                          "next": "依每個問題寫明的交辦對象修正後再交付"})
+    refusals += skill_check_blockers(plan_path)
     return refusals
+
+
+CHECK_SCRIPTS = Path(__file__).resolve().parents[2] / "implement" / "scripts"
+SKILL_CHECKS = (("主圖檢查", "domain_check.py", "依 implement 的主圖與原型檢查規範修正程式，或把需要改圖的項目交 domain-design 改圖、需要別名的項目交 system-analysis 補別名表後再交付"),
+                ("原型檢查", "ui_check.py", "依 implement 的主圖與原型檢查規範修正程式並重新執行驗收測試，或把需要改原型的項目交 ui-ux-plan 後再交付"))
+
+
+def skill_check_blockers(plan_path: Path) -> list[dict]:
+    """交付前重跑 implement 的主圖檢查與原型檢查（全部範圍、交付階段），有擋下的項目、無法執行或找不到瀏覽器時拒絕。"""
+    refusals = []
+    for title, script, fix in SKILL_CHECKS:
+        command = ["uv", "run", str(CHECK_SCRIPTS / script), str(plan_path.parent.parent), "--plan", plan_path.name, "--all", "--stage", "deliver"]
+        try:
+            done = subprocess.run(command, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=900)
+        except FileNotFoundError:
+            refusals.append({"reason": f"無法執行{title}：找不到 uv", "next": "安裝 uv（https://docs.astral.sh/uv/）後再交付"})
+            continue
+        except subprocess.TimeoutExpired:
+            refusals.append({"reason": f"{title}超過 900 秒沒有結束", "next": f"單獨執行 {script} 找出卡住的原因後再交付"})
+            continue
+        if done.returncode == 0:
+            continue
+        if done.returncode != 1:
+            refusals.append({"reason": f"無法執行{title}：{done.stderr.strip()[-600:]}", "next": "依錯誤訊息排除原因後再交付；不得略過這項檢查"})
+            continue
+        try:
+            result = json.loads(done.stdout)
+        except json.JSONDecodeError:
+            refusals.append({"reason": f"{title}的輸出無法解析：{done.stdout.strip()[-600:]}", "next": f"單獨執行 {script} 確認輸出後再交付"})
+            continue
+        refusals.append({"reason": f"{title}有擋下的項目", "files": check_summary(result), "next": fix})
+    return refusals
+
+
+def check_summary(result: dict) -> list[str]:
+    """把兩支檢查腳本擋下的項目整理成一行一項。"""
+    lines = []
+    blocking = result.get("blocking", {})
+    lines += [f"主圖類別在程式找不到：{name}" for name in blocking.get("missing_classes", [])]
+    lines += [f"主圖操作在程式找不到：{name}" for name in blocking.get("missing_operations", [])]
+    lines += [f"空殼：{name}" for name in blocking.get("shells", [])]
+    if result.get("missing_columns"):
+        lines.append("UI 契約狀態表缺「原型」「驗收 AC」欄，交 ui-ux-plan 補上：" + "、".join(result["missing_columns"]))
+    for item in result.get("results", []):
+        if item.get("status") == "通過":
+            continue
+        detail = [f"缺少 {testid}" for testid in item.get("missing", [])]
+        detail += [f"{testid} 的 {'；'.join(diffs)}" for testid, diffs in item.get("style_diffs", {}).items()]
+        lines.append(f"原型 {item['key']}（{item['status']}）" + ("：" + "、".join(detail) if detail else f"：{item.get('next', '')}"))
+    return lines
 
 
 def run_deliver(specs_dir: Path, message_file: Path) -> dict:

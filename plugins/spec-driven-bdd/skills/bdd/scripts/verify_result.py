@@ -541,6 +541,7 @@ def main() -> int:
     if latest is not None:
         last_run = {
             "run_id": latest["run_id"],
+            "started_at": min((run["started_at"] for run in runs if run.get("started_at")), default=None),
             "finished_at": latest["finished_at"],
             "snapshot": latest["snapshot"],
             "ran_scope": args.ran_scope or None,  # None：完整指令組或 --partial，本次有報告的 Example 都由這次執行產生

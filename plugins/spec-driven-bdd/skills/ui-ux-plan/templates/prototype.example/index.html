@@ -185,8 +185,8 @@
 <header class="top">
   <div class="top-inner">
     <div>
-      <h1>相簿</h1>
-      <p class="summary" id="summary"></p>
+      <h1 data-testid="home-title">相簿</h1>
+      <p class="summary" id="summary" data-testid="home-summary"></p>
     </div>
     <div class="actions">
       <button class="pill" id="import-pill" hidden><span class="ring"></span><span id="import-pill-text"></span></button>
@@ -200,7 +200,7 @@
 
 <main class="wrap">
   <ul class="album-grid" id="grid" data-testid="home-album-list" aria-label="相簿列表"></ul>
-  <section class="empty" id="empty" hidden>
+  <section class="empty" id="empty" data-testid="home-empty" hidden>
     <svg viewBox="0 0 200 150" aria-hidden="true">
       <defs>
         <linearGradient id="empty-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffcf9e"/><stop offset="1" stop-color="#ffe9d6"/></linearGradient>
@@ -215,9 +215,9 @@
         <path d="M54 100l30-14 22 10 16-6 24 10v1a7 7 0 0 1-7 6H61a7 7 0 0 1-7-6z" fill="#b8665c"/>
       </g>
     </svg>
-    <h2>還沒有相簿</h2>
-    <p>匯入照片後，系統會依拍攝日期自動分成相簿。</p>
-    <button class="btn primary" id="empty-import">
+    <h2 data-testid="home-empty-title">還沒有相簿</h2>
+    <p data-testid="home-empty-desc">匯入照片後，系統會依拍攝日期自動分成相簿。</p>
+    <button class="btn primary" id="empty-import" data-testid="home-empty-import">
       <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M8 3v10M3 8h10"/></svg>
       匯入照片
     </button>
@@ -226,38 +226,39 @@
 
 <dialog class="sheet" id="import-dialog" data-testid="import-dialog" aria-labelledby="import-title">
   <div class="sheet-head">
-    <h2 id="import-title">匯入照片</h2>
+    <h2 id="import-title" data-testid="import-title">匯入照片</h2>
     <button class="icon-btn" data-close aria-label="關閉"><svg viewBox="0 0 14 14" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 2l10 10M12 2L2 12"/></svg></button>
   </div>
   <section data-view="pick">
     <div class="drop">
       <div class="drop-icon"><svg viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"><rect x="4" y="7" width="28" height="22" rx="5"/><circle cx="12.5" cy="14.5" r="2.5"/><path d="M4 25l8-7 6 5 5-4 9 7"/></svg></div>
-      <p class="drop-title">選擇要匯入的照片</p>
-      <p class="hint">可選 JPEG、PNG、HEIC，一次可選多張。</p>
-      <button class="btn primary" id="choose">選擇照片</button>
+      <p class="drop-title" data-testid="import-pick-title">選擇要匯入的照片</p>
+      <p class="hint" data-testid="import-format-hint">可選 JPEG、PNG、HEIC，一次可選多張。</p>
+      <button class="btn primary" id="choose" data-testid="import-choose">選擇照片</button>
     </div>
   </section>
   <section data-view="progress" hidden>
-    <p class="progress-label" id="progress-label"></p>
-    <div class="bar" id="progress-bar" role="progressbar" aria-label="匯入進度" aria-valuemin="0"><span></span></div>
+    <p class="progress-label" id="progress-label" data-testid="import-progress-label"></p>
+    <div class="bar" id="progress-bar" data-testid="import-progress-bar" role="progressbar" aria-label="匯入進度" aria-valuemin="0"><span></span></div>
     <p class="hint">照片會依拍攝日期自動分進相簿。你可以先關閉視窗，匯入會在背景繼續。</p>
     <div class="sheet-foot"><button class="btn" data-close>在背景繼續</button></div>
   </section>
   <section data-view="done" hidden>
     <div class="done-icon"><svg viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 13.5l4.5 4.5L20 8"/></svg></div>
-    <p class="done-title" id="done-title"></p>
-    <ul class="done-list" id="done-list"></ul>
+    <p class="done-title" id="done-title" data-testid="import-done-title"></p>
+    <ul class="done-list" id="done-list" data-testid="import-done-list"></ul>
     <div class="sheet-foot"><button class="btn primary" data-close>完成</button></div>
   </section>
 </dialog>
 
-<div class="toast" id="toast" role="status"></div>
+<div class="toast" id="toast" role="status" data-testid="home-toast"></div>
 <div class="sr-only" id="live" aria-live="assertive"></div>
 
 <script>
 /* ---------- 情境與假資料 ---------- */
 const params = new URLSearchParams(location.search);
-const SCENARIO = ['loading', 'empty', 'error'].includes(params.get('state')) ? params.get('state') : '';
+const STATE = params.get('state') || '';
+const SCENARIO = ['loading', 'empty', 'error'].includes(STATE) ? STATE : (['sort-error', 'import-error'].includes(STATE) ? 'error' : '');
 const NS = 'album-proto:' + (SCENARIO || 'default') + ':';
 function load(key, fallback) { try { const v = localStorage.getItem(NS + key); return v ? JSON.parse(v) : fallback; } catch (e) { return fallback; } }
 function save(key, val) { try { localStorage.setItem(NS + key, JSON.stringify(val)); } catch (e) {} }
@@ -398,7 +399,8 @@ function cardFor(a, isNew) {
     li.className = 'album' + (isNew ? ' enter' : '');
     li.addEventListener('animationend', () => li.classList.remove('enter'), { once: true });
     li.dataset.id = a.id;
-    li.innerHTML = `<a class="album-link" draggable="false"><div class="stack"><div class="cover"><img draggable="false"></div></div><div class="meta"><h2 class="name"></h2><p class="count"></p></div></a><button class="handle" title="拖曳以調整順序">${GRIP}</button>`;
+    li.dataset.testid = 'home-album-card';
+    li.innerHTML = `<a class="album-link" draggable="false"><div class="stack"><div class="cover"><img draggable="false"></div></div><div class="meta"><h2 class="name" data-testid="home-album-name"></h2><p class="count" data-testid="home-album-count"></p></div></a><button class="handle" title="拖曳以調整順序">${GRIP}</button>`;
     cardEls.set(a.id, li);
   }
   const img = li.querySelector('img'), src = photoSrc(a.cover);
@@ -691,7 +693,25 @@ if (SCENARIO === 'loading') {
   renderSkeleton(8);
 } else {
   renderSkeleton(8);
-  setTimeout(() => { grid.innerHTML = ''; grid.removeAttribute('aria-busy'); renderAlbums(); }, 450);
+  setTimeout(() => { grid.innerHTML = ''; grid.removeAttribute('aria-busy'); renderAlbums(); openState(); }, 450);
+}
+
+/* 直接開啟需要操作才出現的狀態，供狀態入口與原型檢查使用 */
+function openState() {
+  if (STATE === 'sort-error') { toast('無法儲存相簿順序，已還原剛才的排列。請再試一次。'); return; }
+  if (!STATE.startsWith('import')) return;
+  if (STATE !== 'import') {
+    importJob = buildBatch();
+    bar.setAttribute('aria-valuemax', importJob.files.length);
+    if (STATE === 'importing') importJob.done = Math.floor(importJob.files.length / 2);
+    else {
+      importJob.files.forEach(f => { if (f.type === 'new') importJob.added++; else if (f.type === 'dup') importJob.dup++; else importJob.failed.push(f.name); });
+      importJob.done = importJob.files.length;
+    }
+  }
+  openImport();
+  if (STATE === 'importing') updateProgress();
+  else if (importJob) finish();
 }
 </script>
 </body>

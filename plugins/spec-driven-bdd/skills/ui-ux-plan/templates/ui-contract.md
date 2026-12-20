@@ -24,12 +24,12 @@
 
 ### 狀態
 
-| 狀態 | 呈現 |
-|---|---|
-| 成功 | {{success_presentation}} |
-| 載入 | {{loading_presentation}} |
-| 空狀態 | {{empty_presentation}} |
-| 錯誤 | {{error_presentation}} |
+| 狀態 | 呈現 | 原型 | 驗收 AC |
+|---|---|---|---|
+| 成功 | {{success_presentation}} | {{success_prototype_url}} | {{success_acceptance_acs}} |
+| 載入 | {{loading_presentation}} | {{loading_prototype_url}} | {{loading_acceptance_acs}} |
+| 空狀態 | {{empty_presentation}} | {{empty_prototype_url}} | {{empty_acceptance_acs}} |
+| 錯誤 | {{error_presentation}} | {{error_prototype_url}} | {{error_acceptance_acs}} |
 
 ### 文案與無障礙
 

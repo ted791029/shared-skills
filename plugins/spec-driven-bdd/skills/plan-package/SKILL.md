@@ -41,12 +41,13 @@ description: 工作流的 skill 要開立新的 plan package、確認目標是�
 3. DELEGATE 依 [truth_changes.py](../truth-changes/scripts/truth_changes.py) 與 [腳本執行規範](rules/script-執行規範.md) 核對所有 truth owner 的表格與基準以來的實際異動是否一致。
 4. DELEGATE 依 [plan_trace.py](scripts/plan_trace.py) 與 [腳本執行規範](rules/script-執行規範.md) 列出待補跑的擁有者與由分流判定的擁有者。
 5. DELEGATE 依 [cross_check.py](scripts/cross_check.py) 與 [腳本執行規範](rules/script-執行規範.md) 以交付階段執行交叉檢查。
-6. ASK 依 [交付規範](rules/交付規範.md) 在任一交付條件不成立時逐條列出還缺什麼並停止。
-7. DELEGATE 依 [dev-finding](../dev-finding/SKILL.md) 以 review 請使用者確認這個 plan 標 `@開發發現` 的 AC。
-8. ASK 依 [交付規範](rules/交付規範.md) 在 review 刪除或改寫了 AC、交辦了保留並取代，或回報有待補跑時，轉述處理結果與待補跑的擁有者並停止，交付條件由下一次 deliver 重新判定。
-9. DELEGATE 依 [plan_state.py](scripts/plan_state.py) 與 [腳本執行規範](rules/script-執行規範.md) 列出將被 commit 的檔案。
-10. DELEGATE 依 [check_findings.py](../dev-finding/scripts/check_findings.py) 與 [腳本執行規範](rules/script-執行規範.md) 列出這個 plan 標 `@開發發現` 的 AC 與技術項。
-11. WRITE 依 [commit-message.md](templates/commit-message.md) 與 [commit-message.example.md](templates/commit-message.example.md) 撰寫交付的 commit 訊息。
-12. ASK 依 [交付規範](rules/交付規範.md) 列出將被 commit 的檔案、commit 訊息、交叉檢查的提醒與由分流判定的擁有者，詢問使用者是否交付。
-13. DELEGATE 依 [plan_state.py](scripts/plan_state.py) 與 [腳本執行規範](rules/script-執行規範.md) 在使用者同意時記下這次的交付次數並建立一個 commit。
-14. WRITE 回報交付結果。
+6. DELEGATE 依 [domain_check.py](../implement/scripts/domain_check.py) 與 [ui_check.py](../implement/scripts/ui_check.py) 與 [腳本執行規範](rules/script-執行規範.md) 以 `--all` 與交付階段檢查程式照主圖、畫面照原型。
+7. ASK 依 [交付規範](rules/交付規範.md) 在任一交付條件不成立時逐條列出還缺什麼並停止。
+8. DELEGATE 依 [dev-finding](../dev-finding/SKILL.md) 以 review 請使用者確認這個 plan 標 `@開發發現` 的 AC。
+9. ASK 依 [交付規範](rules/交付規範.md) 在 review 刪除或改寫了 AC、交辦了保留並取代，或回報有待補跑時，轉述處理結果與待補跑的擁有者並停止，交付條件由下一次 deliver 重新判定。
+10. DELEGATE 依 [plan_state.py](scripts/plan_state.py) 與 [腳本執行規範](rules/script-執行規範.md) 列出將被 commit 的檔案。
+11. DELEGATE 依 [check_findings.py](../dev-finding/scripts/check_findings.py) 與 [腳本執行規範](rules/script-執行規範.md) 列出這個 plan 標 `@開發發現` 的 AC 與技術項。
+12. WRITE 依 [commit-message.md](templates/commit-message.md) 與 [commit-message.example.md](templates/commit-message.example.md) 撰寫交付的 commit 訊息。
+13. ASK 依 [交付規範](rules/交付規範.md) 列出將被 commit 的檔案、commit 訊息、交叉檢查的提醒與由分流判定的擁有者，詢問使用者是否交付。
+14. DELEGATE 依 [plan_state.py](scripts/plan_state.py) 與 [腳本執行規範](rules/script-執行規範.md) 在使用者同意時記下這次的交付次數並建立一個 commit。
+15. WRITE 回報交付結果。
