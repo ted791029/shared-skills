@@ -32,6 +32,7 @@ CODE_SPAN = re.compile(r"`([^`\n]+)`")
 TESTID_ATTR = re.compile(r"data-testid=[\"']([a-z0-9-]+)[\"']")
 KEBAB = re.compile(r"^[a-z][a-z0-9]*(?:-[a-z0-9]+)+$")
 FIELD_PATH = re.compile(r"^[a-z_][a-z0-9_]*(?:\.[a-z_][a-z0-9_]*)+$")
+FILE_SUFFIXES = {"yaml", "yml", "json", "md", "dbml", "feature", "sql", "puml", "proto", "graphql"}
 SNAKE = re.compile(r"^[a-z][a-z0-9]*(?:_[a-z0-9]+)+$")
 TABLE_LINE = re.compile(r"^\s*Table\s+\"?([A-Za-z0-9_]+)\"?")
 COLUMN_LINE = re.compile(r"^\s+\"?([A-Za-z_][A-Za-z0-9_]*)\"?\s+[A-Za-z]")
@@ -150,7 +151,9 @@ def check_dsl_identifiers(truth_dir: Path, plans_dir: Path) -> list[dict]:
                                     "先判斷錯在哪一邊：dsl.md 寫錯由 dsl-refine 改；契約缺少由 api-plan 補（經 dev-finding 記錄）"))
         spans = set(CODE_SPAN.findall(text))
         known = keys | tables
+        # 引用契約、資料模型等檔案時只寫檔名（如 `api_shadowing.yaml`），最後一段是副檔名的不是欄位路徑
         missing_fields = sorted({span for span in spans if FIELD_PATH.match(span)
+                                 and span.rsplit(".", 1)[1] not in FILE_SUFFIXES
                                  and any(segment not in known for segment in span.split(".") if "_" in segment)})
         for item in missing_fields:
             absent = [segment for segment in item.split(".") if "_" in segment and segment not in known]
