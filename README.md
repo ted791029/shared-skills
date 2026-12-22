@@ -94,7 +94,7 @@ codex plugin marketplace add <repo>
 └── ……
 ```
 
-- 只有 `clarify`、4 個 `skill-form-*`、`skill-map`、`bdd`、`truth-changes`、`constitution` 與 `ood-refine`、`ood-forces`、`ood-form`、`ood-architecture` 沒有連到同層的 skill；`ui-design` 與 `ui-assets` 互相連結，必須一起複製，`ooa` 與 `ooa-sentence` 也是；其他 skill 單獨複製時連結會失效。`bdd` 等工作流中的 skill 仍需要上游 skill 的產出。
+- 只有 `clarify`、4 個 `skill-form-*`、`skill-map`、`bdd`、`truth-changes`、`feature-diff`、`constitution` 與 `ood-refine`、`ood-forces`、`ood-form`、`ood-architecture` 沒有連到同層的 skill；`ui-design` 與 `ui-assets` 互相連結，必須一起複製，`ooa` 與 `ooa-sentence` 也是；其他 skill 單獨複製時連結會失效。`bdd` 等工作流中的 skill 仍需要上游 skill 的產出。
 - `clarify` 要用本 repo 這份。設定了 `disable-model-invocation: true` 的版本在 Claude Code 無法被其他 skill 呼叫。
 - 不要同時安裝 plugin 又放複製版；複製版不會跟著更新，更新時要重新複製。
 

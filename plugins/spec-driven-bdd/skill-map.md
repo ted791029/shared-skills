@@ -25,6 +25,7 @@ flowchart LR
   pkg([plan-package<br/>迭代開立、串接與交付])
   mr([merge-review<br/>併入 main 與合併檢查])
   tc([truth-changes<br/>現況規格的變更帳])
+  fd([feature-diff<br/>只看異動的 feature 原文])
   df([dev-finding<br/>開發中缺口的分流])
   con([constitution<br/>專案層級產出約束])
 
@@ -53,6 +54,7 @@ flowchart LR
   api -->|盤點、記錄| tc
   data -->|盤點、記錄| tc
   dsl -->|查詢、盤點、記錄| tc
+  dsl -->|記完 feature 異動| fd
 
   tr -->|發現缺漏| df
   uidir -->|spec 缺口| df
@@ -410,6 +412,7 @@ mindmap
       不改 plan.md 與介面文檔 → system-analysis、各端點 Planner
       規格沒寫的行為與上游的錯漏不自行補上 → dev-finding
       不盤點、不記錄系統現況文件的異動 → truth-changes
+      不另外整理給人核對的異動原文 → feature-diff
       不寫 step 程式、不執行測試 → bdd
       不檢查與記錄 plan 狀態 → plan-package
       技術修正不改使用者看得到的行為，要改時由使用者另開有需求的 plan
@@ -614,9 +617,32 @@ mindmap
       需求以外發現的問題 → dev-finding
       不開立、不交付 plan → plan-package
       驗收案例對測試規則的涵蓋表 → dsl-refine
+      給使用者看的 feature 異動原文 → feature-diff
 ```
 
 規則 2 份、16 條
+
+### feature-diff：只看異動的 feature 原文
+
+```mermaid
+mindmap
+  root((feature-diff))
+    能力
+      把 plan 改過的端點 feature 照原樣抄成只含異動的唯讀副本，讓人核對 Example 是不是要的情境
+      dsl-refine 記完 feature 異動後，產生一份副本提醒使用者核對
+    關鍵判斷
+      從 plan 開立時的基準比到現在，連還沒 commit 的修改也算；已結案的 plan 不產生
+      改過的行上方標出原本的內容，刪掉的整段留成註解，只改預設值註解的收進一個說明檔
+      用另一套方法重新解析、核對副本，沒通過就照實列出是哪個檔、哪條 Rule，不手動補副本
+      副本不進 git，每次重跑整個覆蓋，沒有異動時不留資料夾
+    不做
+      不改 feature，要修正交給 dsl-refine 改來源檔
+      不記錄、不查詢系統現況文件的異動 → truth-changes
+      合併 main 時別人的內容有沒有被動到 → merge-review
+      不判斷產物之間是否一致 → analyze
+```
+
+規則 0 份、0 條
 
 ### dev-finding：開發中缺口的分流
 

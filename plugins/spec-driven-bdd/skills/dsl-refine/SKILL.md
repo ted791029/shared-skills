@@ -1,6 +1,6 @@
 ---
 name: dsl-refine
-description: 使用者已有 spec-by-example 產出的驗收 feature 與 system-analysis 產出的 plan.md 和介面文檔，要把驗收標準衍生成前端、後端、資料庫等各端點可直接寫成測試程式的 Gherkin feature 與 dsl.md，或驗收 feature、介面文檔變更後要更新既有的端點 feature，或 plan-package 列出本 skill 待補跑、被交辦修正指定的 Rule 或句型、`技術項.md` 有交給本 skill 修正的行（含技術修正 plan），或呼叫 /dsl-refine 時使用此 skill。驗收 feature 的撰寫與澄清交由 spec-by-example，plan.md 與介面文檔交由 system-analysis 與各 Planner，plan 的狀態檢查與記錄交由 plan-package，truth 異動的盤點與紀錄交由 truth-changes，規格沒寫的行為與上游的錯漏交由 dev-finding，step definitions 與測試的執行交由 bdd。
+description: 使用者已有 spec-by-example 產出的驗收 feature 與 system-analysis 產出的 plan.md 和介面文檔，要把驗收標準衍生成前端、後端、資料庫等各端點可直接寫成測試程式的 Gherkin feature 與 dsl.md，或驗收 feature、介面文檔變更後要更新既有的端點 feature，或 plan-package 列出本 skill 待補跑、被交辦修正指定的 Rule 或句型、`技術項.md` 有交給本 skill 修正的行（含技術修正 plan），或呼叫 /dsl-refine 時使用此 skill。驗收 feature 的撰寫與澄清交由 spec-by-example，plan.md 與介面文檔交由 system-analysis 與各 Planner，plan 的狀態檢查與記錄交由 plan-package，truth 異動的盤點與紀錄交由 truth-changes，給使用者核對 feature 異動的唯讀副本交由 feature-diff，規格沒寫的行為與上游的錯漏交由 dev-finding，step definitions 與測試的執行交由 bdd。
 ---
 
 ## SOP
@@ -53,6 +53,7 @@ description: 使用者已有 spec-by-example 產出的驗收 feature 與 system-
 7. WRITE 修正檢查、比對與核對發現的問題。
 8. DELEGATE 依 [truth-changes](../truth-changes/SKILL.md) 與 [異動判斷規範](rules/異動判斷規範.md) 以 record 把這次的異動記進 plan 的 `truth-changes.md` 並核對，修改既有句型、Background、預設值註解或用語表的列標明只改說明或改測試寫法。
 9. DELEGATE 依 [plan_cases.py](scripts/plan_cases.py) 與 [腳本執行規範](rules/script-執行規範.md) 以 record 更新 plan 與 truth 的產生紀錄。
-10. WRITE 依 [待確認事項規範](rules/待確認事項規範.md) 與 [回報.md](templates/回報.md) 與 [回報.example.md](templates/回報.example.md) 回報各端點資料夾的產出、沒有案例而未產生的端點與原因、AC 涵蓋、truth 異動、補充案例、含應修正的擁有者的開發發現與待確認事項（含只有回應或只有查證的句型與跨端點依賴缺口）。
-11. ASK 依 [串接規範](../plan-package/rules/串接規範.md) 在這次的結果是「不能改」時，列出擋住的規則、條款或上游事實與應交給的擁有者、使用者或 PM，不記錄並停止。
-12. DELEGATE 依 [plan-package](../plan-package/SKILL.md) 以 record 記錄這次的結果是「改了」或「不用改」。
+10. DELEGATE 依 [feature-diff](../feature-diff/SKILL.md) 在這個 plan 的 `specs/truth/features/` 有 feature 異動時，產生給使用者核對的 feature 唯讀副本。
+11. WRITE 依 [待確認事項規範](rules/待確認事項規範.md) 與 [回報.md](templates/回報.md) 與 [回報.example.md](templates/回報.example.md) 回報各端點資料夾的產出、沒有案例而未產生的端點與原因、AC 涵蓋、truth 異動、feature 核對副本的位置與檢查結果、補充案例、含應修正的擁有者的開發發現與待確認事項（含只有回應或只有查證的句型與跨端點依賴缺口）。
+12. ASK 依 [串接規範](../plan-package/rules/串接規範.md) 在這次的結果是「不能改」時，列出擋住的規則、條款或上游事實與應交給的擁有者、使用者或 PM，不記錄並停止。
+13. DELEGATE 依 [plan-package](../plan-package/SKILL.md) 以 record 記錄這次的結果是「改了」或「不用改」。

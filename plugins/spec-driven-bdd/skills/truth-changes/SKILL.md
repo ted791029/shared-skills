@@ -1,6 +1,6 @@
 ---
 name: truth-changes
-description: truth owner skill（technical-research、api-plan、data-plan、dsl-refine 與其他產出寫進 `specs/truth/` 的 Planner）要在修改 truth 前盤點這次的新增、修改、刪除，或修改後把異動記進 plan 的 `truth-changes.md` 並核對，或下游 skill 要查上游改了哪些 truth，或呼叫 /truth-changes 時使用此 skill。決定改什麼與實際修改 truth 交由各 truth owner，開發中發現的問題交由 dev-finding，plan 的開立與交付交由 plan-package，AC 對 Rule 的涵蓋表交由 dsl-refine。
+description: truth owner skill（technical-research、api-plan、data-plan、dsl-refine 與其他產出寫進 `specs/truth/` 的 Planner）要在修改 truth 前盤點這次的新增、修改、刪除，或修改後把異動記進 plan 的 `truth-changes.md` 並核對，或下游 skill 要查上游改了哪些 truth，或呼叫 /truth-changes 時使用此 skill。決定改什麼與實際修改 truth 交由各 truth owner，開發中發現的問題交由 dev-finding，plan 的開立與交付交由 plan-package，AC 對 Rule 的涵蓋表交由 dsl-refine，給使用者以原文核對的 feature 異動交由 feature-diff。
 ---
 
 ## SOP

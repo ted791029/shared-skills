@@ -1,0 +1,442 @@
+# /// script
+# requires-python = ">=3.10"
+# dependencies = []
+# ///
+"""產生 feature 的核對副本：ignore 確認專案的 .gitignore 排除各 plan 的 feature-diff/，沒有時加入；generate 把進行中的 plan 從基準以來 <specs>/truth/features/ 的 .feature 異動，以 feature 原文寫進 plan 資料夾的 feature-diff/（新增的檔整份照搬，修改的檔只列有異動的 Rule 與 Example 並以「# 原為：」標出改前，刪除的內容寫成「# 已刪除：」註解區塊，只改「# 預設值：」註解的收進 _只改預設值註解.feature），每次整個覆蓋，沒有異動時不留資料夾。已結案的 plan 拒絕產生。結果以 JSON 印到 stdout。"""
+
+import argparse
+import json
+import re
+import shutil
+import sys
+from pathlib import Path
+
+import diff_format as F
+from diff_format import Abort
+
+RULE_LINE = re.compile(r"^\s*(?:Rule|規則)\s*:")
+BACKGROUND_LINE = re.compile(r"^\s*(?:Background|背景)\s*:")
+EXAMPLE_LINE = re.compile(r"^\s*(?:Example|Scenario Outline|Scenario Template|Scenario|場景大綱|劇本大綱|場景|劇本)\s*:")
+
+
+# ---------- 共用小工具 ----------
+
+def indent(line: str) -> str:
+    return line[: len(line) - len(line.lstrip())]
+
+
+def non_blank(lines: list[str]) -> list[str]:
+    return [line for line in lines if line.strip()]
+
+
+def same_lines(a: list[str], b: list[str]) -> bool:
+    return len(a) == len(b) and all(x.strip() == y.strip() for x, y in zip(a, b))
+
+
+def strip_defaults(lines: list[str]) -> list[str]:
+    return [line for line in lines if not F.DEFAULTS_LINE.match(line)]
+
+
+def defaults_only(a: list[str], b: list[str]) -> bool:
+    return not same_lines(a, b) and same_lines(strip_defaults(a), strip_defaults(b))
+
+
+def title_of(line: str) -> str:
+    return line[line.index(":") + 1:].strip()
+
+
+def item_key(rel: str, rule: str | None, example: str | None) -> str:
+    if example is None:
+        return f"{rel}{F.SEP}Background"
+    parts = [rel] + ([f"Rule「{rule}」"] if rule is not None else []) + [f"Example「{example}」"]
+    return F.SEP.join(parts)
+
+
+# ---------- 切塊 ----------
+
+def parse(text: str) -> dict:
+    """依行首關鍵字切成 header、Background、Rule 與 Example；緊貼在關鍵字上方的 tag 屬於下一塊。"""
+    doc = {"header": [], "background": None, "rules": []}
+    current, rule, fence = doc["header"], None, None
+
+    def take_tags() -> list[str]:
+        tags = []
+        while current and current[-1].strip().startswith("@"):
+            tags.insert(0, current.pop())
+        return tags
+
+    for line in text.split("\n"):
+        body = line.strip()
+        if fence:
+            fence = None if body.startswith(fence) else fence
+            current.append(line)
+            continue
+        if body.startswith(('"""', "```")):
+            fence = body[:3]
+            current.append(line)
+            continue
+        if BACKGROUND_LINE.match(line) and rule is None:
+            doc["background"] = take_tags() + [line]
+            current = doc["background"]
+        elif RULE_LINE.match(line):
+            rule = {"title": title_of(line), "head": take_tags() + [line], "examples": []}
+            doc["rules"].append(rule)
+            current = rule["head"]
+        elif EXAMPLE_LINE.match(line):
+            tags = take_tags()
+            if rule is None:
+                rule = {"title": None, "head": [], "examples": []}
+                doc["rules"].append(rule)
+            example = {"title": title_of(line), "lines": tags + [line]}
+            rule["examples"].append(example)
+            current = example["lines"]
+        else:
+            current.append(line)
+    doc["header"] = non_blank(doc["header"])
+    if doc["background"] is not None:
+        doc["background"] = non_blank(doc["background"])
+    for item in doc["rules"]:
+        item["head"] = non_blank(item["head"])
+        for example in item["examples"]:
+            example["lines"] = non_blank(example["lines"])
+    return doc
+
+
+# ---------- 比對 ----------
+
+def diff_ops(a: list[str], b: list[str]) -> list[dict]:
+    """最長共同子序列：相同的行各一組 eq，其餘連續的刪除與新增併成一組 hunk。"""
+    n, m = len(a), len(b)
+    dp = [[0] * (m + 1) for _ in range(n + 1)]
+    for i in range(n - 1, -1, -1):
+        for j in range(m - 1, -1, -1):
+            dp[i][j] = dp[i + 1][j + 1] + 1 if a[i] == b[j] else max(dp[i + 1][j], dp[i][j + 1])
+    groups, hunk, i, j = [], None, 0, 0
+    while i < n and j < m:
+        if a[i] == b[j]:
+            if hunk:
+                groups.append(hunk)
+                hunk = None
+            groups.append({"t": "eq", "i": i, "j": j})
+            i, j = i + 1, j + 1
+        elif dp[i + 1][j] >= dp[i][j + 1]:
+            hunk = hunk or {"t": "hunk", "dels": [], "ins": []}
+            hunk["dels"].append(i)
+            i += 1
+        else:
+            hunk = hunk or {"t": "hunk", "dels": [], "ins": []}
+            hunk["ins"].append(j)
+            j += 1
+    if i < n or j < m:
+        hunk = hunk or {"t": "hunk", "dels": [], "ins": []}
+        hunk["dels"].extend(range(i, n))
+        hunk["ins"].extend(range(j, m))
+    if hunk:
+        groups.append(hunk)
+    return groups
+
+
+def multiset_diff(a: list[str], b: list[str]) -> tuple[list[str], list[str]]:
+    rest, removed = list(b), []
+    for item in a:
+        if item in rest:
+            rest.remove(item)
+        else:
+            removed.append(item)
+    return removed, rest
+
+
+def dice(a: str, b: str) -> float:
+    grams = lambda text: [text[k:k + 2] for k in range(len(text) - 1)]  # noqa: E731
+    x, y = grams(a), grams(b)
+    if not x or not y:
+        return 1.0 if a == b else 0.0
+    removed, _ = multiset_diff(x, y)
+    return 2 * (len(x) - len(removed)) / (len(x) + len(y))
+
+
+def rule_similarity(a: dict, b: dict) -> float:
+    old_titles = {example["title"] for example in a["examples"]}
+    new_titles = [example["title"] for example in b["examples"]]
+    common = sum(1 for title in new_titles if title in old_titles)
+    return max(dice(a["title"] or "", b["title"] or ""), common / max(len(old_titles), len(new_titles), 1))
+
+
+def example_similarity(a: dict, b: dict) -> float:
+    x, y = [line.strip() for line in a["lines"]], [line.strip() for line in b["lines"]]
+    equal = sum(1 for group in diff_ops(x, y) if group["t"] == "eq")
+    return max(dice(a["title"], b["title"]), 2 * equal / (len(x) + len(y)))
+
+
+def align(olds: list[dict], news: list[dict], similarity) -> list[tuple]:
+    """依標題對齊；標題不同但夠像的配成一對（改名），其餘為新增或刪除。"""
+    pairs = []
+    for group in diff_ops([item["title"] for item in olds], [item["title"] for item in news]):
+        if group["t"] == "eq":
+            pairs.append((olds[group["i"]], news[group["j"]]))
+            continue
+        gone = [olds[k] for k in group["dels"]]
+        used, matched = set(), []
+        for k in group["ins"]:
+            best, best_score = -1, 0.5
+            for d, old in enumerate(gone):
+                if d in used:
+                    continue
+                score = similarity(old, news[k])
+                if score >= best_score:
+                    best, best_score = d, score
+            if best >= 0:
+                used.add(best)
+            matched.append(gone[best] if best >= 0 else None)
+        pairs.extend((old, None) for d, old in enumerate(gone) if d not in used)
+        pairs.extend((matched[index], news[k]) for index, k in enumerate(group["ins"]))
+    return pairs
+
+
+# ---------- 輸出 ----------
+
+def mark_lines(old: list[str], new: list[str]) -> list[str]:
+    """改後的內容；改過的行上方加「# 原為：」，刪掉的行寫成「# 已刪除：」，多出來的行上方加「# 新增：」。"""
+    out = []
+    for group in diff_ops([line.strip() for line in old], [line.strip() for line in new]):
+        if group["t"] == "eq":
+            out.append(new[group["j"]])
+            continue
+        dels, ins = group["dels"], group["ins"]
+        paired = min(len(dels), len(ins))
+        for k in range(paired):
+            out += [indent(new[ins[k]]) + F.WAS + old[dels[k]].strip(), new[ins[k]]]
+        out += [indent(old[d]) + F.DELETED_LINE + old[d].strip() for d in dels[paired:]]
+        for k in ins[paired:]:
+            out += [indent(new[k]) + F.ADDED_LINE, new[k]]
+    return out
+
+
+def deleted_block(lines: list[str], lead: str) -> list[str]:
+    least = min(len(indent(line)) for line in lines)
+    return [lead + F.DELETED_BLOCK] + [lead + "# " + line[least:] for line in lines]
+
+
+def with_map(head: list[str], refs: str | None) -> list[str]:
+    if not refs:
+        return head
+    at = next(index for index, line in enumerate(head) if RULE_LINE.match(line))
+    return head[: at + 1] + [indent(head[at]) + "  " + F.MAP + refs] + head[at + 1:]
+
+
+def header(source: str, kind: str, label: str, refs: str | None) -> list[str]:
+    return [F.H_SOURCE + source, kind, F.H_BASE + label] + ([F.MAP + refs] if refs else []) + [F.H_READONLY]
+
+
+def modified_lines(rel: str, old: dict, new: dict, rule_refs: dict) -> tuple[list[str], list[dict], bool]:
+    """修改的檔只列有異動的部分；回傳（摘錄的行、只改預設值註解的項目、有沒有要列出的異動）。"""
+    out, items, shown = [], [], False
+    if same_lines(old["header"], new["header"]):
+        out += new["header"]
+    else:
+        out += mark_lines(old["header"], new["header"])
+        shown = True
+    out.append("")
+    ob, nb = old["background"], new["background"]
+    if ob and nb:
+        if same_lines(ob, nb):
+            out += [indent(nb[0]) + F.BG_SAME, *nb, ""]
+        elif defaults_only(ob, nb):
+            out += [indent(nb[0]) + F.BG_DEFAULTS, *nb, ""]
+            items.append({"key": item_key(rel, None, None), "old": ob, "new": nb})
+        else:
+            out += [indent(nb[0]) + F.BG_MOD, *mark_lines(ob, nb), ""]
+            shown = True
+    elif nb:
+        out += [indent(nb[0]) + F.BG_ADD, *nb, ""]
+        shown = True
+    elif ob:
+        out += [indent(ob[0]) + F.BG_DEL, *deleted_block(ob, indent(ob[0])), ""]
+        shown = True
+
+    for o, n in align(old["rules"], new["rules"], rule_similarity):
+        loose = (n or o)["title"] is None  # 第一條 Rule 之前的 Example，沒有 Rule 開頭
+        if o is None:
+            if not loose:
+                out += [indent(n["head"][0]) + F.RULE_ADD, *with_map(n["head"], rule_refs.get(n["title"])), ""]
+            for example in n["examples"]:
+                out += ([indent(example["lines"][0]) + F.EX_ADD] if loose else []) + example["lines"] + [""]
+            shown = True
+            continue
+        if n is None:
+            if loose:
+                for example in o["examples"]:
+                    lead = indent(example["lines"][0])
+                    out += [lead + F.EX_DEL, *deleted_block(example["lines"], lead), ""]
+            else:
+                lead, refs = indent(o["head"][0]), rule_refs.get(o["title"])
+                body = o["head"] + [line for example in o["examples"] for line in example["lines"]]
+                out += [lead + F.RULE_DEL, *([lead + F.MAP + refs] if refs else []), *deleted_block(body, lead), ""]
+            shown = True
+            continue
+        renamed = o["title"] != n["title"]
+        parts = []
+        for oe, ne in align(o["examples"], n["examples"], example_similarity):
+            if oe is None:
+                parts += [indent(ne["lines"][0]) + F.EX_ADD, *ne["lines"], ""]
+            elif ne is None:
+                lead = indent(oe["lines"][0])
+                parts += [lead + F.EX_DEL, *deleted_block(oe["lines"], lead), ""]
+            elif same_lines(oe["lines"], ne["lines"]):
+                if renamed:
+                    parts += [indent(ne["lines"][0]) + F.EX_SAME, *ne["lines"], ""]
+            elif not renamed and defaults_only(oe["lines"], ne["lines"]):
+                items.append({"key": item_key(rel, n["title"], ne["title"]), "old": oe["lines"], "new": ne["lines"]})
+            else:
+                parts += [indent(ne["lines"][0]) + F.EX_MOD, *mark_lines(oe["lines"], ne["lines"]), ""]
+        head_changed = not same_lines(o["head"], n["head"])
+        if not renamed and not head_changed and not parts:
+            continue
+        if loose:
+            out += parts
+        else:
+            head = mark_lines(o["head"], n["head"]) if head_changed else n["head"]
+            out += [indent(n["head"][0]) + (F.RULE_RENAME if renamed else F.RULE_MOD), *with_map(head, rule_refs.get(n["title"])), "", *parts]
+        shown = True
+    while out and out[-1] == "":
+        out.pop()
+    return out, items, shown
+
+
+def defaults_file(items: list[dict], label: str) -> str:
+    groups: dict[tuple, dict] = {}
+    for item in items:
+        pick = lambda lines: [line.strip() for line in lines if F.DEFAULTS_LINE.match(line)]  # noqa: E731
+        removed, added = multiset_diff(pick(item["old"]), pick(item["new"]))
+        group = groups.setdefault((tuple(removed), tuple(added)), {"removed": removed, "added": added, "count": 0})
+        group["count"] += 1
+    out = [F.H_KIND_DEFAULTS, F.H_BASE + label, F.H_READONLY, "Feature: 只改預設值註解", ""]
+    for number, group in enumerate(groups.values(), 1):
+        out.append(f"  # 改法 {number}（共 {group['count']} 處）：")
+        removed, added = group["removed"], group["added"]
+        for k in range(max(len(removed), len(added))):
+            if k < len(removed) and k < len(added):
+                out += ["  " + F.D_WAS + removed[k], "  " + F.D_NOW + added[k]]
+            elif k < len(removed):
+                out.append("  " + F.D_GONE + removed[k])
+            else:
+                out.append("  " + F.D_NEW + added[k])
+        out.append("")
+    out.append("  " + F.D_LIST)
+    out += [f"  # {item['key']}" for item in items]
+    return "\n".join(out) + "\n"
+
+
+def record_maps(plan_dir: Path) -> tuple[dict, dict]:
+    """truth-changes.md 的需求編號：整份檔的 {rel: 編號}，與 Rule 的 {(rel, Rule 標題): 編號}。"""
+    files, rules = {}, {}
+    for row in F.read_records(plan_dir):
+        if not row["refs"]:
+            continue
+        match = F.RECORD_RULE.match(row["target"])
+        if not row["target"]:
+            key, table = row["rel"], files
+        elif match:
+            key, table = (row["rel"], match.group(1)), rules
+        else:
+            continue
+        table[key] = f"{table[key]}；{row['refs']}" if key in table and row["refs"] not in table[key] else row["refs"]
+    return files, rules
+
+
+def clean_out_dir(out_dir: Path) -> None:
+    if not out_dir.exists():
+        return
+    for path in out_dir.rglob("*"):
+        if path.is_dir():
+            continue
+        first = path.read_text(encoding="utf-8", errors="replace").split("\n", 1)[0] if path.suffix == ".feature" else ""
+        if not first.startswith((F.H_SOURCE, F.MARK)):
+            raise Abort(f"{path} 不是 feature-diff 產生的檔，停止覆蓋 {out_dir}。請把這個檔移出 {out_dir.name}/ 後重跑。")
+    shutil.rmtree(out_dir)
+
+
+# ---------- 子命令 ----------
+
+def run_ignore(target: Path) -> dict:
+    plan_dir = F.resolve_plan(target)
+    try:
+        root, plans_rel = F.plan_git.locate(plan_dir.parent)
+    except F.plan_git.GitError as error:
+        raise Abort(str(error))
+    probe = f"{plans_rel}/{plan_dir.name}/{F.OUT_DIR_NAME}/probe.feature"
+    pattern = f"/{plans_rel}/*/{F.OUT_DIR_NAME}/"
+    gitignore = root / ".gitignore"
+    ignored = lambda: F.plan_git.run_git(root, "check-ignore", "-q", "--no-index", probe)[0] == 0  # noqa: E731
+    if ignored():
+        return {"gitignore": str(gitignore), "pattern": pattern, "added": False}
+    text = gitignore.read_text(encoding="utf-8") if gitignore.is_file() else ""
+    lead = "" if not text else ("\n" if text.endswith("\n") else "\n\n")
+    with gitignore.open("a", encoding="utf-8", newline="\n") as handle:
+        handle.write(f"{lead}# feature-diff 產生的核對副本（重跑 /feature-diff 會重新產生）\n{pattern}\n")
+    if not ignored():
+        raise Abort(f"已在 {gitignore} 加入 {pattern}，但 git 仍沒有排除 {probe}，可能有其他規則以 ! 取消排除。請檢查 .gitignore。")
+    return {"gitignore": str(gitignore), "pattern": pattern, "added": True}
+
+
+def run_generate(target: Path) -> dict:
+    plan = F.load_plan(target)
+    old_files, new_files = F.base_features(plan), F.current_features(plan)
+    file_refs, rule_refs = record_maps(plan["plan_dir"])
+    label, outputs, items, summary = plan["base_label"], {}, [], []
+    for rel in sorted(set(old_files) | set(new_files)):
+        source = f"{plan['features_rel']}/{rel}"
+        if rel not in old_files:
+            outputs[rel] = "\n".join(header(source, F.H_KIND_ADD, label, file_refs.get(rel))) + "\n" + new_files[rel]
+            summary.append({"file": rel, "kind": "新增"})
+        elif rel not in new_files:
+            lines = non_blank(old_files[rel].split("\n"))
+            outputs[rel] = "\n".join(header(source, F.H_KIND_DEL, label, file_refs.get(rel)) + ["", *deleted_block(lines, "")]) + "\n"
+            summary.append({"file": rel, "kind": "刪除"})
+        elif old_files[rel] != new_files[rel]:
+            refs = {title: value for (name, title), value in rule_refs.items() if name == rel}
+            lines, found, shown = modified_lines(rel, parse(old_files[rel]), parse(new_files[rel]), refs)
+            items += found
+            if shown:
+                outputs[rel] = "\n".join(header(source, F.H_KIND_MOD, label, file_refs.get(rel)) + lines) + "\n"
+                summary.append({"file": rel, "kind": "修改"})
+    if items:
+        outputs[F.DEFAULTS_FILE] = defaults_file(items, label)
+    clean_out_dir(plan["out_dir"])
+    endings = F.line_endings(plan)
+    common = max(set(endings.values()), key=list(endings.values()).count) if endings else "\n"
+    for rel, content in outputs.items():
+        path = plan["out_dir"] / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("w", encoding="utf-8", newline=endings.get(rel, common)) as handle:
+            handle.write(content)
+    out_rel = plan["out_dir"].relative_to(plan["root"]).as_posix()
+    return {"plan": plan["plan_dir"].name, "base": plan["base"], "out_dir": out_rel if outputs else None,
+            "changed": bool(outputs), "files": summary, "defaults_only": len(items)}
+
+
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="產生 feature 的核對副本：ignore 確認 .gitignore 排除 plan 的 feature-diff/；generate 把進行中的 plan 從基準以來的 feature 異動寫成 feature-diff/ 的唯讀副本。")
+    sub = parser.add_subparsers(dest="command", required=True)
+    for name, text in (("ignore", "確認專案的 .gitignore 排除各 plan 的 feature-diff/，沒有時加入"),
+                       ("generate", "把 plan 基準以來的 feature 異動寫成 plan 資料夾 feature-diff/ 的唯讀副本")):
+        command = sub.add_parser(name, help=text)
+        command.add_argument("target", help="plan 資料夾（例如 specs/plans/20261212-093000-ranking），或 specs 資料夾（取其中進行中的 plan）")
+    return parser.parse_args()
+
+
+def main() -> int:
+    sys.stdout.reconfigure(encoding="utf-8")
+    sys.stderr.reconfigure(encoding="utf-8")
+    args = parse_args()
+    try:
+        result = run_ignore(Path(args.target)) if args.command == "ignore" else run_generate(Path(args.target))
+    except Abort as error:
+        print(f"錯誤：{error}", file=sys.stderr)
+        return 2
+    print(json.dumps(result, ensure_ascii=False, indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
