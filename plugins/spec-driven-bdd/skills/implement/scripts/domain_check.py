@@ -4,8 +4,11 @@
 # ///
 """主圖檢查：把產品原始碼當文字（去掉註解、匯入與轉匯出的行，不認程式語言），比對 specs/truth/domain/ 主圖的類別與操作。
 擋下（exit 1）：主圖的類別在程式中沒有同名的宣告、類別的操作在宣告它（或實作它）的檔案中沒有同名的名稱（忽略大小寫與底線）、
-空殼（宣告檔以外沒有同名的字、也沒有以這個名稱結尾的識別字，而且宣告行往上追的父型別與宣告檔都沒有提到它在主圖上實作的介面）。
-只列出不擋：主圖的實作線與依賴線在程式中看不到。名稱以所有 plan.md「主圖名稱的別名」表（| 主圖名稱 | 端點 | 程式名稱 | 理由 |）列出的別名為準；
+空殼（宣告檔以外沒有同名的字、也沒有以這個名稱結尾的識別字，而且宣告行往上追的父型別與宣告檔都沒有提到它在主圖上實作的介面）、
+依賴線 A → B（主圖的 ..>、-->、*--、*-->、o--、o-->，同一對類別只算一次）在 A 的宣告檔看不到：檔案中沒有 B 的名稱，
+也沒有引用 B 的宣告行往上追的父型別（B 明確宣告實作或繼承的介面）；依賴線只擋 A 列在這個 plan 的 tasks.md 主圖錨點中的類別，
+其他類別的依賴線與 B 在程式中找不到宣告的依賴線只列出。
+只列出不擋：主圖的實作線在程式中看不到。名稱以所有 plan.md「主圖名稱的別名」表（| 主圖名稱 | 端點 | 程式名稱 | 理由 |）列出的別名為準；
 記在進行中 plan 的 技術項.md、修正給 domain-design（改主圖）或 system-analysis（補別名表）的項目在實作階段只列為待改圖，交付階段照樣擋下。
 沒有主圖時略過並回報 ok。每次在實作階段以同一個範圍檢查失敗就累計一次（記在 plan 資料夾的 .check-rounds.json），第 3 次失敗回報已達兩輪修正上限。"""
 
@@ -22,6 +25,8 @@ ROUND_LIMIT = 3  # 第一次失敗 + 兩輪修正後仍失敗
 DECL = r"\b(?:class|interface|enum|type|struct|trait|record|protocol|object|module|def|func|fun|typealias)\s+(?:\([^)]*\)\s*)?"
 CLASS_HEAD = re.compile(r"^\s*(?:abstract\s+)?(?:class|interface|enum)\s+(\w+)")
 MEMBER = re.compile(r"^\s+(?:\{(?:abstract|static)\}\s*)?([+\-#~])?\s*(\w+)\s*\(")
+DEPENDENCY_KINDS = ("..>", "-->", "*--", "*-->", "o--", "o-->")
+RECORDED_LINE = re.compile(r"`([A-Za-z_]\w*)\s*(?:-->|\.\.>|→|\*-->?|o-->?)\s*([A-Za-z_]\w*)`")
 RELATION = re.compile(r"^\s*(\w+)\s+(?:\"[^\"]*\"\s+)?(<\|\.\.|<\|--|\.\.\|>|--\|>|\.\.>|-->|\*--|\*-->|o--|o-->|--)\s+(?:\"[^\"]*\"\s+)?(\w+)")
 TEST_PATH = re.compile(r"(^|/)(tests?|__tests__|spec|specs|e2e|testing|test-data|fixtures|test-fixtures)/|[._-](test|spec)\.[a-z]+$|Tests?\.(java|kt|cs|swift)$|(^|/)test_[^/]*\.py$|_test\.(go|py)$", re.I)
 NON_CODE = re.compile(r"\.(css|scss|sass|less|json|html?|md|lock|svg|png|jpe?g|gif|webp|ico|woff2?|ttf|otf|eot|xml|ya?ml|sql|txt|properties|env|toml|ini|cfg|conf|map|dbml|puml|mmd|csv|sh|ps1|bat)$|(^|/)\.", re.I)
@@ -72,7 +77,7 @@ def parse_diagram(path: Path) -> tuple[dict[str, list[str]], list[tuple[str, str
         m = RELATION.match(line)
         if m and m[1] in classes and m[3] in classes:
             relations.append((m[1], m[2], m[3]))
-    return classes, relations
+    return classes, list(dict.fromkeys(relations))
 
 
 def plan_with_source(plans_dir: Path, plan: str) -> Path:
@@ -170,7 +175,19 @@ def recorded_items(plan_dir: Path) -> dict[str, str]:
         if line.lstrip().startswith("-") and ("修正：domain-design" in line or "修正：system-analysis" in line):
             for name in re.findall(r"`([A-Za-z_][\w.]*)`", line):
                 items[name] = line.strip()[2:]
+            for a, b in RECORDED_LINE.findall(line):
+                items[f"{a} → {b}"] = line.strip()[2:]
     return items
+
+
+def anchor_classes(text: str, classes: dict) -> list[str]:
+    """tasks.md 文字中主圖錨點（`….puml › 類別、類別`）列出的主圖類別。"""
+    names = []
+    for anchor in re.findall(r"`[^`]*\.puml\s*›\s*([^`]+)`", text):
+        for name in re.split(r"[、,，\s]+", anchor):
+            if name in classes and name not in names:
+                names.append(name)
+    return names
 
 
 def phase_classes(plan_dir: Path, phase: str, classes: dict) -> list[str]:
@@ -181,12 +198,13 @@ def phase_classes(plan_dir: Path, phase: str, classes: dict) -> list[str]:
     m = re.search(rf"(?ms)^## Phase {re.escape(phase)}[：:].*?(?=^## Phase |\Z)", text)
     if not m:
         raise Abort(f"tasks.md 沒有 Phase {phase}。請確認 Phase 編號。")
-    names = []
-    for anchor in re.findall(r"`[^`]*\.puml\s*›\s*([^`]+)`", m[0]):
-        for name in re.split(r"[、,，\s]+", anchor):
-            if name in classes and name not in names:
-                names.append(name)
-    return names
+    return anchor_classes(m[0], classes)
+
+
+def plan_classes(plan_dir: Path, classes: dict) -> set[str]:
+    """這個 plan 的 tasks.md 所有主圖錨點列出的類別；沒有 tasks.md 時為空。"""
+    tasks = plan_dir / "tasks.md"
+    return set(anchor_classes(tasks.read_text(encoding="utf-8"), classes)) if tasks.is_file() else set()
 
 
 def bump_rounds(plan_dir: Path, key: str, failed: bool) -> int:
@@ -252,6 +270,19 @@ def check(root: Path, specs: Path, plan: str, scope: list[str] | None, stage: st
                 break
         return False
 
+    def ancestors(name: str) -> set[str]:
+        """宣告行往上追（最多 4 層）的父型別：只認宣告行上明確寫出的實作與繼承。"""
+        seen, frontier = set(), {name}
+        for _ in range(4):
+            nxt = set()
+            for c in frontier:
+                nxt |= {w for w in supers(c) if w in code_types and w not in seen and w != name}
+            seen |= nxt
+            frontier = nxt
+            if not frontier:
+                break
+        return seen
+
     parents = collections.defaultdict(set)
     for a, kind, b in relations:
         if kind.startswith("<|"):
@@ -265,6 +296,7 @@ def check(root: Path, specs: Path, plan: str, scope: list[str] | None, stage: st
 
     aliases = load_aliases(plans_dir)
     recorded = recorded_items(plans_dir / plan)
+    in_plan = plan_classes(plans_dir / plan, classes)
     targets = scope if scope is not None else list(classes)
     unknown = [n for n in targets if n not in classes]
     missing_classes, missing_ops, shells, used_aliases = [], [], [], []
@@ -304,7 +336,8 @@ def check(root: Path, specs: Path, plan: str, scope: list[str] | None, stage: st
     def split(items: list[str]) -> tuple[list[str], list[dict]]:
         blocking, waiting = [], []
         for item in items:
-            hit = recorded.get(item) or recorded.get(item.split(".")[0] if "." in item else "")
+            owner = item.split(" → ")[0] if " → " in item else item.split(".")[0] if "." in item else ""
+            hit = recorded.get(item) or recorded.get(owner)
             if hit and stage == "implement":
                 waiting.append({"item": item, "技術項": hit})
             else:
@@ -316,9 +349,23 @@ def check(root: Path, specs: Path, plan: str, scope: list[str] | None, stage: st
     shells, w3 = split(shells)
     realization = [f"{b} 沒有看到實作 {a}" for a, k, b in relations if k.startswith("<|") and b in targets and decl(b) and not reaches(b, a)]
     realization += [f"{a} 沒有看到實作 {b}" for a, k, b in relations if k.endswith("|>") and a in targets and decl(a) and not reaches(a, b)]
-    dependencies = [f"{a} → {b}" for a, k, b in relations if k in ("..>", "-->") and a in targets and decl(a)
-                    and not any(words[f][nm] for f in decl(a) for nm in code_names(b))]
-    ok = not (missing_classes or missing_ops or shells)
+
+    def files_of(name: str) -> set[str]:
+        return {f for nm in code_names(name) for f in decl(nm)}
+
+    def dependency_seen(a: str, b: str) -> bool:
+        a_files = files_of(a)
+        if any(words[f][nm] for f in a_files for nm in code_names(b)):
+            return True
+        roles = set().union(*(ancestors(nm) for nm in code_names(b) if decl(nm)))
+        return any(words[f][r] for f in a_files for r in roles)
+
+    pairs = list(dict.fromkeys((a, b) for a, k, b in relations if k in DEPENDENCY_KINDS and a != b))
+    unseen = [(a, b) for a, b in pairs if a in targets and files_of(a) and not dependency_seen(a, b)]
+    dep_check = [f"{a} → {b}" for a, b in unseen if a in in_plan and files_of(b)]
+    dependencies = [f"{a} → {b}" for a, b in unseen if not (a in in_plan and files_of(b))]
+    dep_blocking, w4 = split(dep_check)
+    ok = not (missing_classes or missing_ops or shells or dep_blocking)
     return {
         "ok": ok,
         "stage": stage,
@@ -326,8 +373,9 @@ def check(root: Path, specs: Path, plan: str, scope: list[str] | None, stage: st
         "source_roots": roots,
         "source_files": len(text),
         "checked_classes": len(targets) - len(unknown),
-        "blocking": {"missing_classes": missing_classes, "missing_operations": missing_ops, "shells": shells},
-        "waiting_for_diagram": w1 + w2 + w3,
+        "blocking": {"missing_classes": missing_classes, "missing_operations": missing_ops, "shells": shells,
+                     "dependencies_not_seen": dep_blocking},
+        "waiting_for_diagram": w1 + w2 + w3 + w4,
         "listed_only": {"realization_not_seen": realization, "dependency_not_seen": dependencies},
         "aliases_used": used_aliases,
         "warnings": [f"範圍內的 {n} 不在主圖上" for n in unknown],
