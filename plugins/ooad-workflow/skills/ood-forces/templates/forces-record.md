@@ -12,10 +12,10 @@
 
 ### 候選的分型
 
-| 候選 | 型 | 看到什麼 |
-|---|---|---|
+| 候選 | 創建型 | 行為型 | 結構型 |
+|---|---|---|---|
 <!-- 重複開始：每個要分型的候選一列 -->
-| {{typed_candidate_with_position}} | {{candidate_families}} | {{observed_fact_with_sources}} |
+| {{typed_candidate_with_position}} | {{creational_answer_with_reason}} | {{behavioral_answer_with_reason}} | {{structural_answer_with_reason}} |
 <!-- 重複結束 -->
 
 ### 察覺表

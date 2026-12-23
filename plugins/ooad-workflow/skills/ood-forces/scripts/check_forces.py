@@ -7,7 +7,7 @@
 色條的標籤不當成句型且用到一張卡就交代它的每一句、每組衝突一張衝突圖（使用者補充，2026-12-01）：衝突點附註連到存在的操作並被箭頭射到、
 Force 標籤和察覺表一致、同一個模式同色同側且有圖例、未化解用暖色且同一輪不重複、已化解用綠色、一則 Problem 便條、化解檢視射進主圖的 «C# 角色»、
 類別與成員照主圖、檔名與位置照看的那一版與輪次、語法正確（只做 -syntax，不量寬度）、被擋住的候選每列寫出 Q# 且只問需求、不問擴充與否，
-預設的候選只收需求預設（擴充與否、超出原始規格不是預設，寫進沒有衝突的候選）並寫出 Q#、原文、預設、另一個答案會改什麼與回到哪一步，紀錄的輪次、節首（含補記）、小節與衝突編號，以及候選先分型再查卡：每列寫出型與看到什麼，Ⓑ 留給 Ⓒ 的每一列都分了型，第 1 輪試的卡都屬於選到的型，
+預設的候選只收需求預設（擴充與否、超出原始規格不是預設，寫進沒有衝突的候選）並寫出 Q#、原文、預設、另一個答案會改什麼與回到哪一步，紀錄的輪次、節首（含補記）、小節與衝突編號，以及候選先分型再查卡：每列的三型都寫「有：」或「沒有：」與理由，Ⓑ 留給 Ⓒ 的每一列都分了型，第 1 輪試的卡都屬於答「有」的型，用到 Adapter 就有相容性，
 以及每組衝突都有 Template Method 的結論：三句都列進同一組衝突，或照固定寫法寫一列為什麼填不出來。
 主圖與衝突圖都以 parse_main.py 的解析器讀取，主圖有讀不到的寫法時報錯結束。
 PlantUML 依序找 --plantuml-jar、環境變數 PLANTUML_JAR、PATH 上的 plantuml、VS Code／Cursor 擴充套件附的 plantuml.jar；
@@ -37,13 +37,18 @@ PRESET = "預設的候選"
 NO_CONFLICT = "沒有衝突的候選"
 TYPING = "候選的分型"
 NONE_FOUND = "無"
+ANSWER = re.compile(r"^(有|沒有)[：:]\s*(\S.*)$")
+# 「有」的理由要附的出處：需求句 S# 或技術研究 R-#
+ANSWER_SOURCE = re.compile(r"(?<![A-Za-z0-9])(?:S\d+|R-\d+)")
+ADAPTER = "Adapter"
+COMPATIBILITY = "相容性"
 TEMPLATE_METHOD = "Template Method"
 # 察覺判準 Rule 18：套上去會多出兩個以上同層具體類別的卡（Form 上有兩個以上的具體角色），衝突要另外交代 Template Method
 MULTI_ROLE_CARDS = {"Strategy", "State", "Observer", "Command", "Chain of Responsibility", "Factory Method",
                     "Abstract Factory", "Composite", "Decorator"}
 CONFLICT_REF = re.compile(r"^衝突 (\d+) 的")
 TABLE_HEADERS = {
-    TYPING: ["候選", "型", "看到什麼"],
+    TYPING: ["候選", *FAMILIES],
     "察覺表": ["衝突", "Force（照句型，〈〉為目前情境）", "定位", "分類", "出處"],
     "衝突表": ["衝突", "衝突點", "Problem", "解方（模式）"],
     "沒有衝突的候選": ["候選", "句型的哪個空格填不出來"],
@@ -330,26 +335,28 @@ def named_cards(candidate: str, cards: dict) -> set[str]:
 
 
 def check_typing(round_, rows, cards, leftovers):
-    """候選的分型（察覺判準 Rule 16、紀錄判準 Rule 4）：每列三欄都寫，型只寫三種家族；Ⓑ 留給 Ⓒ 的每一列都分了型；
-    只寫有找到的候選；第 1 輪試過的卡都屬於選到的型；之後只看指定的一處，不比對卡與型。"""
+    """候選的分型（察覺判準 Rule 16、紀錄判準 Rule 4）：每列的三型都寫「有：」或「沒有：」與理由，「有」附出處；
+    Ⓑ 留給 Ⓒ 的每一列都分了型；只寫有找到的候選；第 1 輪試過的卡都屬於答「有」的型；之後只看指定的一處，不比對卡與型。"""
     problems = []
     if TYPING not in round_["h3"]:
-        return [f"沒有「{TYPING}」：每個候選先分型，再只試那一型的卡（察覺判準 Rule 16）"]
+        return [f"沒有「{TYPING}」：每個候選先回答三型各有沒有，再只試答「有」的型的卡（察覺判準 Rule 16）"]
     chosen, cited = set(), set()
     for row in scan.table_rows(round_, TYPING):
-        name, family, fact = (c.strip() for c in (row + [""] * 3)[:3])
+        name, *answers = (c.strip() for c in (row + [""] * 4)[:4])
         if name == NONE_FOUND:
-            problems.append(f"{TYPING}有一列候選寫「{NONE_FOUND}」：只寫有找到的候選，沒有候選的型不寫，刪掉這一列（紀錄判準 Rule 4）")
+            problems.append(f"{TYPING}有一列候選寫「{NONE_FOUND}」：只寫有找到的候選，刪掉這一列（紀錄判準 Rule 4）")
             continue
-        if not (name and family and fact):
-            problems.append(f"{TYPING}「{name}」三欄都要寫：候選、型、看到什麼")
-        families = {f.strip() for f in re.split(r"[、,，]", family) if f.strip()}
-        if unknown := sorted(families - set(FAMILIES)):
-            problems.append(f"{TYPING}「{name}」的型只能寫 {'、'.join(FAMILIES)}，{'、'.join(unknown)} 不是")
-        chosen |= families & set(FAMILIES)
-        cited |= cited_numbers(f"{name} {fact}")
-        if fact and not re.search(r"S\d+", fact):
-            problems.append(f"{TYPING}「{name}」的看到什麼要附 S#")
+        if not name:
+            problems.append(f"{TYPING}有一列沒有寫候選：寫出看了什麼，並以反引號寫出它在主圖上的位置")
+        for family, answer in zip(FAMILIES, answers):
+            match = ANSWER.match(answer)
+            if match is None:
+                problems.append(f"{TYPING}「{name}」的{family}要寫「有：<理由>」或「沒有：<理由>」，現在是「{answer or '空白'}」")
+            elif match.group(1) == "有":
+                chosen.add(family)
+                if not ANSWER_SOURCE.search(match.group(2)):
+                    problems.append(f"{TYPING}「{name}」的{family}答「有」，理由要附出處：需求句寫 S#，技術研究寫 R-#")
+        cited |= cited_numbers(" ".join([name, *answers]))
     if leftovers is not None:
         number, items = leftovers
         for item in items:
@@ -372,8 +379,20 @@ def check_typing(round_, rows, cards, leftovers):
             if card == TEMPLATE_METHOD and (len(used) > 1 or CONFLICT_REF.match(label.partition("「")[2])):
                 continue
             if (family := cards[card]["family"]) not in chosen:
-                problems.append(f"{label}試了 {card}，{TYPING}卻沒有候選選{family}：先分型，只試那一型的卡")
+                problems.append(f"{label}試了 {card}，{TYPING}卻沒有候選的{family}答「有」：只試答「有」的型的卡")
     return problems
+
+
+def check_adapter(rows, cards):
+    """Adapter 的相容性填不上時，另外兩句也不列（察覺判準 Rule 21）：列了 Adapter 的 Force，就要有相容性那一句。"""
+    sentences = cards[ADAPTER]["sentences"]
+    listed: dict[str, set[str]] = {}
+    for row in rows:
+        if row["card"] == ADAPTER:
+            listed.setdefault(row["conflict"], set()).update(sentences[i]["name"] for name, i in row["matches"] if name == ADAPTER)
+    return [f"衝突 {n} 列了 {ADAPTER} 的 {'、'.join(sorted(names))}，卻沒有{COMPATIBILITY}：第三方的介面和我們要的不合才用 {ADAPTER}，"
+            f"填得上就補一列{COMPATIBILITY}並寫出哪裡不合，填不上時 {ADAPTER} 的句子都不列（察覺判準 Rule 21）"
+            for n, names in listed.items() if not any(name.startswith(COMPATIBILITY) for name in names)]
 
 
 def check_template_method(round_, rows, table, cards):
@@ -1227,7 +1246,8 @@ def main() -> int:
          + check_blocked(target, cards)),
         (5, "擴充性的出處是設計需求或增量擴充，衝突表寫出現在的設計為什麼做不到",
          check_extensibility(rows, table, design_reqs, base, ctx["local_dir"].parent / "主圖" / START_SNAPSHOT)),
-        (6, "色條的標籤不當成 Force，用到一張卡就交代它的每一句", check_cards(rows, cards, target)),
+        (6, "色條的標籤不當成 Force，用到一張卡就交代它的每一句，用到 Adapter 就有相容性",
+         check_cards(rows, cards, target) + check_adapter(rows, cards)),
         (7, "每組衝突一張：衝突點附註連到存在的操作並被箭頭射到，Force 標籤和察覺表一致，同一個模式同色同側、圖例，"
             "未化解用暖色且同一輪不重複、已化解用綠色，一則 Problem 便條，化解檢視射進 «C# 角色»",
          None if not diagrams else check_contents(diagrams, rows, table, prior)),
@@ -1235,7 +1255,7 @@ def main() -> int:
          None if not diagrams else [f"{d['path'].name}：{p}" for d in diagrams
                                     for p in check_format(d, base, ctx, plantuml)]),
         (9, "紀錄的輪次、節首、小節與衝突編號", check_record(rounds, target, ctx, expected, table)),
-        (10, "候選先分型再查卡：每列寫出型與看到什麼，第 1 輪試的卡都屬於選到的型",
+        (10, "候選先分型再查卡：每列的三型都寫有或沒有與理由，第 1 輪試的卡都屬於答「有」的型",
          check_typing(target, rows, cards, leftovers)),
         (11, "每組衝突都有 Template Method 的結論：三句都列進同一組，或寫一列為什麼填不出來",
          check_template_method(target, rows, table, cards)),

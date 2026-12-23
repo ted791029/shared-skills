@@ -8,7 +8,7 @@ description: 使用者已有功能規格書（spec.md）與驗收 feature，要�
 ### Phase 1 --- 讀取輸入
 
 1. DELEGATE 依 [plan-package](../plan-package/SKILL.md) 以 check 帶入目標 plan 與本 skill 名稱，確認目標是進行中的 plan 並取得待補跑與本 skill 的輸入差異，被拒絕時停止。
-2. READ 讀取這個 plan 的 spec.md（技術修正 plan 沒有）、`features/acceptance/`、`技術項.md` 中「修正：domain-design」的行、已有的 `domain/` 資料夾與 `specs/truth/domain/`。
+2. READ 讀取這個 plan 的 spec.md（技術修正 plan 沒有）、`features/acceptance/`、research.md（沒有時略過）、`技術項.md` 中「修正：domain-design」的行、已有的 `domain/` 資料夾與 `specs/truth/domain/`。
 3. READ 依 [憲法套用規範](../constitution/rules/憲法套用規範.md) 讀取 `specs/truth/domain/` 適用的憲法條款。
 4. THINK 依 [串接規範](../plan-package/rules/串接規範.md) 與 [範圍判斷規範](rules/範圍判斷規範.md) 判斷這次的模式與範圍：已記錄的模式、要新增、修改、刪除的需求，以及技術項的修正需不需要套模式。
 5. ASK 依 [範圍判斷規範](rules/範圍判斷規範.md) 在這個 plan 還沒記錄模式、使用者也還沒在這次對話選定時，列出完整 OOAD、快速畫圖、這次不需要三種模式與建議，請使用者選擇並停止。
@@ -23,7 +23,7 @@ description: 使用者已有功能規格書（spec.md）與驗收 feature，要�
 
 ### Phase 3 --- 設計主圖
 
-1. DELEGATE 使用 ooad skill（可由 ooad-workflow plugin 提供，或為與本 skill 資料夾同層的 `ooad` 資料夾）在完整模式、技術項的修正需要套模式，或這個 plan 已跑過 ooad 時，以 `domain/需求.md` 為需求檔、`features/acceptance/` 為驗收情境檔、`domain/` 的主圖為起點，帶入這次範圍內的 S# 或技術項，得到最終版設計，兩者都沒有時不得自行代替，停止並請使用者安裝 ooad-workflow plugin，agent 不支援 plugin 時改為把 `ooad`、`ooa`、`ooa-sentence`、`ood-refine`、`ood-forces`、`ood-form` 與 `ood-architecture` 資料夾複製到同層。
+1. DELEGATE 使用 ooad skill（可由 ooad-workflow plugin 提供，或為與本 skill 資料夾同層的 `ooad` 資料夾）在完整模式、技術項的修正需要套模式，或這個 plan 已跑過 ooad 時，以 `domain/需求.md` 為需求檔、`features/acceptance/` 為驗收情境檔、research.md 為技術研究檔（沒有時不帶）、`domain/` 的主圖為起點，帶入這次範圍內的 S# 或技術項，得到最終版設計，兩者都沒有時不得自行代替，停止並請使用者安裝 ooad-workflow plugin，agent 不支援 plugin 時改為把 `ooad`、`ooa`、`ooa-sentence`、`ood-refine`、`ood-forces`、`ood-form` 與 `ood-architecture` 資料夾複製到同層。
 2. WRITE 依 [快速畫圖規範](rules/快速畫圖規範.md) 在快速模式，或這個 plan 沒跑過 ooad 而技術項的修正不需要套模式時，於 `domain/` 的主圖寫入或修改這次範圍內的類別、操作、關係與 S# 標籤，還沒有主圖時照 ooa skill（可由 ooad-workflow plugin 提供，或為與本 skill 資料夾同層的 `ooa` 資料夾）的 `templates/class-diagram.puml` 建立。
 3. THINK 依 [快速畫圖規範](rules/快速畫圖規範.md) 在快速模式，或這個 plan 沒跑過 ooad 而技術項的修正不需要套模式時，決定主圖上這次範圍內的類別分進哪個模組。
 4. DELEGATE 使用 ood-architecture skill（可由 ooad-workflow plugin 提供，或為與本 skill 資料夾同層的 `ood-architecture` 資料夾）在快速模式，或這個 plan 沒跑過 ooad 而技術項的修正不需要套模式時，以 `domain/` 的主圖與 Step 3 決定的模組劃分，以寫入架構設定檔與產出模組圖為範圍，兩者都沒有時不得自行代替，停止並請使用者安裝 ooad-workflow plugin，agent 不支援 plugin 時改為把 `ood-architecture` 資料夾複製到同層。

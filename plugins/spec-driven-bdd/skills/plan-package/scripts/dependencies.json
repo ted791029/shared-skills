@@ -342,6 +342,7 @@
       "inputs": [
         "spec.requirements",
         "acceptance",
+        "research",
         "tech-items:self",
         "findings-cited:self",
         "constitution:self"

@@ -7,7 +7,7 @@ description: 使用者有一份需求文字，要依物件導向分析（OOA）�
 
 ### Phase 1 --- 讀取現況
 
-1. READ 讀取使用者指定的需求原文、驗收情境檔（沒有時略過）、呼叫者給的既有主圖與起始 S#（增量時），以及需求檔旁已有的 OOA 產物與 `ood-<主題>-reference/` 的流程紀錄。
+1. READ 讀取使用者指定的需求原文、驗收情境檔（沒有時略過）、技術研究檔（沒有時略過）、呼叫者給的既有主圖與起始 S#（增量時），以及需求檔旁已有的 OOA 產物與 `ood-<主題>-reference/` 的流程紀錄。
 2. ASK 需求原文與流程紀錄都沒有指定時詢問使用者。
 3. THINK 依 [委派判準](rules/委派判準.md) 判斷從哪一步開始；設計已完成、這次只帶來缺口、推翻的預設或要改做的設計決定時，直接修之後只執行 Phase 3 的 Step 5 到 Step 8 與 Phase 4。
 
@@ -20,7 +20,7 @@ description: 使用者有一份需求文字，要依物件導向分析（OOA）�
 ### Phase 3 --- 設計（同一個子代理依序執行，每一步只做一次）
 
 1. DELEGATE 依 [ood-refine](../ood-refine/SKILL.md) 以驗收情境核對主圖並精煉（Ⓑ）。
-2. DELEGATE 依 [ood-forces](../ood-forces/SKILL.md) 察覺 Forces 並決定要套的模式（Ⓒ 前半）。
+2. DELEGATE 依 [ood-forces](../ood-forces/SKILL.md) 帶入技術研究檔（有時），察覺 Forces 並決定要套的模式（Ⓒ 前半）。
 3. DELEGATE 依 [ood-form](../ood-form/SKILL.md) 在衝突表有衝突時套用模式（Ⓒ 後半）。
 4. DELEGATE 依 [ood-architecture](../ood-architecture/SKILL.md) 分模組、檢查依賴並發布模組圖（Ⓓ）。
 5. WRITE 依 [loop-record.md](templates/loop-record.md) 與 [loop-record.example.md](templates/loop-record.example.md) 在 `ood-<主題>-reference/ood-<主題>-loop.md` 寫入流程紀錄。
