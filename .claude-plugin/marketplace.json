@@ -27,6 +27,11 @@
       "name": "ooad-workflow",
       "source": "./plugins/ooad-workflow",
       "description": "依物件導向分析（OOA）與設計（OOD）詳細思路圖，從需求文字產出主圖（類別圖）與軟體架構"
+    },
+    {
+      "name": "system-design-patterns",
+      "source": "./plugins/system-design-patterns",
+      "description": "以抽象的關鍵句型（Forces）從情境逐輪推導系統設計，說明每個解法為了哪個問題而加"
     }
   ]
 }
