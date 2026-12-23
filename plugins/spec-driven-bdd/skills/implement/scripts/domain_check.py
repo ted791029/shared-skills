@@ -8,6 +8,8 @@
 依賴線 A → B（主圖的 ..>、-->、*--、*-->、o--、o-->，同一對類別只算一次）在 A 的宣告檔看不到：檔案中沒有 B 的名稱，
 也沒有引用 B 的宣告行往上追的父型別（B 明確宣告實作或繼承的介面）；依賴線只擋 A 列在這個 plan 的 tasks.md 主圖錨點中的類別，
 其他類別的依賴線與 B 在程式中找不到宣告的依賴線只列出。
+主圖上標 «C# Adaptee» 的類別由第三方提供：不查它的宣告、操作與空殼，改查依賴它（或繼承它）的類別 A，A 的宣告檔沒有它的名稱（匯入的行不算）
+就以依賴線 A → B 擋下，不論 A 是否在這個 plan 的主圖錨點中；第三方的實際名稱和主圖不同時照別名表，別名有前綴（例如 套件.類別）時比對最後一段。
 只列出不擋：主圖的實作線在程式中看不到。名稱以所有 plan.md「主圖名稱的別名」表（| 主圖名稱 | 端點 | 程式名稱 | 理由 |）列出的別名為準；
 記在進行中 plan 的 技術項.md、修正給 domain-design（改主圖）或 system-analysis（補別名表）的項目在實作階段只列為待改圖，交付階段照樣擋下。
 沒有主圖時略過並回報 ok。每次在實作階段以同一個範圍檢查失敗就累計一次（記在 plan 資料夾的 .check-rounds.json），第 3 次失敗回報已達兩輪修正上限。"""
@@ -24,6 +26,7 @@ ROUND_FILE = ".check-rounds.json"
 ROUND_LIMIT = 3  # 第一次失敗 + 兩輪修正後仍失敗
 DECL = r"\b(?:class|interface|enum|type|struct|trait|record|protocol|object|module|def|func|fun|typealias)\s+(?:\([^)]*\)\s*)?"
 CLASS_HEAD = re.compile(r"^\s*(?:abstract\s+)?(?:class|interface|enum)\s+(\w+)")
+THIRD_PARTY = re.compile(r"(?:<<|«)\s*C\d+(?:\s*、\s*C\d+)*\s+Adaptee\s*(?:>>|»)")
 MEMBER = re.compile(r"^\s+(?:\{(?:abstract|static)\}\s*)?([+\-#~])?\s*(\w+)\s*\(")
 DEPENDENCY_KINDS = ("..>", "-->", "*--", "*-->", "o--", "o-->")
 RECORDED_LINE = re.compile(r"`([A-Za-z_]\w*)\s*(?:-->|\.\.>|→|\*-->?|o-->?)\s*([A-Za-z_]\w*)`")
@@ -78,6 +81,16 @@ def parse_diagram(path: Path) -> tuple[dict[str, list[str]], list[tuple[str, str
         if m and m[1] in classes and m[3] in classes:
             relations.append((m[1], m[2], m[3]))
     return classes, list(dict.fromkeys(relations))
+
+
+def third_party_classes(path: Path) -> set[str]:
+    """主圖上標 «C# Adaptee» 的類別：Adapter 轉接的第三方，專案自己不實作。"""
+    found = set()
+    for line in path.read_text(encoding="utf-8").splitlines():
+        m = CLASS_HEAD.match(line)
+        if m and THIRD_PARTY.search(line):
+            found.add(m[1])
+    return found
 
 
 def plan_with_source(plans_dir: Path, plan: str) -> Path:
@@ -220,6 +233,7 @@ def check(root: Path, specs: Path, plan: str, scope: list[str] | None, stage: st
     if diagram is None:
         return {"ok": True, "skipped": "specs/truth/domain/ 沒有主圖，略過主圖檢查"}
     classes, relations = parse_diagram(diagram)
+    third_party = third_party_classes(diagram)
     plans_dir = specs / "plans"
     plan_md = plan_with_source(plans_dir, plan)
     roots = source_roots(plan_md)
@@ -305,7 +319,7 @@ def check(root: Path, specs: Path, plan: str, scope: list[str] | None, stage: st
         return [name] + sorted(aliases.get(name, ()))
 
     for n in targets:
-        if n in unknown:
+        if n in unknown or n in third_party:
             continue
         names = code_names(n)
         declared = {nm: decl(nm) for nm in names if decl(nm)}
@@ -360,10 +374,22 @@ def check(root: Path, specs: Path, plan: str, scope: list[str] | None, stage: st
         roles = set().union(*(ancestors(nm) for nm in code_names(b) if decl(nm)))
         return any(words[f][r] for f in a_files for r in roles)
 
+    def third_party_seen(a: str, b: str) -> bool:
+        names = {re.findall(r"\w+", nm)[-1] for nm in code_names(b) if re.search(r"\w", nm)}
+        return any(words[f][nm] for f in files_of(a) for nm in names)
+
     pairs = list(dict.fromkeys((a, b) for a, k, b in relations if k in DEPENDENCY_KINDS and a != b))
-    unseen = [(a, b) for a, b in pairs if a in targets and files_of(a) and not dependency_seen(a, b)]
+    own_pairs = [(a, b) for a, b in pairs if b not in third_party]
+    unseen = [(a, b) for a, b in own_pairs if a in targets and files_of(a) and not dependency_seen(a, b)]
     dep_check = [f"{a} → {b}" for a, b in unseen if a in in_plan and files_of(b)]
     dependencies = [f"{a} → {b}" for a, b in unseen if not (a in in_plan and files_of(b))]
+    adapter_pairs = [(a, b) for a, b in pairs if b in third_party] + [(c, b) for b in classes if b in third_party for c in sorted(children[b])]
+    adapter_pairs = [(a, b) for a, b in dict.fromkeys(adapter_pairs)
+                     if a not in third_party and (a in targets or b in targets) and files_of(a)]
+    adapter_unseen = [(a, b) for a, b in adapter_pairs if not third_party_seen(a, b)]
+    dep_check += [f"{a} → {b}" for a, b in adapter_unseen]
+    used_aliases += [f"{b} → {'、'.join(sorted(aliases[b]))}" for b in dict.fromkeys(b for _, b in adapter_pairs)
+                     if aliases.get(b) and (b not in {u for _, u in adapter_unseen})]
     dep_blocking, w4 = split(dep_check)
     ok = not (missing_classes or missing_ops or shells or dep_blocking)
     return {
@@ -373,12 +399,14 @@ def check(root: Path, specs: Path, plan: str, scope: list[str] | None, stage: st
         "source_roots": roots,
         "source_files": len(text),
         "checked_classes": len(targets) - len(unknown),
+        "third_party": [n for n in targets if n in third_party],
         "blocking": {"missing_classes": missing_classes, "missing_operations": missing_ops, "shells": shells,
                      "dependencies_not_seen": dep_blocking},
         "waiting_for_diagram": w1 + w2 + w3 + w4,
         "listed_only": {"realization_not_seen": realization, "dependency_not_seen": dependencies},
         "aliases_used": used_aliases,
-        "warnings": [f"範圍內的 {n} 不在主圖上" for n in unknown],
+        "warnings": [f"範圍內的 {n} 不在主圖上" for n in unknown]
+                    + [f"{a} 的程式沒有用到第三方 {b}：已經用到、只是實際名稱不同時，由 system-analysis 補別名表，不改程式" for a, b in adapter_unseen],
     }
 
 
