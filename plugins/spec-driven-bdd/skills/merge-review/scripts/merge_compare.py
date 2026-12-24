@@ -26,7 +26,7 @@ from pathlib import Path, PurePosixPath
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "plan-package" / "scripts"))
 import plan_git  # noqa: E402
-from review_state import ci_files  # noqa: E402
+from review_state import CONTINUE, STOPPED, ReviewError, ci_files, pending_rebase  # noqa: E402
 
 SIDES = ("base", "main", "mine")
 VERSIONS = (*SIDES, "result")
@@ -988,7 +988,7 @@ def check_migrations(texts: dict[str, dict[str, str]], result_files: set[str], i
 
 # ---------- 流程 ----------
 
-def resolve_versions(root: Path, args: argparse.Namespace, notes: list[str]) -> tuple[str, str, str]:
+def resolve_versions(root: Path, plans_rel: str, args: argparse.Namespace, notes: list[str]) -> tuple[str, str, str]:
     """(我的 commit, main 的 commit, 怎麼決定的)。"""
     def commit(ref: str, option: str) -> str:
         found = plan_git.commit_of(root, ref)
@@ -1000,11 +1000,19 @@ def resolve_versions(root: Path, args: argparse.Namespace, notes: list[str]) -> 
     if all(given):
         return given[0], given[1], "由 --mine 與 --main 指定"
     head = commit(args.ref or "HEAD", "--ref" if args.ref else "HEAD")
+    try:
+        rebase = None if args.ref else pending_rebase(root, plans_rel)
+    except ReviewError as error:
+        raise CompareError(str(error))
+    if rebase and rebase["state"] == STOPPED:
+        raise CompareError(f"rebase 還停在衝突，現在的內容不是合併結果。請{CONTINUE}，再重新比對。")
     tips = [item for item in (plan_git.commit_of(root, ref) for ref in plan_git.main_refs(root)) if item]
     merging = None if args.ref else plan_git.merge_head(root)
     parents = git(root, "rev-list", "--parents", "-n", "1", head).decode("ascii").split()[1:]
     working_on_main = bool(tips) and not args.ref and plan_git.on_main(root)
-    if merging and working_on_main:
+    if rebase:
+        mine, main, how = rebase["mine"], rebase["main"], f"已經 rebase、還沒交付：mine 取壓縮之前最後的 commit（{rebase['backup']}），main 取 rebase 到的 commit"
+    elif merging and working_on_main:
         mine, main, how = merging, head, "合併進行中，而且目前在 main 上：mine 取 MERGE_HEAD，main 取 HEAD"
     elif merging:
         mine, main, how = head, merging, "合併進行中：mine 取 HEAD，main 取 MERGE_HEAD"
@@ -1077,7 +1085,7 @@ def find_own_plans(wanted: str | None, folders: dict[str, set[str]], plans: str,
 
 def compare(root: Path, specs_rel: str, args: argparse.Namespace) -> dict:
     notes: list[str] = []
-    mine, main, how = resolve_versions(root, args, notes)
+    mine, main, how = resolve_versions(root, f"{specs_rel}/plans" if specs_rel else "plans", args, notes)
     ref = plan_git.commit_of(root, args.ref) if args.ref else None
     bases = merge_bases(root, main, mine)
     if len(bases) > 1:
@@ -1191,8 +1199,8 @@ def brief(result: dict) -> dict:
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="比對共同祖先、main、我的、合併結果四個版本，找出不該動卻動到的內容；不修改任何檔案。")
     parser.add_argument("specs", help="specs 資料夾的路徑，例如 specs")
-    parser.add_argument("--mine", help="我合併前的 commit；省略時合併進行中取 HEAD，已 commit 的合併取第一個 parent")
-    parser.add_argument("--main", help="併入的 main commit；省略時合併進行中取 MERGE_HEAD，已 commit 的合併取第二個 parent")
+    parser.add_argument("--mine", help="我合併前的 commit；省略時合併進行中取 HEAD，rebase 還沒交付時取壓縮之前最後的 commit，已 commit 的合併取第一個 parent")
+    parser.add_argument("--main", help="併入的 main commit；省略時合併進行中取 MERGE_HEAD，rebase 還沒交付時取 rebase 到的 commit，已 commit 的合併取第二個 parent")
     parser.add_argument("--ref", help="合併結果的 commit；省略時看工作目錄")
     parser.add_argument("--out", help="把完整結果寫進這個檔案（放在專案以外），stdout 只印不含原文與差異的精簡版；省略時 stdout 印完整結果")
     parser.add_argument("--plan", help="自己的 plan 資料夾；我的分支有而 main 沒有的 plan 一律算自己的，plan 已經併入 main 時才需要指定")

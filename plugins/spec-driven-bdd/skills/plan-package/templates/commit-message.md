@@ -1,7 +1,7 @@
 <!-- 重複開始：這個 plan 的第 1 次交付時寫一次，可無 -->
 deliver({{plan_folder_name}}): {{iteration_title}}
 <!-- 重複結束 -->
-<!-- 重複開始：這個 plan 的第 2 次以後的交付、沒有以 merge 併入 main 時寫一次，可無；以 rebase 併入時這個 commit 包含整個 feature，標題寫整個功能 -->
+<!-- 重複開始：這個 plan 的第 2 次以後的交付、沒有以 merge 併入 main 時寫一次，可無；files 有 rebase 時這個 commit 包含整個 feature，標題寫整個功能 -->
 deliver({{plan_folder_name}}#{{delivery_number}}): {{iteration_title}}
 <!-- 重複結束 -->
 <!-- 重複開始：這次交付以 merge 併入 main 時寫一次，可無 -->

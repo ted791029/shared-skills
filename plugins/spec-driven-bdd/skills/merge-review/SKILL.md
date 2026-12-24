@@ -13,11 +13,10 @@ description: 使用者的 plan 已交付、要在開 PR 或更新 PR 之前以 m
 4. ASK 依 [回答處理規範](rules/回答處理規範.md) 在 status 的 `ci` 為「未安裝」時詢問是否把 PR 的檢查放進專案。
 5. DELEGATE 依 [review_state.py](scripts/review_state.py) 與 [merge-review.yml](templates/merge-review.yml) 與 [merge-review.example.yml](templates/merge-review.example.yml) 與 [腳本執行規範](rules/script-執行規範.md) 在使用者同意或 `ci` 為「過期」時以 install-ci 依樣板寫入 `.github/`，使用者不要時以 `--decline` 記下。
 6. READ 讀取自己的分支上 main 還沒有的每個 plan 的 spec.md、`truth-changes.md` 與 `技術項.md`，以及 main 新併入的每個 plan 的 spec.md 與 `truth-changes.md`。
-7. DELEGATE 依 [review_state.py](scripts/review_state.py) 與 [腳本執行規範](rules/script-執行規範.md) 在 status 的 `choice` 有內容時，以 method 記下使用者選的合併方式。
 
 ### Phase 2 --- 合併與核對
 
-1. DELEGATE 在 status 的 `next` 為「合併」時，不論選了哪種方式都以 `git merge --no-commit --no-ff <status 的 main>` 併入 main。
+1. DELEGATE 依 [review_state.py](scripts/review_state.py) 與 [腳本執行規範](rules/script-執行規範.md) 在 status 的 `choice` 有內容時，以 start 帶入使用者選的方式併入 main。
 2. WRITE 依 [解衝突規範](rules/解衝突規範.md) 以 Rule、句型與 step 方法為單位解衝突並 `git add`。
 3. WRITE 依 [解衝突規範](rules/解衝突規範.md) 在兩邊都改過類別主圖時，以 main 的主圖為底重新套用自己的修改。
 4. DELEGATE 依 [merge_compare.py](scripts/merge_compare.py) 與 [腳本執行規範](rules/script-執行規範.md) 以 specs 資料夾與 `--out` 比對共同祖先、main、我的與合併結果四個版本。
