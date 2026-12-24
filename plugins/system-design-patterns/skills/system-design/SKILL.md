@@ -1,6 +1,6 @@
 ---
 name: system-design
-description: 使用者有一個系統的情境或需求，要知道架構上會遇到什麼問題、需要哪些解法（例如分片、快取、佇列、備份）與為什麼需要，或要判斷某個架構元件現在需不需要，或已有推導紀錄、要依缺口的答案或改變的條件接著推導，或其他 skill 委派推導系統設計，或呼叫 /system-design 時使用此 skill。類別與設計模式的設計交由 ooad，直接訪談使用者補齊需求交由 clarify，具體技術產品的研究與選定交由 technical-research，介面與實作計畫的規劃交由 system-analysis。
+description: 使用者有一個系統的情境或需求，要知道架構上會遇到什麼問題、需要哪些解法（例如分片、快取、佇列、備份）與為什麼需要，或要判斷某個架構元件現在需不需要，或已有推導紀錄、要依缺口的答案或改變的條件接著推導，或其他 skill 委派推導系統設計，或呼叫 /system-design 時使用此 skill。類別與設計模式的設計交由 ooad，需求還沒釐清或不知道屬於哪個領域交由 consult，直接訪談使用者補齊需求交由 clarify，具體技術產品的研究與選定交由 technical-research，介面與實作計畫的規劃交由 system-analysis。
 ---
 
 ## SOP

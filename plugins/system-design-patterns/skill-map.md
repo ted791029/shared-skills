@@ -10,11 +10,13 @@ flowchart LR
 
   subgraph 外部
     ooad[[ooad]]
+    consult[[consult]]
     clarify[[clarify]]
     tr[[technical-research]]
     sa[[system-analysis]]
   end
   sd -.->|類別與模式| ooad
+  sd -.->|還沒釐清的需求| consult
   sd -.->|訪談使用者| clarify
   sd -.->|選技術產品| tr
   sd -.->|介面與計畫| sa
@@ -40,6 +42,7 @@ mindmap
       沒有合適的解法時自己歸納做法，不拿相近的硬套
     不做
       不設計類別與設計模式 → ooad
+      不釐清還說不清楚、不知道屬於哪個領域的需求 → consult
       不訪談使用者，只列出缺口 → clarify
       不選定技術產品 → technical-research
       不規劃介面與實作計畫 → system-analysis

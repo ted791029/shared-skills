@@ -7,7 +7,7 @@
 | Plugin | 用途 | 需要另外安裝 |
 | --- | --- | --- |
 | `skill-workshop` | 建立與優化 skill 的工作流（12 個 skill） | `requirement-clarify` plugin、`uv` |
-| `requirement-clarify` | 以選項題訪談使用者，釐清需求缺口（1 個 skill） | 無 |
+| `requirement-clarify` | 以選項題訪談使用者、釐清需求缺口，或把需求拆成要解決的事、交給對應領域的 skill 推導建議（2 個 skill） | 無（`consult` 要推導時，另需該領域的 plugin，例如 `system-design-patterns`、`ooad-workflow`） |
 | `spec-driven-bdd` | 以規格驅動（SDD）規劃、以 BDD 實作，從功能規格到通過測試的開發工作流（21 個 skill） | `requirement-clarify`、`skill-workshop`、`ui-studio` plugin、`uv` |
 | `ui-studio` | 設計前端畫面，產出原型、設計系統、修改規格與素材，不修改專案程式碼（2 個 skill） | `uv`（實測時另需 Chromium，第一次使用時會詢問是否安裝） |
 | `ooad-workflow` | 依物件導向分析（OOA）與設計（OOD）詳細思路圖，從需求文字產出主圖（類別圖）與軟體架構（7 個 skill） | `uv`（渲染檢查另需 PlantUML 與 mmdc，沒有時標為未驗證） |
@@ -31,6 +31,7 @@
 | `spec-driven-bdd` 的 `planner-provisioning` | `skill-workshop` plugin 的 `artifact-to-skill-engineering` |
 | `spec-driven-bdd` 的 `ui-direction` | `ui-studio` plugin 的 `ui-design` |
 | `spec-driven-bdd` 的 `ui-ux-plan` | `ui-studio` plugin 的 `ui-design` |
+| `requirement-clarify` 的 `consult` | 依需求從已安裝的 skill 選出的領域 skill（例如 `system-design-patterns` plugin 的 `system-design`） |
 
 被其他 plugin 呼叫的 skill 不可設定 `disable-model-invocation: true`，否則 Claude Code 會拒絕呼叫。
 
@@ -70,7 +71,7 @@ claude plugin update ooad-workflow@shared-skills
 claude plugin update system-design-patterns@shared-skills
 ```
 
-呼叫範例：`/skill-workshop:skill-engineering`、`/requirement-clarify:clarify`、`/spec-driven-bdd:specify`、`/ui-studio:ui-design`、`/ooad-workflow:ooad`、`/system-design-patterns:system-design`
+呼叫範例：`/skill-workshop:skill-engineering`、`/requirement-clarify:clarify`、`/requirement-clarify:consult`、`/spec-driven-bdd:specify`、`/ui-studio:ui-design`、`/ooad-workflow:ooad`、`/system-design-patterns:system-design`
 
 ### Cursor（未實測）
 

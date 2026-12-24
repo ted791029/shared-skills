@@ -1,6 +1,6 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "requirement-clarify",
-  "description": "以選項題訪談使用者，釐清需求缺口",
+  "description": "以選項題訪談使用者、釐清需求缺口，或把需求拆成要解決的事、交給對應領域的 skill 推導建議",
   "author": { "name": "Ted" }
 }
