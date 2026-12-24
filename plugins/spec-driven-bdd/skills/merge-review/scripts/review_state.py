@@ -4,6 +4,7 @@
 # ///
 """管理合併檢查的紀錄，並檢查 review.md 的結論還算不算數。
 status 輸出現在該合併、接著做還是先交付，以及上次報告的問題與回答；save 重跑四版比對、讀取全端點測試的結果，算出能不能合併，寫入 .merge-review.json 與 合併比對.md（review.md 由呼叫者撰寫）；兩邊都改過的內容漏了行，又沒有列成問題或寫明理由時，不能合併；
+method 記下使用者選的合併方式（merge 或 rebase），只對這次要併入的 main 有效，由 plan-package 的交付執行；
 answer 記下使用者的回答與「已和同事確認」，並寫回 review.md；install-ci 把檢查用的兩支腳本與 GitHub Actions 設定放進專案的 .github/；
 check 只檢查、不修改任何檔案：結論通過、問題都已回答、檢查之後內容沒有再變、記錄的 main 就是 main 最新的 commit。本機看工作目錄，GitHub Actions 的 PR 中看分支本身的 commit；加上 --delivery 時只在正在合併或報告還沒交付時才要求通過。
 內容有沒有變，以「和記錄的 main 相比有哪些檔案不同」判斷；review.md、合併比對.md、plan 資料夾中以「.」開頭的記帳檔與每次執行都會重寫的結果檔不算內容。
@@ -34,6 +35,7 @@ PENDING, NOT_APPLICABLE = "回答之後還沒有重新檢查", "不適用"
 CI_DIR, CI_WORKFLOW = Path(".github") / "merge-review", Path(".github") / "workflows" / "merge-review.yml"
 CI_SCRIPTS = (HERE / "review_state.py", PLAN_GIT_DIRS[-1] / "plan_git.py")
 LISTED = 20
+MERGE, REBASE = "merge", "rebase"
 LINE_ISSUES = {"lost_from_main": "漏掉 main 的", "lost_from_mine": "漏掉我的", "back_after_main_removed": "main 刪掉的又出現", "back_after_mine_removed": "我刪掉的又出現"}  # in_none 只是合併時新寫的行，不擋
 
 
@@ -179,6 +181,81 @@ def unconfirmed(record: dict) -> list[dict]:
     return [item for item in record.get("questions", []) if item.get("confirmed") is False]
 
 
+# ---------- 合併方式 ----------
+
+def current_branch(root: Path) -> str | None:
+    code, out, _ = run(root, "symbolic-ref", "--quiet", "--short", "HEAD")
+    return out.strip() if code == 0 else None
+
+
+def chosen_method(record: dict, main: str | None) -> str | None:
+    """使用者為 main 的這個 commit 選的合併方式；換了一個 commit 就要重新選。"""
+    chosen = record.get("merge_method") or {}
+    return chosen.get("how") if main and chosen.get("main") == main else None
+
+
+def commits_of(root: Path, *revisions: str) -> list[dict]:
+    """指定範圍的 commit（新到舊，不含合併 commit）。"""
+    out = git(root, "log", "--no-merges", "--format=%h%x1f%an%x1f%ae%x1f%s%x1e", *revisions, "--")
+    return [dict(zip(("commit", "author", "email", "subject"), entry.strip("\n").split("\x1f"))) for entry in out.split("\x1e") if entry.strip("\n")]
+
+
+def is_me(root: Path, name: str, email: str) -> bool:
+    return email.lower() == run(root, "config", "user.email")[1].strip().lower() or name == run(root, "config", "user.name")[1].strip()
+
+
+def remote_commits(root: Path, branch: str, main: str) -> tuple[bool, list[dict], str | None]:
+    """origin 上同名的分支：有沒有、本機任何分支都沒有的 commit，以及無法查詢時的提醒。
+    不更新本機記得的遠端位置：git push --force-with-lease 靠它擋下還沒看過的 commit。"""
+    if run(root, "remote", "get-url", "origin")[0] != 0:
+        return False, [], None
+    quiet = {"GIT_TERMINAL_PROMPT": "0"}
+    code, out, err = run(root, "ls-remote", "origin", f"refs/heads/{branch}", env=quiet)
+    if code == 0 and not out.strip():
+        return False, [], None
+    tip = out.split()[0] if code == 0 else ""
+    if code == 0 and not plan_git.commit_of(root, tip):
+        code, _, err = run(root, "fetch", "-q", "--refmap=", "--no-write-fetch-head", "origin", f"refs/heads/{branch}", env=quiet)
+    if code != 0:
+        return False, [], f"無法查詢 origin 的 {branch}（{err.splitlines()[-1] if err else code}），不知道別人有沒有推送新的 commit"
+    return True, commits_of(root, tip, "--not", "HEAD", main, "--branches"), None
+
+
+def rebase_blockers(root: Path, plans_rel: str, plan: str, main: str) -> list[str]:
+    """不能選 rebase 的原因。"""
+    reasons, own = [], worktree_plans(root, plans_rel)
+    if current_branch(root) is None:
+        reasons.append("目前不在任何分支上（detached HEAD）")
+    if len(own) > 1:
+        reasons.append(f"分支上有 {len(own)} 個 main 還沒有的 plan（{'、'.join(own)}），squash 成一個 commit 之後分不出異動屬於哪個 plan")
+    data = next((item["data"] for item in plan_git.read_plans(root / plans_rel) if item["name"] == plan), None) or {}
+    base = str(data.get("base") or "")
+    if len(own) < 2 and base and not plan_git.is_ancestor(root, base, main):
+        reasons.append(f"{plan} 的基準 {short(base)} 不在 main 的歷史上（前一個 plan 可能以 squash 併入 main），squash 之後找不回異動紀錄的基準")
+    return reasons
+
+
+def merge_choice(root: Path, plans_rel: str, plan: str, main: str) -> tuple[dict, str | None]:
+    """詢問合併方式時要讓使用者知道的事。"""
+    mine, branch = commits_of(root, f"{main}..HEAD"), current_branch(root)
+    pushed, ahead, warning = remote_commits(root, branch, main) if branch else (False, [], None)
+    return {"main_commits": int(git(root, "rev-list", "--count", f"HEAD..{main}")), "my_commits": len(mine), "others": [item for item in mine if not is_me(root, item["author"], item["email"])],
+            "remote_ahead": ahead, "pushed": pushed, "rebase_blocked": rebase_blockers(root, plans_rel, plan, main)}, warning
+
+
+def run_method(root: Path, plans_rel: str, args: argparse.Namespace) -> dict:
+    plan = target_plan(root, plans_rel, args.plan)
+    main = plan_git.merge_head(root) or main_tip(root)
+    if not main or plan_git.on_main(root) or plan_git.is_ancestor(root, main, "HEAD"):
+        raise ReviewError("main 沒有還沒併入的內容，不需要選合併方式。請以 status 確認現在該做什麼。")
+    blocked = rebase_blockers(root, plans_rel, plan, main) if args.set == REBASE else []
+    if blocked:
+        return {"ok": False, "reason": "不能選 rebase：" + "；".join(blocked), "next": "說明原因，問使用者要不要以 merge 繼續"}
+    path = root / plans_rel / plan / RECORD
+    write_json(path, load_record(read_at(root, None, f"{plans_rel}/{plan}/{RECORD}")) | {"merge_method": {"main": main, "how": args.set}})
+    return {"ok": True, "plan": plan, "main": main, "method": args.set}
+
+
 # ---------- status ----------
 
 def ci_state(root: Path, record: dict) -> str:
@@ -218,7 +295,11 @@ def run_status(root: Path, plans_rel: str, args: argparse.Namespace) -> dict:
         step, why = "接著做", "main 沒有新內容，接續上次的檢查"
     else:
         step, why = "只檢查", "main 沒有新內容，不需要合併，仍要檢查並產生 review.md"
-    return {"ok": True, "plan": plan, "next": step, "reason": why, "main": tip, "mine": head, "merging": merging, "uncommitted": dirty[:LISTED],
+    method = chosen_method(record, merging)
+    incoming = tip if step == "合併" else merging if not method else None
+    choice, warning = merge_choice(root, plans_rel, plan, incoming) if incoming else (None, None)
+    warnings += [warning] if warning else []
+    return {"ok": True, "plan": plan, "next": step, "reason": why, "main": tip, "mine": head, "merging": merging, "method": method, "choice": choice, "uncommitted": dirty[:LISTED],
             "last": {key: record.get(key) for key in ("conclusion", "blockers", "mine", "main", "questions", "waivers")} if record.get("conclusion") else None,
             "ci": ci_state(root, record), "warnings": warnings}
 
@@ -396,8 +477,7 @@ def run_save(root: Path, plans_rel: str, specs: Path, args: argparse.Namespace) 
         "tests": {"total": tests["total"], "failed": len(tests["failed"])}, "questions": questions, "waivers": waivers, "line_reasons": line_reasons,
         "files": content_map(root, main, None, f"{plans_rel}/{plan}"),
     }
-    if record.get("ci"):
-        data["ci"] = record["ci"]
+    data |= {key: record[key] for key in ("ci", "merge_method") if record.get(key)}
     (folder / DETAILS).write_text(details(plan, data, result, issues, tests), encoding="utf-8", newline="\n")
     write_json(folder / RECORD, data)
     summary = result["summary"]
@@ -600,6 +680,8 @@ def run_check(root: Path, plans_rel: str, args: argparse.Namespace) -> dict:
         output["failures"] = [failure("no_report", f"{plans[0]} 還沒有合併檢查的報告", "請執行 /merge-review")]
         return output
     failures, main = output["failures"], record["main"]
+    if args.delivery and output["merging"] and main == plan_git.merge_head(root) and not chosen_method(record, main):
+        failures.append(failure("no_method", f"還沒有記下這次併入 main 的 {short(main)} 要用 merge 還是 rebase", "請使用者選擇，再以 review_state.py method 記下"))
     waiting = open_questions(record)
     if waiting:
         failures.append(failure("unanswered", f"{REVIEW} 還有 {len(waiting)} 個問題沒有回答：" + "、".join(f"問題 {item['id']} {item['title']}" for item in waiting), "請在執行 /merge-review 的對話中回答，例如「1 選 A」"))
@@ -648,7 +730,9 @@ def parse_args() -> argparse.Namespace:
         command.add_argument("--plan", help="plan 資料夾名稱，例如 20261212-093000-ranking；省略時取分支上 main 還沒有的那一個，有多個時取進行中的")
         return command
 
-    add("status", "取回最新的 main，輸出現在該做什麼（合併、只檢查、接著做、先交付、先交付再合併、不需要）、上次報告的問題與回答，以及 GitHub Actions 的檢查裝好了沒")
+    add("status", "取回最新的 main，輸出現在該做什麼（合併、只檢查、接著做、先交付、先交付再合併、不需要）、上次報告的問題與回答，以及 GitHub Actions 的檢查裝好了沒；main 有新內容要併入或正在合併而還沒選過合併方式時，choice 列出詢問合併方式要用到的 commit 數、別人的 commit（others）、遠端有而本機沒有的 commit（remote_ahead）與不能選 rebase 的原因（rebase_blocked）")
+    method = add("method", "記下使用者為這次要併入的 main 選的合併方式；不能選 rebase 時拒絕，不修改任何檔案")
+    method.add_argument("--set", required=True, choices=(MERGE, REBASE), help="merge 保留原本的 commit；rebase 在交付時把分支上的 commit squash 成一個，接在 main 之後")
     save = add("save", "重跑四版比對、讀取測試結果並算出結論，寫入 .merge-review.json 與 合併比對.md；有還不能合併的原因時 exit code 是 1，檔案照樣寫入。輸出的 line_issues 是還沒處理的漏行，withheld 是還沒回答的問題中暫時沒放進來的自己的內容")
     save.add_argument("--input", help='JSON 檔，放在專案以外：{"questions": [{"title", "example", "options": {"A": {"text", "origin", "effect"}, …}, "recommend", "why", "about": [fingerprint], "overturns": ["B"]}], "waivers": [{"fingerprint", "question", "reason"}], "line_reasons": [{"fingerprint", "reason"}]}；'
                       "line_reasons 是兩邊都改過的內容漏了行、但合併後的新行已包含兩邊改法的理由，每個單位一個，fingerprint 取自 both（同一個代號出現在多個檔案時加上 path）；只放這次新增的，先前的自動保留")
@@ -679,7 +763,7 @@ def main() -> int:
         if args.command == "save":
             result = run_save(root, plans_rel, specs, args)
         else:
-            result = {"status": run_status, "answer": run_answer, "install-ci": run_install, "check": run_check}[args.command](root, plans_rel, args)
+            result = {"status": run_status, "method": run_method, "answer": run_answer, "install-ci": run_install, "check": run_check}[args.command](root, plans_rel, args)
     except (ReviewError, plan_git.GitError) as error:
         print(f"錯誤：{error}", file=sys.stderr)
         return 2

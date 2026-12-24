@@ -1,8 +1,11 @@
 <!-- 重複開始：這個 plan 的第 1 次交付時寫一次，可無 -->
 deliver({{plan_folder_name}}): {{iteration_title}}
 <!-- 重複結束 -->
-<!-- 重複開始：這個 plan 的第 2 次以後的交付時寫一次，可無 -->
+<!-- 重複開始：這個 plan 的第 2 次以後的交付、沒有以 merge 併入 main 時寫一次，可無；以 rebase 併入時這個 commit 包含整個 feature，標題寫整個功能 -->
 deliver({{plan_folder_name}}#{{delivery_number}}): {{iteration_title}}
+<!-- 重複結束 -->
+<!-- 重複開始：這次交付以 merge 併入 main 時寫一次，可無 -->
+deliver({{plan_folder_name}}#{{delivery_number}}): 併入 main {{main_commit}}，{{iteration_title}}
 <!-- 重複結束 -->
 
 <!-- 重複開始：這次交付包含併入 main 的結果時一段，沒有則省略 -->
@@ -35,4 +38,10 @@ deliver({{plan_folder_name}}#{{delivery_number}}): {{iteration_title}}
 <!-- 重複結束 -->
 <!-- 重複開始：技術項.md 不存在或沒有任何一行時寫一次，可無 -->
 - 無
+<!-- 重複結束 -->
+<!-- 重複開始：files 的 rebase.coauthors 有內容時一段，沒有則省略 -->
+
+<!-- 重複開始：每個共同作者一行 -->
+Co-authored-by: {{coauthor_name_and_email}}
+<!-- 重複結束 -->
 <!-- 重複結束 -->

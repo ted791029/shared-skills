@@ -1,6 +1,6 @@
 ---
 name: merge-review
-description: 使用者的 plan 已交付、要在開 PR 或更新 PR 之前把最新的 main 合併進自己的分支並解衝突，檢查別人的 Rule、句型與 step 有沒有被動到，產生只列出要使用者處理的事的 review.md，或使用者要回答 review.md 的問題，或 plan-package、PR 的檢查回報 review.md 不存在、沒通過或過期，或併入 main 之後才發現合併出錯，或呼叫 /merge-review 時使用此 skill。commit 交由 plan-package，需求的改寫交由 clarify-over-specs，feature 與句型交由 dsl-refine，程式與測試交由 implement 與 bdd，程式碼品質的審查不在範圍內。
+description: 使用者的 plan 已交付、要在開 PR 或更新 PR 之前以 merge 或 rebase 把最新的 main 併入自己的分支並解衝突，檢查別人的 Rule、句型與 step 有沒有被動到，產生只列出要使用者處理的事的 review.md，或使用者要回答 review.md 的問題，或 plan-package、PR 的檢查回報 review.md 不存在、沒通過或過期，或併入 main 之後才發現合併出錯，或呼叫 /merge-review 時使用此 skill。commit 交由 plan-package，需求的改寫交由 clarify-over-specs，feature 與句型交由 dsl-refine，程式與測試交由 implement 與 bdd，程式碼品質的審查不在範圍內。
 ---
 
 ## SOP
@@ -13,10 +13,11 @@ description: 使用者的 plan 已交付、要在開 PR 或更新 PR 之前把�
 4. ASK 依 [回答處理規範](rules/回答處理規範.md) 在 status 的 `ci` 為「未安裝」時詢問是否把 PR 的檢查放進專案。
 5. DELEGATE 依 [review_state.py](scripts/review_state.py) 與 [merge-review.yml](templates/merge-review.yml) 與 [merge-review.example.yml](templates/merge-review.example.yml) 與 [腳本執行規範](rules/script-執行規範.md) 在使用者同意或 `ci` 為「過期」時以 install-ci 依樣板寫入 `.github/`，使用者不要時以 `--decline` 記下。
 6. READ 讀取自己的分支上 main 還沒有的每個 plan 的 spec.md、`truth-changes.md` 與 `技術項.md`，以及 main 新併入的每個 plan 的 spec.md 與 `truth-changes.md`。
+7. DELEGATE 依 [review_state.py](scripts/review_state.py) 與 [腳本執行規範](rules/script-執行規範.md) 在 status 的 `choice` 有內容時，以 method 記下使用者選的合併方式。
 
 ### Phase 2 --- 合併與核對
 
-1. DELEGATE 在 status 的 `next` 為「合併」時，以 `git merge --no-commit --no-ff <status 的 main>` 併入 main。
+1. DELEGATE 在 status 的 `next` 為「合併」時，不論選了哪種方式都以 `git merge --no-commit --no-ff <status 的 main>` 併入 main。
 2. WRITE 依 [解衝突規範](rules/解衝突規範.md) 以 Rule、句型與 step 方法為單位解衝突並 `git add`。
 3. WRITE 依 [解衝突規範](rules/解衝突規範.md) 在兩邊都改過類別主圖時，以 main 的主圖為底重新套用自己的修改。
 4. DELEGATE 依 [merge_compare.py](scripts/merge_compare.py) 與 [腳本執行規範](rules/script-執行規範.md) 以 specs 資料夾與 `--out` 比對共同祖先、main、我的與合併結果四個版本。

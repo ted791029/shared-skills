@@ -5,7 +5,7 @@
 """管理 plan package 的狀態。分支上 main 還沒有的最新 plan 是進行中的 plan，交付過也可以繼續修改並再次交付；併入 main 或在同一個分支開立下一個 plan 之後就是已結案，唯讀。建議一個分支一個 plan，不強制。直接在 main 上開發時，編號最大的 plan 是進行中的 plan。判斷方式見 plan_git.py。
 open 以目前的本地時間（YYYYMMDD-HHMMSS）為編號開立 plan 資料夾並寫入 .plan.json（狀態、種類、基準 commit），編號重複、不是 git 倉庫、進行中的 plan 還沒交付過或有尚未交付的修改、這個分支的 plan 都已經在 main 上，或 truth 有不屬於任何 plan 的未 commit 修改時拒絕；在同一個分支接著開立時，把前一個 plan 的狀態改為已結案，並提醒 PR 會變大、要一起合併；
 check 確認目標是進行中的 plan，輸出路徑、基準、種類、交付次數、待補跑的擁有者與呼叫者自己的輸入差異，沒有待補跑時一併執行交叉檢查，帶 --owner 時記下擁有者的開始時間（加 --peek 只查詢、不記）；
-abandon 只輸出還原步驟（交付過時只還原到最後一次交付的 commit，之後併入過 main 時還原到併入的 commit）；files 列出交付時會被 commit 的檔案，正在合併時把和 main 完全相同的檔案只算數量；deliver 在有可交付的修改、沒有未解決的合併衝突、沒有待補跑、交付階段的交叉檢查通過，且要求合併檢查時 review.md 通過且未過期時，記下交付次數並以指定的訊息建立一個 commit，不推送，並輸出下一步是 /merge-review 還是開 PR。
+abandon 只輸出還原步驟（交付過時只還原到最後一次交付的 commit，之後併入過 main 時還原到併入的 commit）；files 列出交付時會被 commit 的檔案，正在合併時把和 main 完全相同的檔案只算數量，使用者選了 rebase 時改列整個 feature 和 main 相比的檔案、會被 squash 的 commit 與備份分支；deliver 在有可交付的修改、沒有未解決的合併衝突、沒有待補跑、交付階段的交叉檢查通過，且要求合併檢查時 review.md 通過且未過期時，記下交付次數並以指定的訊息建立一個 commit，不推送；使用者為這次合併選了 rebase 時，先建立備份分支，再把分支上的 commit squash 成這一個、接在併入的 main 之後，commit 失敗時還原成交付前的狀態；最後輸出下一步是 /merge-review 還是開 PR。
 plan 資料夾中以「.」開頭的檔案是各 skill 的記帳檔，不算尚未交付或可交付的修改。
 提醒與拒絕原因只放在 stdout 的 JSON（warnings、refusals），不另印到 stderr，合併兩者讀取時整份輸出仍是 JSON；stderr 只有無法執行時的錯誤。"""
 
@@ -425,7 +425,68 @@ def run_files(specs_dir: Path) -> dict:
     listed = [item for item in files if item["path"] not in same]
     result = {"ok": True, "plan": plan["name"], "delivery": plan["data"].get("deliveries", 0) + 1, "count": len(listed), "files": listed, "warnings": []}
     merging = plan_git.merge_head(root)
+    if merging and rebase_chosen(specs_dir, root, plan["name"], merging):
+        listed = changes_from(root, merging)
+        commits = review_state.commits_of(root, f"{merging}..HEAD")
+        return result | {"count": len(listed), "files": listed, "rebase": {
+            "main": merging, "commits": commits, "backup": backup_name(root, result["delivery"]), "coauthors": coauthors(root, merging, commits)}}
     return result | {"from_main": {"commit": merging, "count": len(same)}} if merging else result
+
+
+def rebase_chosen(specs_dir: Path, root: Path, name: str, merging: str) -> bool:
+    """使用者為正在併入的 main 選了 rebase。"""
+    record = review_state.load_record(review_state.read_at(root, None, repo_relative(specs_dir, "plans", name, review_state.RECORD)))
+    return review_state.chosen_method(record, merging) == review_state.REBASE
+
+
+def changes_from(root: Path, commit: str) -> list[dict]:
+    """工作目錄（含還沒加入 git 的新檔）和 commit 相比不同的檔案。"""
+    parts = git(root, "diff", "--name-status", "--no-renames", "-z", commit).split("\0")
+    found = {path: {"A": "ADD", "D": "DEL"}.get(code[:1], "MOD") for code, path in zip(parts[::2], parts[1::2])}
+    found |= {path: "ADD" for path in git(root, "ls-files", "--others", "--exclude-standard", "-z").split("\0") if path and path not in found}
+    return [{"status": status, "path": path} for path, status in sorted(found.items())]
+
+
+def coauthors(root: Path, merging: str, commits: list[dict]) -> list[str]:
+    """squash 之後要以 Co-authored-by 保留的人：別人的 commit 的作者，與原本 commit 訊息中的共同作者。"""
+    found = {item["email"].lower(): f"{item['author']} <{item['email']}>" for item in commits if not review_state.is_me(root, item["author"], item["email"])}
+    for line in git(root, "log", "--no-merges", "--format=%(trailers:key=Co-authored-by,valueonly,unfold)", f"{merging}..HEAD").splitlines():
+        match = re.match(r"^(.*?)\s*<([^<>]+)>$", line.strip())
+        if match and not review_state.is_me(root, match.group(1), match.group(2)):
+            found.setdefault(match.group(2).lower(), line.strip())
+    return list(found.values())
+
+
+def backup_name(root: Path, number: int) -> str:
+    """squash 之前保留原本 commit 的分支名稱；已經有同名的分支時加上流水號。"""
+    name = f"backup/{review_state.current_branch(root)}-{number}"
+    taken = set(git(root, "for-each-ref", "--format=%(refname:short)", "refs/heads").split())
+    return next(item for item in (name, *(f"{name}-{count}" for count in range(2, len(taken) + 3))) if item not in taken)
+
+
+MERGE_FILES = ("MERGE_HEAD", "MERGE_MODE", "MERGE_MSG")
+
+
+def commit_on_main(root: Path, main: str, backup: str, message: str) -> str:
+    """把分支上的 commit 與這次的合併結果 squash 成一個 commit，接在 main 之後；失敗時還原 HEAD 與合併狀態並刪除備份分支，回傳原因。索引由呼叫者還原。"""
+    head = git(root, "rev-parse", "HEAD").strip()
+    files = {name: root / git(root, "rev-parse", "--git-path", name).strip() for name in MERGE_FILES}
+    kept = {name: path.read_bytes() for name, path in files.items() if path.is_file()}
+    code, _, err = run_git(root, "branch", "--no-track", backup, head)
+    if code != 0:
+        return f"無法建立備份分支 {backup}：{err}"
+    for args, stdin in ((("merge", "--quit"), None), (("reset", "-q", "--soft", main), None), (("commit", "-F", "-"), message.encode("utf-8"))):
+        code, out, err = run_git(root, *args, stdin=stdin)
+        if code != 0:
+            break
+    else:
+        return ""
+    reason = err or out.strip() or f"git {args[0]} 結束代碼 {code}"
+    run_git(root, "update-ref", "-m", "plan-package: 還原失敗的 rebase 交付", "HEAD", head)
+    for name, content in kept.items():
+        files[name].write_bytes(content)
+    run_git(root, "branch", "-q", "-D", backup)
+    return reason
 
 
 def same_as_main(root: Path, changes: list[dict]) -> set[str]:
@@ -459,8 +520,20 @@ def after_delivery(specs_dir: Path, name: str, commit: str) -> dict:
     except (review_state.ReviewError, plan_git.GitError) as error:
         return {"next": "執行 /merge-review", "why": str(error)}
     if result["ok"]:
-        return {"next": "不需要合併檢查", "why": result["note"]} if "note" in result else {"next": "推送並開 PR，已有 PR 時直接推送", "why": f"review.md 和 main 的 {result['main'][:7]} 比對通過"}
+        return {"next": "不需要合併檢查", "why": result["note"]} if "note" in result else push_step(plan_git.locate(specs_dir / "plans")[0], commit, f"review.md 和 main 的 {result['main'][:7]} 比對通過")
     return {"next": "執行 /merge-review", "why": "；".join(item["reason"] for item in result["failures"])}
+
+
+def push_step(root: Path, commit: str, why: str) -> dict:
+    """推送的下一步。本機記得的遠端分支不在新的歷史上時，要 force push；其中有本機任何分支都沒有的 commit 時，先處理那些 commit。"""
+    branch = review_state.current_branch(root)
+    remote = plan_git.commit_of(root, f"refs/remotes/origin/{branch}") if branch else None
+    if not remote or plan_git.is_ancestor(root, remote, commit):
+        return {"next": "推送並開 PR，已有 PR 時直接推送", "why": why}
+    unseen = review_state.commits_of(root, remote, "--not", commit, "--branches")
+    if unseen:
+        return {"next": f"先不要推送：遠端的 {branch} 有 {len(unseen)} 個本機分支沒有的 commit，請先決定怎麼保留", "why": "、".join(f"{item['commit']} {item['subject']}（{item['author']}）" for item in unseen)}
+    return {"next": "以 push 的指令推送並開 PR，已有 PR 時直接推送", "push": f"git push --force-with-lease --force-if-includes origin {branch}", "why": f"{why}；遠端的 {branch} 還是 squash 之前的 commit，一般的推送會被拒絕"}
 
 
 def delivery_blockers(plan_path: Path) -> list[dict]:
@@ -572,13 +645,23 @@ def run_deliver(specs_dir: Path, message_file: Path) -> dict:
     label = plan["name"] if number == 1 else f"{plan['name']}#{number}"
     if not re.match(rf"^deliver\({re.escape(label)}\): \S", subject):
         raise Abort(f"這是 {plan['name']} 的第 {number} 次交付，commit 訊息的第一行必須是「deliver({label}): 標題」，目前是「{subject}」。")
+    merging = plan_git.merge_head(root)
+    rebasing = bool(merging) and rebase_chosen(specs_dir, root, plan["name"], merging)
+    blocked = review_state.rebase_blockers(root, context["plans_rel"], plan["name"], merging) if rebasing else []
+    if blocked:
+        raise Refused([{"reason": f"不能以 rebase 交付：{item}", "next": "重新執行 /merge-review 並改選 merge"} for item in blocked])
+    backup = backup_name(root, number) if rebasing else None
+    squashed = len(review_state.commits_of(root, f"{merging}..HEAD")) if rebasing else 0
     plan_file = plan["dir"] / PLAN_FILE
     original = plan_file.read_text(encoding="utf-8")
     index = git(root, "write-tree").strip()
     data = dict(plan["data"], status=IN_PROGRESS, deliveries=number, delivered=datetime.date.today().isoformat())
     plan_file.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
     code, _, err = run_git(root, "add", "-A")
-    if code == 0:
+    if code == 0 and rebasing:
+        err = commit_on_main(root, merging, backup, message)
+        code = 1 if err else 0
+    elif code == 0:
         code, _, err = run_git(root, "commit", "-F", "-", stdin=message.encode("utf-8"))
     if code != 0:
         plan_file.write_text(original, encoding="utf-8", newline="\n")
@@ -588,6 +671,7 @@ def run_deliver(specs_dir: Path, message_file: Path) -> dict:
     commit = git(root, "rev-parse", "HEAD").strip()
     return {
         "ok": True, "plan": plan["name"], "status": IN_PROGRESS, "delivery": number, "commit": commit, "subject": subject,
+        **({"rebase": {"main": merging, "squashed": squashed, "backup": backup, "undo": f"git reset --keep {backup}"}} if rebasing else {}),
         "clean": not working_changes(root), "pushed": False, "after": after_delivery(specs_dir, plan["name"], commit),
     }
 
@@ -607,9 +691,9 @@ def parse_args() -> argparse.Namespace:
     check.add_argument("--peek", action="store_true", help="只查詢，不記下擁有者開始執行；不是要開始執行擁有者的 SOP、只想看狀態或某個擁有者的輸入差異時加上")
     abandon = commands.add_parser("abandon", help="輸出放棄進行中 plan 的還原步驟（交付過時只還原到上次交付的 commit），不修改任何檔案")
     abandon.add_argument("specs_dir", help=specs_help)
-    files = commands.add_parser("files", help="列出交付時會被 commit 的檔案")
+    files = commands.add_parser("files", help="列出交付時會被 commit 的檔案；使用者選了 rebase 時另列會被 squash 的 commit、備份分支與要保留的共同作者")
     files.add_argument("specs_dir", help=specs_help)
-    deliver = commands.add_parser("deliver", help="記下進行中 plan 的交付次數並建立一個 commit，不推送；可多次交付")
+    deliver = commands.add_parser("deliver", help="記下進行中 plan 的交付次數並建立一個 commit，不推送；可多次交付。使用者選了 rebase 時，這個 commit 取代分支上原本的 commit，原本的留在備份分支")
     deliver.add_argument("specs_dir", help=specs_help)
     deliver.add_argument("--message-file", required=True, help="commit 訊息檔的路徑，必須放在倉庫以外；第一行在第 1 次交付為 deliver(<plan 資料夾名稱>): 標題，第 N 次為 deliver(<plan 資料夾名稱>#N): 標題")
     return parser.parse_args()
