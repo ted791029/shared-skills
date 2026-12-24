@@ -4,7 +4,8 @@
 #   "gherkin-official>=43.1,<44",
 # ]
 # ///
-"""檢查 feature_diff.py 產生的核對副本，與產生腳本不共用比對邏輯：truth 檔以官方 Gherkin parser 切塊，副本由標記反推改前與改後，再自行計算 plan 基準以來的實際異動逐項比對。檢查副本都能解析、新增的檔與 truth 逐字相同、刪除與修改的內容改前與基準一致且改後與 truth 一致、沒有漏列或多列、只改預設值註解的清單與改法正確；truth-changes.md 對不上的紀錄列為警告。結果以 JSON 印到 stdout，有失敗時以 exit code 1 結束。"""
+"""檢查 feature_diff.py 產生的最新一版核對副本，與產生腳本不共用比對邏輯：truth 檔以官方 Gherkin parser 切塊，副本由標記反推改前與改後，再自行計算這一版的實際異動逐項比對。檢查這一版接續上一版而且等於 truth 現況、副本都能解析、新增的檔與 truth 逐字相同、刪除與修改的內容改前與上一版（第一版為 plan 基準）一致且改後與 truth 一致、沒有漏列或多列、只改預設值註解的清單與改法正確。
+truth-changes.md 記的是整個 plan 的異動，因此另以 plan 基準比到現在核對，對不上的紀錄列為警告；這裡用產生腳本判斷 Rule 是改名還是刪除。通過時在這一版的 .version.json 記下已檢查，沒通過的版下次產生時會被換掉。結果以 JSON 印到 stdout，有失敗時以 exit code 1 結束。"""
 
 import argparse
 import json
@@ -16,6 +17,7 @@ from gherkin.parser import Parser
 from gherkin.token_scanner import TokenScanner
 
 import diff_format as F
+import feature_diff
 from diff_format import Abort
 
 
@@ -106,7 +108,7 @@ def defaults_change(old: list[str], new: list[str]) -> tuple[list[str], list[str
 
 
 def real_changes(rel: str, base: dict, cur: dict) -> dict:
-    """自行計算的實際異動：要列出的改後與改前 Example、開頭改過的 Rule、只改預設值註解的項目。"""
+    """自行計算 base 到 cur 的實際異動：要列出的改後與改前 Example、開頭改過的 Rule、只改預設值註解的項目。"""
     result = {"defaults": [], "need_new": [], "need_old": [], "rule_heads": [],
               "header_changed": not same(base["header"], cur["header"]), "bg_changed": False}
     if not same(base["background"] or [], cur["background"] or []):
@@ -259,6 +261,60 @@ def need(report: Report, rel: str, wanted: list[tuple], seen: list[tuple], label
         report.fail(rel, f"多列了沒有異動的 {pretty(key)}（{label}）")
 
 
+def is_real(change: dict) -> bool:
+    """除了只改預設值註解以外，還有要列出的異動。"""
+    return bool(change["need_new"] or change["need_old"] or change["header_changed"] or change["bg_changed"] or change["rule_heads"])
+
+
+def same_text(a: str | None, b: str | None) -> bool:
+    if a is None or b is None:
+        return a is b
+    return same(nb(a.split("\n")), nb(b.split("\n")))
+
+
+def check_version(report: Report, versions: list[dict], plan_base: dict, truth: dict) -> None:
+    """最新一版等於 truth 現況；還沒檢查過時，另外確認它的改前接續上一版。"""
+    latest = versions[-1]
+    if not latest["data"]["checked"]:
+        previous = next((item for item in versions if item["name"] == latest["data"]["previous"]), None)
+        start = F.start_state(plan_base, previous)
+        for rel, item in latest["data"]["features"].items():
+            if item["old"] != start.get(rel):
+                report.fail("版次", f"{rel} 的改前內容與{'上一版' if previous else '基準'}不一致")
+    state = F.start_state(plan_base, latest)
+    for rel in sorted({*state, *truth}):
+        if not same_text(state.get(rel), truth.get(rel)):
+            report.fail("版次", f"{rel} 在 {latest['name']} 產生之後又改過，請重跑 /feature-diff 產生新的一版")
+
+
+def shown_titles(text: str, rules: list[dict]) -> set:
+    """副本列出的 Rule；改名的 Rule 以新名稱記錄，舊名稱只有整條刪除時才需要紀錄。"""
+    titles = {rule["title"] for rule in rules}
+    lines = text.split("\n")
+    for index, line in enumerate(lines):
+        if line.strip() == F.RULE_DEL:
+            head = next((item for item in lines[index + 1:] if re.match(r"^\s*#\s*Rule\s*:", item)), None)
+            if head:
+                titles.add(head.split(":", 1)[1].strip())
+    return titles
+
+
+def check_records(report: Report, plan_dir: Path, plan_base: dict, truth: dict) -> None:
+    """以整個 plan 的異動（基準到現在）核對 truth-changes.md，不受版次影響。"""
+    shown_rules, defaults_files = {}, set()
+    for rel in sorted(set(plan_base) & set(truth)):
+        if plan_base[rel] == truth[rel]:
+            continue
+        change = real_changes(rel, slice_doc(plan_base[rel]), slice_doc(truth[rel]))
+        if change["defaults"]:
+            defaults_files.add(rel)
+        if is_real(change):
+            lines, _, _ = feature_diff.modified_lines(rel, feature_diff.parse(plan_base[rel]), feature_diff.parse(truth[rel]), {})
+            text = "\n".join(lines)
+            shown_rules[rel] = shown_titles(text, slice_doc("\n".join(reconstruct(text)[1]) + "\n")["rules"])
+    cross_check(report, plan_dir, sorted(set(truth) - set(plan_base)), sorted(set(plan_base) - set(truth)), shown_rules, defaults_files, truth)
+
+
 def cross_check(report: Report, plan_dir: Path, added: list[str], deleted: list[str], shown_rules: dict, defaults_files: set, current: dict) -> None:
     """truth-changes.md 的 feature 紀錄與實際異動互相核對，對不上的只列為警告。"""
     if not (plan_dir / F.RECORD_FILE).is_file():
@@ -281,12 +337,14 @@ def cross_check(report: Report, plan_dir: Path, added: list[str], deleted: list[
                     report.warnings.append(f"{where}：紀錄寫 {counts.group(1)} 條 Rule、{counts.group(2)} 個 Example，實際是 {len(rules)} 條、{examples} 個")
             covered.add((row["rel"], None))
         elif rule:
-            if rule.group(1) not in shown_rules.get(row["rel"], set()):
-                report.warnings.append(f"{where}：副本裡沒有這條 Rule 的異動")
+            # 整份新增的檔除了檔案一列，改名的 Rule 另有一列 ADD，只要檔案裡有這條 Rule 就對得上
+            in_added = row["op"] == "ADD" and row["rel"] in added and any(item["title"] == rule.group(1) for item in slice_doc(current[row["rel"]])["rules"])
+            if not in_added and rule.group(1) not in shown_rules.get(row["rel"], set()):
+                report.warnings.append(f"{where}：這個 plan 沒有這條 Rule 的異動")
             covered.add((row["rel"], rule.group(1)))
         else:
             if row["rel"] not in defaults_files and row["rel"] not in shown_rules:
-                report.warnings.append(f"{where}：副本裡沒有這個檔的異動")
+                report.warnings.append(f"{where}：這個 plan 沒有這個檔的異動")
             covered.add((row["rel"], "*"))
     for rel in [*added, *deleted]:
         if (rel, None) not in covered:
@@ -302,11 +360,20 @@ def cross_check(report: Report, plan_dir: Path, added: list[str], deleted: list[
 
 def verify(target: Path) -> dict:
     plan = F.load_plan(target)
-    base, current = F.base_features(plan), F.current_features(plan)
-    out_dir, report = plan["out_dir"], Report()
+    plan_base, truth = F.base_features(plan), F.current_features(plan)
+    versions, report = F.read_versions(plan["out_dir"]), Report()
+    latest = versions[-1] if versions else None
+    out_dir = latest["dir"] if latest else plan["out_dir"]
+    before = "上一版" if latest and latest["data"]["previous"] else "基準"
+    if latest:
+        # 這一版的改前與改後；沒有記下的檔在這一版沒有異動
+        base, current = ({rel: item[side] for rel, item in latest["data"]["features"].items() if item[side] is not None} for side in ("old", "now"))
+        check_version(report, versions, plan_base, truth)
+    else:
+        base, current = plan_base, truth
     outputs = {path.relative_to(out_dir).as_posix(): path.read_text(encoding="utf-8").replace("\r\n", "\n")
-               for path in sorted(out_dir.rglob("*.feature"))} if out_dir.is_dir() else {}
-    stray = [path.relative_to(out_dir).as_posix() for path in out_dir.rglob("*") if path.is_file() and path.suffix != ".feature"] if out_dir.is_dir() else []
+               for path in sorted(out_dir.rglob("*.feature"))} if latest else {}
+    stray = [path.relative_to(out_dir).as_posix() for path in out_dir.rglob("*") if path.is_file() and path.suffix != ".feature" and path.name != F.VERSION_FILE] if latest else []
     for rel in stray:
         report.fail(rel, "副本資料夾裡有不是 .feature 的檔")
 
@@ -327,9 +394,8 @@ def verify(target: Path) -> dict:
             expected_defaults += change["defaults"]
             modified[rel] = change
 
-    if not added and not deleted and not any(c["need_new"] or c["need_old"] or c["header_changed"] or c["bg_changed"] or c["rule_heads"] for c in modified.values()) and not expected_defaults:
-        if out_dir.exists():
-            report.fail(F.OUT_DIR_NAME, "plan 沒有任何 feature 異動，但副本資料夾仍存在")
+    if latest and not added and not deleted and not any(map(is_real, modified.values())) and not expected_defaults:
+        report.fail("版次", f"{latest['name']} 沒有任何 feature 異動，不應該開這一版")
 
     copied = 0
     for rel in added:
@@ -355,12 +421,12 @@ def verify(target: Path) -> dict:
         elif same(deleted_lines(text), nb(base[rel].split("\n"))):
             removed_ok += 1
         else:
-            report.fail(rel, "刪除區塊與基準的原檔不一致")
+            report.fail(rel, f"刪除區塊與{before}的原檔不一致")
 
-    shown_rules, mod_rules, mod_examples = {}, 0, 0
+    mod_files, mod_rules, mod_examples = 0, 0, 0
     for rel, change in modified.items():
         text = outputs.get(rel)
-        real = change["need_new"] or change["need_old"] or change["header_changed"] or change["bg_changed"] or change["rule_heads"]
+        real = is_real(change)
         if text is None:
             if real:
                 report.fail(rel, "有實際異動，但副本裡沒有這個檔")
@@ -380,15 +446,15 @@ def verify(target: Path) -> dict:
         if not same(ex_new["header"], c_doc["header"]):
             report.fail(rel, "Feature 開頭與 truth 不一致")
         if not same(ex_old["header"], b_doc["header"]):
-            report.fail(rel, "Feature 開頭的改前內容與基準不一致")
+            report.fail(rel, f"Feature 開頭的改前內容與{before}不一致")
         if ex_new["background"] and not same(ex_new["background"], c_doc["background"] or []):
             report.fail(rel, "Background 與 truth 不一致")
         if ex_old["background"] and not same(ex_old["background"], b_doc["background"] or []):
-            report.fail(rel, "Background 的改前內容與基準不一致")
+            report.fail(rel, f"Background 的改前內容與{before}不一致")
         if change["bg_changed"] and not (ex_new["background"] or ex_old["background"]):
             report.fail(rel, "Background 有修改但沒有列出")
         new_seen = match_blocks(report, rel, ex_new, c_doc, "改後", "truth")
-        old_seen = match_blocks(report, rel, ex_old, b_doc, "改前", "基準")
+        old_seen = match_blocks(report, rel, ex_old, b_doc, "改前", before)
         need(report, rel, change["need_new"], new_seen, "改後")
         need(report, rel, change["need_old"], old_seen, "改前")
         for title in change["rule_heads"]:
@@ -400,15 +466,7 @@ def verify(target: Path) -> dict:
             listed_old = any(item["title"] == rule["title"] and item["examples"] for item in ex_old["rules"])
             if not rule["examples"] and unchanged_head and not listed_old and rule["title"] in old_titles:
                 report.fail(rel, f"多列了沒有異動的 Rule「{rule['title']}」")
-        # 改名的 Rule 以新名稱記錄；舊名稱只有整條刪除時才需要紀錄
-        titles = {rule["title"] for rule in ex_new["rules"]}
-        lines = text.split("\n")
-        for index, line in enumerate(lines):
-            if line.strip() == F.RULE_DEL:
-                head = next((item for item in lines[index + 1:] if re.match(r"^\s*#\s*Rule\s*:", item)), None)
-                if head:
-                    titles.add(head.split(":", 1)[1].strip())
-        shown_rules[rel] = titles
+        mod_files += 1
         mod_rules += len([rule for rule in ex_new["rules"] if rule["title"] is not None])
         mod_examples += len(change["need_new"])
 
@@ -442,30 +500,36 @@ def verify(target: Path) -> dict:
             if not pattern["order_ok"]:
                 report.fail(F.DEFAULTS_FILE, f"改法 {pattern['no']} 的「原為」之後沒有緊接「改為」")
 
-    defaults_files = {item["key"].split(F.SEP)[0] for item in expected_defaults}
-    cross_check(report, plan["plan_dir"], added, deleted, shown_rules, defaults_files, current)
+    check_records(report, plan["plan_dir"], plan_base, truth)
 
     status = lambda ok: "通過" if ok else "失敗"  # noqa: E731
     count = lambda prefixes: sum(1 for item in report.failures if item.startswith(tuple(prefixes)))  # noqa: E731
     mod_failures = count(rel + "：" for rel in modified)
     defaults_failures = count([F.DEFAULTS_FILE + "："])
+    version_failures = count(["版次："])
     checks = [
+        {"item": "版次", "status": status(not version_failures),
+         "detail": (f"{version_failures} 項不符，見 failures" if version_failures else f"{latest['name']} 接續{before}，內容等於 truth 現況") if latest else "還沒有任何一版"},
         {"item": "Gherkin 語法", "status": status(parsed == len(outputs)), "detail": f"{parsed}/{len(outputs)} 個檔能解析"},
         {"item": "整份新增", "status": status(copied == len(added)), "detail": f"{copied}/{len(added)} 個檔與 truth 逐字相同"},
-        {"item": "整份刪除", "status": status(removed_ok == len(deleted)), "detail": f"{removed_ok}/{len(deleted)} 個檔與基準一致"},
+        {"item": "整份刪除", "status": status(removed_ok == len(deleted)), "detail": f"{removed_ok}/{len(deleted)} 個檔與{before}一致"},
         {"item": "修改", "status": status(not any(report.failed_in(rel + "：") for rel in modified)),
-         "detail": f"{len(shown_rules)} 個檔、{mod_rules} 條 Rule、{mod_examples} 個 Example；"
-                   + (f"{mod_failures} 項與 truth 或基準不一致、漏列或多列，見 failures" if mod_failures else "改後與 truth 一致、改前與基準一致、沒有漏列或多列")},
+         "detail": f"{mod_files} 個檔、{mod_rules} 條 Rule、{mod_examples} 個 Example；"
+                   + (f"{mod_failures} 項與 truth 或{before}不一致、漏列或多列，見 failures" if mod_failures else f"改後與 truth 一致、改前與{before}一致、沒有漏列或多列")},
         {"item": "只改預設值註解", "status": status(not defaults_failures),
          "detail": f"{len(expected_defaults)} 處，改法 {pattern_count} 種" + (f"；{defaults_failures} 項清單或改法不符，見 failures" if defaults_failures else "")},
         {"item": F.RECORD_FILE, "status": "警告" if report.warnings else "通過", "detail": f"對不上 {len(report.warnings)} 筆" if report.warnings else "每筆紀錄都對得上"},
     ]
-    return {"plan": plan["plan_dir"].name, "base": plan["base"], "out_dir": plan["out_dir"].relative_to(plan["root"]).as_posix(),
+    if latest and not report.failures and not latest["data"]["checked"]:
+        F.write_version(latest["dir"], latest["data"] | {"checked": True})
+    return {"plan": plan["plan_dir"].name, "base": plan["base"], "version": latest["name"] if latest else None,
+            "compared_with": latest["data"]["compared_with"] if latest else None,
+            "out_dir": out_dir.relative_to(plan["root"]).as_posix() if latest else None,
             "passed": not report.failures, "checks": checks, "failures": report.failures, "warnings": report.warnings}
 
 
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="以官方 Gherkin parser 檢查 feature_diff.py 產生的核對副本與 truth 現況、plan 基準及 truth-changes.md 是否一致。")
+    parser = argparse.ArgumentParser(description="以官方 Gherkin parser 檢查 feature_diff.py 產生的最新一版核對副本與 truth 現況、上一版及 truth-changes.md 是否一致。")
     parser.add_argument("target", help="plan 資料夾（例如 specs/plans/20261212-093000-ranking），或 specs 資料夾（取其中進行中的 plan）")
     return parser.parse_args()
 

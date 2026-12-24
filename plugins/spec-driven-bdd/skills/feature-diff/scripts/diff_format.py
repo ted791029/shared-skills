@@ -2,10 +2,14 @@
 # requires-python = ">=3.10"
 # dependencies = []
 # ///
-"""feature-diff 副本的標記格式與共用的路徑、基準判斷，供 feature_diff.py 與 verify_feature_diff.py 共用。只定義格式與找出 plan，不含任何比對邏輯，檢查腳本才能以不同的方法驗證產生腳本。"""
+"""feature-diff 副本的標記格式與共用的路徑、基準、版次判斷，供 feature_diff.py 與 verify_feature_diff.py 共用。只定義格式、找出 plan 與每一版的起點，不含任何比對邏輯，檢查腳本才能以不同的方法驗證產生腳本。
+每一版是 plan 的 feature-diff/<YYYYMMDD-HHMMSS>/，編號是產生時的本地時間；其中的 .version.json 記下 plan 改過的檔在基準、這一版改前與改後的內容，下一版以它為起點。"""
 
+import json
 import re
+import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "plan-package" / "scripts"))
@@ -14,11 +18,13 @@ import plan_git  # noqa: E402
 OUT_DIR_NAME = "feature-diff"
 DEFAULTS_FILE = "_只改預設值註解.feature"
 RECORD_FILE = "truth-changes.md"
+VERSION_FILE = ".version.json"
+VERSION_NAME = re.compile(rf"^{plan_git.PLAN_ID_TEXT}$")
 
 # 檔案開頭的說明註解（縮排 0，位於 Feature 之前）
 H_SOURCE = "# 來源："
 H_BASE = "# 比對基準："
-H_READONLY = "# 這是唯讀副本，要修改請改來源檔（交由 dsl-refine）；重跑 /feature-diff 會覆蓋這個檔"
+H_READONLY = "# 這是唯讀副本，要修改請改來源檔（交由 dsl-refine）；重跑 /feature-diff 會另開新的一版"
 H_KIND_ADD = "# 異動：整份新增"
 H_KIND_MOD = "# 異動：修改，只列出有異動的 Rule 與 Example"
 H_KIND_DEL = "# 異動：整份刪除"
@@ -109,6 +115,55 @@ def load_plan(target: Path) -> dict:
     return {"plan_dir": plan_dir, "root": root, "base": state["base"], "features_dir": features_dir,
             "features_rel": features_rel, "out_dir": plan_dir / OUT_DIR_NAME,
             "base_label": f"plan {plan_dir.name} 的基準 {state['base'][:7]}"}
+
+
+def read_versions(out_dir: Path) -> list[dict]:
+    """依編號由舊到新的每一版：name、dir、data（.version.json 的內容）。"""
+    versions = []
+    for folder in sorted(out_dir.iterdir()) if out_dir.is_dir() else []:
+        if not folder.is_dir() or not VERSION_NAME.match(folder.name):
+            continue
+        try:
+            data = json.loads((folder / VERSION_FILE).read_text(encoding="utf-8"))
+            valid = isinstance(data["features"], dict) and isinstance(data["checked"], bool)
+        except (OSError, ValueError, KeyError, TypeError):
+            valid = False
+        if not valid:
+            raise Abort(f"{folder} 的 {VERSION_FILE} 不存在或讀不出內容，無法得知這一版當時的 feature。請刪除這個資料夾後重跑 /feature-diff，會改從它的前一版比起。")
+        versions.append({"name": folder.name, "dir": folder, "data": data})
+    return versions
+
+
+def write_version(folder: Path, data: dict) -> None:
+    (folder / VERSION_FILE).write_text(json.dumps(data, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+
+
+def merge_text(kept: str, then: str, latest: str) -> str:
+    """把 main 之後的修改（then → latest）套到 kept；改到同一處時取 main 的內容，和 plan_git 合成基準的做法相同。"""
+    with tempfile.TemporaryDirectory() as folder:
+        files = [Path(folder) / name for name in ("kept", "then", "latest")]
+        for path, text in zip(files, (kept, then, latest)):
+            path.write_bytes(text.encode("utf-8"))
+        done = subprocess.run(["git", "merge-file", "-p", "-q", "--theirs", *map(str, files)], capture_output=True)
+    return done.stdout.decode("utf-8") if done.returncode == 0 else latest
+
+
+def start_state(base: dict[str, str], version: dict | None) -> dict[str, str]:
+    """version 之後的下一版要從哪裡比起：version 當時的內容，加上之後併入的 main；沒有 version 時就是 plan 的基準 base。"""
+    state = dict(base)
+    for rel, item in version["data"]["features"].items() if version else []:
+        then, kept, latest = item["base"], item["now"], base.get(rel)
+        if latest == then:
+            text = kept
+        elif None in (then, kept, latest):
+            text = latest
+        else:
+            text = merge_text(kept, then, latest)
+        if text is None:
+            state.pop(rel, None)
+        else:
+            state[rel] = text
+    return state
 
 
 def git_text(root: Path, *args: str) -> str:

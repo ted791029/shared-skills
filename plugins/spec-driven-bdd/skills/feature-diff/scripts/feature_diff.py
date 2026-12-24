@@ -2,13 +2,15 @@
 # requires-python = ">=3.10"
 # dependencies = []
 # ///
-"""產生 feature 的核對副本：ignore 確認專案的 .gitignore 排除各 plan 的 feature-diff/，沒有時加入；generate 把進行中的 plan 從基準以來 <specs>/truth/features/ 的 .feature 異動，以 feature 原文寫進 plan 資料夾的 feature-diff/（新增的檔整份照搬，修改的檔只列有異動的 Rule 與 Example 並以「# 原為：」標出改前，刪除的內容寫成「# 已刪除：」註解區塊，只改「# 預設值：」註解的收進 _只改預設值註解.feature），每次整個覆蓋，沒有異動時不留資料夾。已結案的 plan 拒絕產生。結果以 JSON 印到 stdout。"""
+"""產生 feature 的核對副本：ignore 確認專案的 .gitignore 排除各 plan 的 feature-diff/，沒有時加入；generate 把進行中的 plan 從上一版以來（沒有上一版時從 plan 基準以來）<specs>/truth/features/ 的 .feature 異動，以 feature 原文寫成 plan 資料夾 feature-diff/<YYYYMMDD-HHMMSS>/ 的一版（新增的檔整份照搬，修改的檔只列有異動的 Rule 與 Example 並以「# 原為：」標出改前，刪除的內容寫成「# 已刪除：」註解區塊，只改「# 預設值：」註解的收進 _只改預設值註解.feature）。先前的版不覆蓋，沒有新異動時不開新的一版；沒通過 verify_feature_diff.py 的版不算數，產生時移除並從最後一個通過的版比起；沒有版次的舊副本也在產生時移除。兩版之間併入的 main 不算 plan 的異動。已結案的 plan 拒絕產生。結果以 JSON 印到 stdout。"""
 
 import argparse
+import datetime
 import json
 import re
 import shutil
 import sys
+import time
 from pathlib import Path
 
 import diff_format as F
@@ -344,16 +346,45 @@ def record_maps(plan_dir: Path) -> tuple[dict, dict]:
     return files, rules
 
 
-def clean_out_dir(out_dir: Path) -> None:
-    if not out_dir.exists():
-        return
-    for path in out_dir.rglob("*"):
-        if path.is_dir():
+def is_copy(path: Path) -> bool:
+    """feature-diff 產生的副本，以第一行的標記辨識。"""
+    if path.suffix != ".feature":
+        return False
+    return path.read_text(encoding="utf-8", errors="replace").startswith((F.H_SOURCE, F.MARK))
+
+
+def check_removable(versions: list[dict]) -> None:
+    for version in versions:
+        for path in version["dir"].rglob("*"):
+            if path.is_file() and path.name != F.VERSION_FILE and not is_copy(path):
+                raise Abort(f"{path} 不是 feature-diff 產生的檔，停止移除沒通過檢查的 {version['name']}。請把這個檔移出 {version['dir'].name}/ 後重跑。")
+
+
+def remove_legacy(out_dir: Path) -> int:
+    """移除沒有版次時留下、直接放在 feature-diff/ 底下的副本；不是 feature-diff 產生的檔不動。回傳移除的檔數。"""
+    count = 0
+    for entry in sorted(out_dir.iterdir()) if out_dir.is_dir() else []:
+        if entry.is_dir() and F.VERSION_NAME.match(entry.name):
             continue
-        first = path.read_text(encoding="utf-8", errors="replace").split("\n", 1)[0] if path.suffix == ".feature" else ""
-        if not first.startswith((F.H_SOURCE, F.MARK)):
-            raise Abort(f"{path} 不是 feature-diff 產生的檔，停止覆蓋 {out_dir}。請把這個檔移出 {out_dir.name}/ 後重跑。")
-    shutil.rmtree(out_dir)
+        inside = sorted(entry.rglob("*"), reverse=True) if entry.is_dir() else []
+        for path in [*inside, entry]:
+            if path.is_file() and is_copy(path):
+                path.unlink()
+                count += 1
+            elif path.is_dir() and count and not any(path.iterdir()):
+                path.rmdir()
+    return count
+
+
+def new_version_dir(out_dir: Path, versions: list[dict]) -> Path:
+    while True:
+        name = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
+        if versions and name < versions[-1]["name"]:
+            raise Abort(f"現在的時間 {name} 比最新一版 {versions[-1]['name']} 早，新的一版會排在它前面。請校正系統時間後重跑。")
+        if not (out_dir / name).exists():
+            (out_dir / name).mkdir(parents=True)
+            return out_dir / name
+        time.sleep(0.2)
 
 
 # ---------- 子命令 ----------
@@ -373,7 +404,7 @@ def run_ignore(target: Path) -> dict:
     text = gitignore.read_text(encoding="utf-8") if gitignore.is_file() else ""
     lead = "" if not text else ("\n" if text.endswith("\n") else "\n\n")
     with gitignore.open("a", encoding="utf-8", newline="\n") as handle:
-        handle.write(f"{lead}# feature-diff 產生的核對副本（重跑 /feature-diff 會重新產生）\n{pattern}\n")
+        handle.write(f"{lead}# feature-diff 產生的核對副本，每次產生各留一版，只留在本機\n{pattern}\n")
     if not ignored():
         raise Abort(f"已在 {gitignore} 加入 {pattern}，但 git 仍沒有排除 {probe}，可能有其他規則以 ! 取消排除。請檢查 .gitignore。")
     return {"gitignore": str(gitignore), "pattern": pattern, "added": True}
@@ -381,9 +412,18 @@ def run_ignore(target: Path) -> dict:
 
 def run_generate(target: Path) -> dict:
     plan = F.load_plan(target)
-    old_files, new_files = F.base_features(plan), F.current_features(plan)
+    versions = F.read_versions(plan["out_dir"])
+    checked = [version for version in versions if version["data"]["checked"]]
+    unchecked = [version for version in versions if not version["data"]["checked"]]
+    check_removable(unchecked)
+    last = checked[-1] if checked else None
+    base_files, new_files = F.base_features(plan), F.current_features(plan)
+    old_files = F.start_state(base_files, last)
     file_refs, rule_refs = record_maps(plan["plan_dir"])
-    label, outputs, items, summary = plan["base_label"], {}, [], []
+    label = plan["base_label"]
+    if last:
+        label = f"上一版 {last['name']}" + ("，加上之後併入 main 的內容" if last["data"]["base"] != plan["base"] else "")
+    outputs, items, summary = {}, [], []
     for rel in sorted(set(old_files) | set(new_files)):
         source = f"{plan['features_rel']}/{rel}"
         if rel not in old_files:
@@ -402,24 +442,37 @@ def run_generate(target: Path) -> dict:
                 summary.append({"file": rel, "kind": "修改"})
     if items:
         outputs[F.DEFAULTS_FILE] = defaults_file(items, label)
-    clean_out_dir(plan["out_dir"])
+    target_dir = new_version_dir(plan["out_dir"], versions) if outputs else None
+    if target_dir:
+        # 先寫紀錄檔並標為未檢查，中途中斷時下次會移除這一版
+        texts = {rel: {"base": base_files.get(rel), "old": old_files.get(rel), "now": new_files.get(rel)}
+                 for rel in sorted({*base_files, *old_files, *new_files})}
+        F.write_version(target_dir, {"previous": last["name"] if last else None, "base": plan["base"], "compared_with": label, "checked": False,
+                                     "features": {rel: item for rel, item in texts.items() if len(set(item.values())) > 1}})
     endings = F.line_endings(plan)
     common = max(set(endings.values()), key=list(endings.values()).count) if endings else "\n"
     for rel, content in outputs.items():
-        path = plan["out_dir"] / rel
+        path = target_dir / rel
         path.parent.mkdir(parents=True, exist_ok=True)
         with path.open("w", encoding="utf-8", newline=endings.get(rel, common)) as handle:
             handle.write(content)
-    out_rel = plan["out_dir"].relative_to(plan["root"]).as_posix()
-    return {"plan": plan["plan_dir"].name, "base": plan["base"], "out_dir": out_rel if outputs else None,
-            "changed": bool(outputs), "files": summary, "defaults_only": len(items)}
+    for version in unchecked:
+        shutil.rmtree(version["dir"])
+    legacy = remove_legacy(plan["out_dir"])
+    if plan["out_dir"].is_dir() and not any(plan["out_dir"].iterdir()):
+        plan["out_dir"].rmdir()
+    shown = target_dir or (last["dir"] if last else None)
+    return {"plan": plan["plan_dir"].name, "base": plan["base"], "changed": bool(outputs), "version": shown.name if shown else None,
+            "version_count": len(checked) + bool(outputs), "compared_with": label,
+            "out_dir": shown.relative_to(plan["root"]).as_posix() if shown else None, "files": summary, "defaults_only": len(items),
+            "removed_unchecked": [version["name"] for version in unchecked], "removed_legacy_files": legacy}
 
 
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="產生 feature 的核對副本：ignore 確認 .gitignore 排除 plan 的 feature-diff/；generate 把進行中的 plan 從基準以來的 feature 異動寫成 feature-diff/ 的唯讀副本。")
+    parser = argparse.ArgumentParser(description="產生 feature 的核對副本：ignore 確認 .gitignore 排除 plan 的 feature-diff/；generate 把進行中的 plan 從上一版以來的 feature 異動寫成 feature-diff/ 底下新的一版唯讀副本。")
     sub = parser.add_subparsers(dest="command", required=True)
     for name, text in (("ignore", "確認專案的 .gitignore 排除各 plan 的 feature-diff/，沒有時加入"),
-                       ("generate", "把 plan 基準以來的 feature 異動寫成 plan 資料夾 feature-diff/ 的唯讀副本")):
+                       ("generate", "把上一版以來（沒有上一版時為 plan 基準以來）的 feature 異動寫成 plan 資料夾 feature-diff/ 底下新的一版，沒有新異動時不開新的一版")):
         command = sub.add_parser(name, help=text)
         command.add_argument("target", help="plan 資料夾（例如 specs/plans/20261212-093000-ranking），或 specs 資料夾（取其中進行中的 plan）")
     return parser.parse_args()
