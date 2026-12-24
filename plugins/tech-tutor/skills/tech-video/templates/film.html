@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<meta charset="utf-8">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chiron+GoRound+TC:wght@700;900&family=JetBrains+Mono:wght@800&display=block">
+<style>
+body{margin:0;overflow:hidden;background:#17233F}
+svg{display:block;width:1920px;height:1080px;font-family:"Chiron GoRound TC";font-weight:700}
+.h{font-weight:900}
+.m{font-family:"JetBrains Mono","Chiron GoRound TC";font-weight:800}
+</style>
+<svg viewBox="0 0 1920 1080">
+<defs id="defs"></defs>
+<g id="bg"></g>
+<g id="wh"><g id="W"></g></g>
+<g id="fh"><g id="F"></g></g>
+<rect id="flash" width="1920" height="1080" fill="#fff" opacity="0"/>
+<g id="sub"></g>
+</svg>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/gsap.min.js"></script>
+<script>const FILM = {{film_json}};</script>
+<script src="{{engine_url}}"></script>
+<script src="{{props_url}}"></script>
+<script src="{{scene_url}}"></script>
+<script>go();</script>
+</html>

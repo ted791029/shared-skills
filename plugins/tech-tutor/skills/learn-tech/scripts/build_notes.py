@@ -19,7 +19,6 @@ KINDS = ("actor", "box", "card", "chip", "note")
 STATES = ("new", "changed", "bad", "dim")
 FORCE_TYPES = ("限制", "要求")
 OFFICIAL = "官方文件"
-SCRIPT_FILE = "video-script.md"
 MIN_FONT = 15
 STEP_LIMITS = {"label": 8, "name": 8, "title": 18, "context": 90, "problem": 60, "ask": 26, "official": 20, "next": 40}
 LAYOUT_HINT = "改 parts 的 x、y、w、h（整張圖是 1000×620）"
@@ -358,7 +357,7 @@ def main() -> int:
             raise InputError(f"{source} 不是合法的 JSON（第 {error.lineno} 行第 {error.colno} 欄：{error.msg}），請修正後重試。")
         if not isinstance(data, dict):
             raise InputError(f"{source} 的最外層必須是物件，請照 templates/notes.json 的欄位撰寫。")
-        records = "".join(skeleton(p.read_text(encoding="utf-8")) for p in sorted(source.parent.rglob("*.md")) if p.name != SCRIPT_FILE)
+        records = "".join(skeleton(p.read_text(encoding="utf-8")) for p in sorted(source.parent.rglob("*.md")))
         checker = Checker(data, records)
         checker.run()
         if checker.broken:

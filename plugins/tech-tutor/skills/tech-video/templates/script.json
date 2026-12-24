@@ -1,0 +1,19 @@
+{
+  "title": "{{technology_name}}",
+  "metaphor": "{{one_everyday_scene_for_the_whole_film}}",
+  "objects": [
+    {"tech": "{{technical_term}}", "thing": "{{object_in_the_scene}}"}
+  ],
+  "parts": [
+    {
+      "title": "{{what_is_added_in_this_part}}",
+      "problem": "{{problem_that_makes_it_necessary}}",
+      "lines": [
+        {"text": "{{narration_sentence}}"},
+        {"text": "{{question_to_stop_and_think_about}}", "think": true},
+        {"text": "{{narration_sentence}}"}
+      ]
+    }
+  ],
+  "notes": ["{{assumptions_made_in_the_film}}", "{{sources_from_notes_json}}"]
+}
