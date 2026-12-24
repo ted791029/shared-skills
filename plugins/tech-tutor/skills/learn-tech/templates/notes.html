@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,viewport-fit=cover">
+<title>{{page_title}}</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Huninn&display=swap">
+<style>
+:root {
+  --color-table: #7a2348;
+  --color-table-deep: #5a1838;
+  --color-table-shade: #430f28;
+  --color-table-line: #a8557a;
+  --color-on-table: #fff3e2;
+  --color-on-table-soft: #f3cfdd;
+  --color-on-table-warn: #ffd98f;
+  --color-paper: #fff8ea;
+  --color-paper-band: #f0d9ae;
+  --color-paper-edge: #c2a06d;
+  --color-ink: #3a0d22;
+  --color-ink-soft: #5f3a4a;
+  --color-light: #ffffff;
+  --color-stage: #cdeadf;
+  --color-data: #0f7568;
+  --color-data-edge: #0a5148;
+  --color-new: #ffb52e;
+  --color-new-edge: #b9720a;
+  --color-new-ink: #724300;
+  --color-bad: #b91f17;
+  --color-bad-soft: #ffe3dd;
+  --color-bad-edge: #7d130d;
+  --color-need: #1c5aa8;
+  --text-title-font-family: Huninn;
+  --text-title-font-size: 1.875rem;
+  --text-title-font-weight: 400;
+  --text-title-line-height: 1.3;
+  --text-lead-font-family: Huninn;
+  --text-lead-font-size: 1.375rem;
+  --text-lead-font-weight: 400;
+  --text-lead-line-height: 1.4;
+  --text-body-font-family: Huninn;
+  --text-body-font-size: 1rem;
+  --text-body-font-weight: 400;
+  --text-body-line-height: 1.7;
+  --text-label-font-family: Huninn;
+  --text-label-font-size: 0.875rem;
+  --text-label-font-weight: 400;
+  --text-label-line-height: 1.4;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --radius-control: 24px;
+  --radius-card: 14px;
+  --radius-panel: 20px;
+  --shadow-card: 0 5px 0 #430f28;
+  --shadow-board: 0 8px 0 #430f28;
+  --duration-feedback: 150ms;
+  --duration-stage: 450ms;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+}
+:root{color-scheme:light}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;min-height:100dvh;display:flex;flex-direction:column;background:var(--color-table);color:var(--color-on-table);font-family:Huninn,"Microsoft JhengHei","PingFang TC",sans-serif;font-size:var(--text-body-font-size);line-height:var(--text-body-line-height)}
+h1,h2,h3,p,ul,dl,dd{margin:0}
+h1,h2,h3{text-wrap:balance}p,dd,li{text-wrap:pretty}
+/* 粉圓只有一種粗細，用同色細外框加粗，不讓瀏覽器硬加粗 */
+h1,h2,h3,b,u,th,summary,.think,#bar button,.force dt,.p dd,nav [aria-current]{font-weight:400;-webkit-text-stroke:.45px currentColor}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;padding:0}
+:focus-visible{outline:3px solid var(--color-light);outline-offset:3px}
+::selection{background:var(--color-new);color:var(--color-ink)}
+a{color:inherit;text-underline-offset:3px}
+code{font-family:Consolas,Menlo,monospace}
+.ph{display:inline-block}
+[hidden]{display:none!important}
+/* 頁首 */
+header{background:var(--color-table-deep);padding:var(--space-3) max(3vw,var(--space-4));display:flex;flex-wrap:wrap;gap:var(--space-2) var(--space-8);align-items:center;border-bottom:4px solid var(--color-table-shade)}
+h1{font-size:1.625rem;line-height:1.3}
+nav{display:flex;gap:var(--space-1)}
+nav button{padding:0 var(--space-4);min-height:44px;border-radius:var(--radius-control);transition:background-color var(--duration-feedback)}
+nav button[aria-current]{background:var(--color-paper);color:var(--color-ink)}
+footer{width:100%}
+main{flex:1;display:flex;flex-direction:column;width:100%;max-width:1680px;margin:auto;padding:var(--space-3) max(3vw,var(--space-4)) 0}
+main>div{padding-bottom:var(--space-8)}
+#walk{flex:1;display:flex;flex-direction:column;padding-bottom:0}
+/* 步驟列：計分軌 */
+#chain{display:flex;overflow-x:auto;scrollbar-width:none;padding:var(--space-2) 0;counter-reset:s}
+#chain button{flex:1 0 112px;counter-increment:s;position:relative;padding:0 var(--space-1);text-align:center;color:var(--color-on-table-soft);font-size:var(--text-label-font-size);line-height:var(--text-label-line-height)}
+#chain button::before{content:counter(s);display:grid;place-items:center;width:38px;height:38px;margin:0 auto 6px;border-radius:50%;background:var(--color-table-deep);border:3px solid var(--color-table-line);color:var(--color-on-table);font-size:1.125rem;position:relative;z-index:1}
+#chain button::after{content:"";position:absolute;top:16px;left:50%;width:100%;border-top:6px dotted var(--color-table-line)}
+#chain button:last-child::after{display:none}
+#chain b{display:block;font-size:1rem}
+#chain .done{color:var(--color-on-table)}
+#chain .done::before{background:var(--color-paper);border-color:var(--color-paper-edge);color:var(--color-ink)}
+#chain [aria-current]{color:var(--color-light)}
+#chain [aria-current]::before{background:var(--color-new);border-color:var(--color-light);color:var(--color-ink);box-shadow:0 0 0 4px var(--color-new)}
+#chain button:focus-visible{outline:0}
+#chain button:focus-visible::before{outline:3px solid var(--color-light);outline-offset:5px}
+/* 遊戲板與文字 */
+#step{flex:1;display:grid;gap:var(--space-6) var(--space-8);align-items:start;padding-block:var(--space-1) var(--space-6)}
+#stage{display:block;width:100%;background:var(--color-stage);border:12px solid var(--color-data);border-radius:var(--radius-panel);box-shadow:var(--shadow-board)}
+.n{transition:transform var(--duration-stage) var(--ease-out),opacity var(--duration-stage) var(--ease-out)}
+#say h2{font-size:var(--text-title-font-size);line-height:var(--text-title-line-height)}
+#say h2+p{margin-top:var(--space-2)}
+/* 卡牌 */
+.force{display:grid;gap:var(--space-3);margin-top:var(--space-6)}
+.force div{display:grid;grid-template-columns:4.6em 1fr;background:var(--color-paper);color:var(--color-ink);border-radius:var(--radius-card);overflow:hidden;box-shadow:var(--shadow-card)}
+.force dt{display:grid;place-items:center;color:var(--color-light)}
+.force dd{padding:var(--space-3) var(--space-4)}
+.r dt{background:var(--color-bad)}.b dt{background:var(--color-need)}.p dt{background:var(--color-ink)}
+.force u{text-decoration:underline;text-decoration-color:var(--color-new);text-decoration-thickness:3px;text-underline-offset:4px}
+.think{font-size:var(--text-lead-font-size);line-height:var(--text-lead-line-height);margin-top:var(--space-6)}
+.sol,details p{background:var(--color-new);color:var(--color-ink);border:6px solid var(--color-paper);border-radius:var(--radius-card);box-shadow:var(--shadow-card);padding:var(--space-3) var(--space-4)}
+.sol{margin-top:var(--space-6);animation:play var(--duration-stage) var(--ease-out)}
+@keyframes play{from{opacity:0;transform:translateY(40px) rotate(4deg)}}
+@keyframes fade{from{opacity:0}}
+.sol b{display:block;font-size:var(--text-lead-font-size);line-height:var(--text-lead-line-height);text-wrap:balance}
+.how{margin-top:var(--space-6)}
+ol.how{margin-bottom:0;padding-left:1.4em}
+.after{margin-top:var(--space-6);padding-top:var(--space-4);border-top:2px solid var(--color-table-line)}
+.after b{color:var(--color-on-table-warn)}
+/* 操作列 */
+#bar{position:sticky;bottom:0;z-index:2;display:flex;gap:var(--space-4);align-items:center;justify-content:space-between;background:var(--color-table-deep);padding:var(--space-3) max(3vw,var(--space-4)) max(18px,env(safe-area-inset-bottom))}
+#bar p{color:var(--color-on-table-soft);font-size:var(--text-label-font-size);line-height:var(--text-label-line-height);text-align:center}
+#bar p span{display:none}
+#bar button{border-radius:var(--radius-control);padding:0 var(--space-6);min-height:46px;white-space:nowrap;background:var(--color-paper);color:var(--color-ink);box-shadow:0 5px 0 var(--color-paper-edge);transition:background-color var(--duration-feedback)}
+#bar #next{background:var(--color-new);box-shadow:0 5px 0 var(--color-new-edge)}
+#bar button:active{transform:translateY(3px);box-shadow:0 2px 0 var(--color-paper-edge)}
+#bar #next:active{box-shadow:0 2px 0 var(--color-new-edge)}
+#bar button:disabled{background:var(--color-table);color:var(--color-on-table-soft);box-shadow:none;transform:none;cursor:default}
+/* 一頁複習 */
+.one{font-size:var(--text-title-font-size);line-height:1.4;padding-block:var(--space-4) var(--space-6)}
+.grid{display:grid;gap:var(--space-6)}
+.grid button{display:flex;flex-direction:column;justify-content:start;width:100%;text-align:left;background:var(--color-paper);color:var(--color-ink);border-radius:var(--radius-card);overflow:hidden;box-shadow:var(--shadow-card);transition:transform var(--duration-feedback)}
+.grid svg{display:block;width:100%;background:var(--color-stage)}
+.grid span{display:block;padding-inline:var(--space-4)}
+.grid .q{color:var(--color-bad);padding-top:var(--space-3)}
+.grid .a{font-size:var(--text-lead-font-size);line-height:1.35;-webkit-text-stroke:.45px}
+.grid .t{color:var(--color-ink-soft);padding-bottom:var(--space-4)}
+.pair{display:grid;gap:var(--space-8);margin-top:var(--space-8)}
+h3{font-size:var(--text-lead-font-size);line-height:1.35;margin-bottom:var(--space-2)}
+table{border-collapse:collapse;width:100%}
+td,th{text-align:left;padding:var(--space-2) var(--space-3) var(--space-2) 0;border-bottom:2px solid var(--color-table-line);vertical-align:top}
+li{margin-bottom:var(--space-2)}ul{padding-left:1.2em}
+.src{font-size:var(--text-label-font-size);color:var(--color-on-table-soft);margin-top:var(--space-8);max-width:75ch}
+/* 測驗 */
+#quiz h2{font-size:var(--text-title-font-size);line-height:1.3;padding-block:var(--space-4) var(--space-6)}
+.cards{display:grid;gap:var(--space-4) var(--space-6);align-items:start}
+details{background:var(--color-paper);color:var(--color-ink);border-radius:var(--radius-card);box-shadow:var(--shadow-card)}
+summary{cursor:pointer;font-size:1.125rem;padding:var(--space-4);line-height:1.5;border-radius:var(--radius-card)}
+details p{border:0;box-shadow:none;margin:0 var(--space-3) var(--space-3)}
+@media(hover:hover){
+  nav button:not([aria-current]):hover{background:var(--color-table)}
+  #chain button:hover b,summary:hover{text-decoration:underline;text-underline-offset:4px}
+  #bar #prev:not(:disabled):hover{background:var(--color-light)}
+  #bar #next:hover{background:var(--color-on-table-warn)}
+  .grid button:hover{transform:translateY(-4px)}
+}
+@media(min-width:640px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.pair{grid-template-columns:1fr 1fr}#bar p span{display:inline}}
+@media(max-width:639px){#stage{border-width:7px}}
+@media(min-width:960px){
+  #step{grid-template-columns:min(69%,max(589px,(100dvh - 322px)*1.613 + 24px)) minmax(0,1fr)}
+  #stage{max-height:calc(100dvh - 298px);min-height:350px}
+  .cards{grid-template-columns:1fr 1fr}
+}
+@media(min-width:960px) and (max-height:820px){
+  .force,.think,.sol,.how{margin-top:var(--space-4)}.force{gap:var(--space-2)}.force dd{padding-block:var(--space-2);line-height:1.55}.after{margin-top:var(--space-3);padding-top:var(--space-3)}
+}
+@media(min-width:1100px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){.n{transition:opacity var(--duration-stage)}.sol{animation-name:fade}.grid button{transition:none}.grid button:hover{transform:none}}
+@media print{nav,#bar{display:none}body,header{background:none;color:var(--color-ink)}.src{color:inherit}.grid{grid-template-columns:repeat(3,1fr)}.pair{grid-template-columns:1fr 1fr}.grid button{box-shadow:none;border:1px solid var(--color-paper-edge)}.grid button,.pair{break-inside:avoid}}
+</style>
+</head>
+<body>
+<header><h1></h1><nav aria-label="頁面"><button data-v="walk">一步一步看</button><button data-v="review">一頁複習</button><button data-v="quiz">自我測驗</button></nav></header>
+<main>
+<div id="walk" hidden><div id="chain"></div><div id="step"><svg id="stage" role="img"></svg><div id="say" aria-live="polite"></div></div></div>
+<div id="review" hidden></div>
+<div id="quiz" hidden></div>
+</main>
+<footer id="bar" hidden><button id="prev">上一步</button><p><b id="count"></b><span id="total"></span></p><button id="next"></button></footer>
+<script type="application/json" id="data">{{notes_json}}</script>
+<script>
+{
+const D=JSON.parse(document.getElementById('data').textContent);
+const NS='http://www.w3.org/2000/svg',W=1000,H=620,$=s=>document.querySelector(s),$$=s=>document.querySelectorAll(s);
+const el=(t,a,p)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);p&&p.append(e);return e};
+const em=s=>[...s].reduce((n,c)=>n+(c>'\u2e80'?1:.6),0);
+/* 多行文字：依寬高自動縮小，不會超出方塊 */
+function txt(p,cx,cy,s,size,o={}){
+  const L=s.split('\n'),fit=Math.min(size,(o.w||1e9)/Math.max(...L.map(em)),(o.h||1e9)/L.length/1.15);
+  L.forEach((t,i)=>{const e=el('text',{x:cx,y:cy+(i-(L.length-1)/2)*fit*1.15+fit*.36,'font-size':fit,'text-anchor':o.a||'middle',style:`fill:var(--color-${o.c||'ink'})${o.halo?`;paint-order:stroke;stroke:var(--color-stage);stroke-width:${fit*.35};stroke-linejoin:round`:o.fat?`;stroke:var(--color-${o.c||'ink'});stroke-width:${fit*.03}`:''}`},p);e.textContent=t})}
+const line={bad:'bad',new:'new-ink',changed:'new-ink'};
+/* 有厚度的紙板塊 */
+function tile(g,w,h,face,edge,r=14){
+  el('rect',{y:9,width:w,height:h-9,rx:r,style:`fill:var(--color-${edge})`},g);el('rect',{width:w,height:h-9,rx:r,style:`fill:var(--color-${face})`},g)}
+function node(g,n,S){
+  const {w=0,h=0,state:st,kind:k}=n,bad=st=='bad',nw=st=='new'||st=='changed',edge=bad?'bad-edge':nw?'new-edge':'paper-edge';g.replaceChildren();
+  if(k=='note')return txt(g,0,0,n.text,(n.size||24)*S,{w:n.align=='left'?W-n.x:2*Math.min(n.x,W-n.x),c:line[st]||'ink-soft',a:n.align=='left'?'start':'middle',fat:st});
+  if(k=='actor'){tile(g,w,h,'table-deep','table-shade',30);el('rect',{x:4,y:4,width:w-8,height:h-17,rx:26,style:'fill:none;stroke:var(--color-table-line);stroke-width:2'},g);return txt(g,w/2,h/2-4,n.text,30*S,{w:w-30,h:h-18,c:'light',fat:1})}
+  if(k=='card'){tile(g,w,h,nw?'new':bad?'bad-soft':'paper',edge);return txt(g,w/2,h/2-4,n.text,25*S,{w:w-14,h:h-18})}
+  if(k!='box'){const W=w;for(const [y,c] of [[4,bad?'bad-edge':nw?'new-edge':'data-edge'],[0,bad?'bad':nw?'new':'data']])el('rect',{y,width:W,height:h-4,rx:8,style:`fill:var(--color-${c})`},g);return txt(g,W/2,h/2-2,n.text,25*S,{w:W-10,h:h-9,c:nw?'ink':'light'})}
+  const T=44,B=h-9,q=Math.round((n.fill||0)*5);tile(g,w,h,bad?'bad-soft':'paper',edge,16);
+  el('path',{d:`M0 ${T}V16A16 16 0 0 1 16 0H${w-16}A16 16 0 0 1 ${w} 16V${T}Z`,style:`fill:var(--color-${bad?'bad':nw?'new':'paper-band'})`},g);
+  txt(g,w/2,T/2+1,st=='new'?n.text+'　新':n.text,30*S,{h:T-4,w:w-16,c:bad?'light':'ink',fat:1});
+  /* 裝了多少：五格方塊 */
+  if(q)for(let i=0;i<5;i++)el('rect',{x:14+i*23,y:B-27,width:20,height:18,rx:4,style:i<q?`fill:var(--color-${bad?'bad':'data'})`:'fill:none;stroke:var(--color-paper-edge);stroke-width:2;stroke-dasharray:4 3'},g);
+  if(n.sub)txt(g,w/2,(T+B-(q?28:0))/2,n.sub,25*S,{w:w-14,h:B-T-(q?32:12)})}
+/* 箭頭的兩端：上下分開時接上下邊的中間，左右分開時接左右邊的中間 */
+const ends=(A,B)=>{const ax=A.x+A.w/2,ay=A.y+A.h/2,bx=B.x+B.w/2,by=B.y+B.h/2,g=7;
+  if(B.y>=A.y+A.h)return[ax,A.y+A.h+g,bx,B.y-g];if(A.y>=B.y+B.h)return[ax,A.y-g,bx,B.y+B.h+g];
+  return B.x>=A.x+A.w?[A.x+A.w+g,ay,B.x-g,by]:[A.x-g,ay,B.x+B.w+g,by]};
+/* 一個畫面要畫的東西：以 parts 為底，套上這個畫面的變化 */
+const scene=s=>s._n||(s._n=s.show.map(x=>typeof x=='string'?{...D.parts[x],id:x}:{...D.parts[x.id],...x}),s);
+const inline=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/`(.+?)`/g,'<code>$1</code>').replace(/\n/g,'<br>');
+let uid=0;
+function draw(svg,sc){
+  scene(sc);svg._sc=sc;
+  if(!svg._n){svg._u=++uid;svg._n={};const d=el('defs',{},svg);
+    for(const [k,c] of [['x','ink'],['bad','bad'],['new','new-ink']])el('path',{d:'M0 0L10 5L0 10z',style:`fill:var(--color-${c})`},el('marker',{id:`a${svg._u}${k}`,viewBox:'0 0 10 10',refX:9,refY:5,markerWidth:15,markerHeight:15,orient:'auto-start-reverse',markerUnits:'userSpaceOnUse'},d));
+    svg._l=el('g',{},svg);svg._b=el('g',{},svg);svg._t=el('g',{},svg);svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
+    new ResizeObserver(()=>{if(svg._S!=size(svg))draw(svg,svg._sc)}).observe(svg)}
+  const S=svg._S=size(svg),by={},seen={};
+  for(const n of sc._n){by[n.id]=n;seen[n.id]=1;let g=svg._n[n.id];const fresh=!g;
+    if(fresh){g=svg._n[n.id]=el('g',{class:'n'},svg._b);g.style.opacity=0}
+    g.style.transform=`translate(${n.x}px,${n.y}px)`;node(g,n,S);svg._b.append(g);
+    if(fresh)g.getBoundingClientRect();g.style.opacity=n.state=='dim'?.32:1}
+  for(const id in svg._n)if(!seen[id]){svg._n[id].remove();delete svg._n[id]}
+  svg._l.replaceChildren();svg._t.replaceChildren();
+  for(const o of sc.arrows||[]){const A=by[o.from],B=by[o.to],t=o.text,c=line[o.state]||'ink';let d,x,y,s=o.side=='left'?-1:o.side=='right'?1:0;
+    if(o.arc){const x1=A.x+A.w/2,x2=B.x+B.w/2,q=A.y-5;d=`M${x1} ${q}Q${(x1+x2)/2} ${q-2*o.arc} ${x2} ${q}`;x=(x1+x2)/2;y=q-o.arc}
+    else{const [x1,y1,x2,y2]=ends(A,B),q=Math.hypot(x2-x1,y2-y1),f=o.shift||0,ox=-(y2-y1)/q*f,oy=(x2-x1)/q*f;
+      d=`M${x1+ox} ${y1+oy}L${x2+ox} ${y2+oy}`;x=(x1+x2)/2+ox+s*(16+10*S);y=(y1+y2)/2+oy-(s?4:0);if(!s&&Math.abs(y2-y1)<Math.abs(x2-x1)*.2)y+=(oy>0?1:-1)*20*S}
+    el('path',{d,style:`fill:none;stroke:var(--color-${c});stroke-width:${(o.thin?2:3.5)*Math.min(S,1.4)}`,'stroke-dasharray':o.dash?'9 7':'none','marker-end':`url(#a${svg._u}${o.state=='changed'?'new':o.state||'x'})`},svg._l);
+    if(t)txt(svg._t,x,y,t,25*S,{c,a:s<0?'end':s>0?'start':'middle',halo:1})}}
+/* 圖縮小時把字放大，讓字在畫面上至少約 13px */
+const size=svg=>{const r=svg.getBoundingClientRect(),k=Math.min(r.width/W,r.height/H)||1;return Math.round(Math.max(1,Math.min(1.65,.62/k))*20)/20};
+
+const STEPS=D.steps,SHOTS=STEPS.flatMap((s,i)=>s.before?[[i,0],[i,1]]:[[i,1]]),TONE={'限制':'r','要求':'b'},PLAIN='沒有固定句型，依來源文件整理';
+const card=(c,k,t)=>`<div class="${c}"><dt>${k}</dt><dd>${mark(inline(t))}</dd></div>`;
+const mark=s=>s.replace(/〈(.+?)〉/g,'<u>$1</u>');
+/* 標題只在標點後換行 */
+const ph=s=>inline(s).replace(/(?:<[^>]+>|&\w+;|[^，。；？])+[，。；？]*/g,'<span class="ph">$&</span>');
+const how=h=>!h||!h.length?'':h.length==1?`<p class="how">${inline(h[0])}</p>`:`<ol class="how">${h.map(x=>`<li>${inline(x)}</li>`).join('')}</ol>`;
+let at=0;
+function show(k){
+  at=Math.max(0,Math.min(SHOTS.length-1,k||0));const [i,ans]=SHOTS[at],s=STEPS[i],last=at==SHOTS.length-1;
+  draw($('#stage'),ans?s.after:s.before);
+  $('#stage').setAttribute('aria-label',(ans?s.solution.text:s.title)+'的圖');
+  $('#say').innerHTML=`<h2>${ph(s.title)}</h2><p>${inline(s.context)}</p>`+(ans
+    ?`<div class="sol"><b>${ph(s.solution.text)}</b><span>${inline(s.solution.pattern||(s.before?PLAIN:s.solution.note||''))}</span></div>${how(s.how)}${s.next?`<p class="after"><b>接下來的問題：</b>${inline(s.next)}</p>`:''}`
+    :`<dl class="force">${s.forces.map(f=>card(TONE[f.type],f.type,f.text)).join('')}${card('p','Problem',s.problem)}</dl><p class="think">${ph(s.ask)}</p>`);
+  $('#chain').innerHTML=STEPS.map((x,j)=>`<button data-i="${j}" ${j==i?'aria-current="step"':j<i?'class="done"':''}>${inline(x.label)}<b>${j<i||j==i&&ans||!x.before?inline(x.name):'？'}</b></button>`).join('');
+  const c=$('#chain'),n=c.children[i];c.scrollLeft=n.offsetLeft-c.offsetLeft-(c.clientWidth-n.clientWidth)/2;
+  $('#prev').disabled=at==0;$('#next').textContent=!ans?'看解法':last?'看一頁複習':'下一個問題';
+  $('#count').textContent=`第 ${i+1} 步`;$('#total').textContent=`，共 ${STEPS.length} 步，也可以按鍵盤左右鍵`;
+  if(scrollY>0)scrollTo(0,0);
+  history.replaceState(null,'','#'+at)}
+function view(v){for(const b of $$('nav button'))b.dataset.v==v?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current');
+  for(const x of ['walk','review','quiz'])$('#'+x).hidden=x!=v;$('#bar').hidden=v!='walk';scrollTo(0,0);v=='walk'?show(at):history.replaceState(null,'','#'+v)}
+const next=()=>at==SHOTS.length-1?view('review'):show(at+1);
+document.title=D.title+' 從無到有';$('h1').textContent=document.title;
+$('nav').onclick=e=>{const b=e.target.closest('button');b&&view(b.dataset.v)};
+$('#chain').onclick=e=>{const b=e.target.closest('button');if(b){show(SHOTS.findIndex(x=>x[0]==b.dataset.i));$('#chain [aria-current]').focus()}};
+$('#prev').onclick=()=>show(at-1);$('#next').onclick=next;
+addEventListener('keydown',e=>{if($('#walk').hidden||e.ctrlKey||e.altKey||e.metaKey)return;if(e.key=='ArrowRight'&&at<SHOTS.length-1)show(at+1);if(e.key=='ArrowLeft')show(at-1)});
+const core=STEPS.map((s,i)=>[s,i]).filter(([s])=>s.before);
+const V=D.compare,list=D.not_needed||[];
+$('#review').innerHTML=`<h2 class="one">${ph(D.one_line)}</h2><div class="grid">${core.map(([s,i],j)=>`<button data-i="${i}"><svg role="img" aria-label="${inline(s.name)}的圖"></svg><span class="q">${j+1}. ${inline(s.label)}</span><span class="a">${inline(s.name)}</span><span class="t">${inline([...new Set([s.official,s.solution.pattern||PLAIN])].filter(Boolean).join('・'))}</span></button>`).join('')}</div><div class="pair">${V?`<div><h3>最容易搞混</h3><table><tr><td></td>${V.columns.map(c=>`<th>${inline(c)}</th>`).join('')}</tr>${V.rows.map(([h,...c])=>`<tr><th>${inline(h)}</th>${c.map(x=>`<td>${inline(x)}</td>`).join('')}</tr>`).join('')}</table></div>`:''}<div><h3>什麼時候不需要</h3><ul>${list.map(x=>`<li><b>${inline(x.when)}</b>：${inline(x.instead)}</li>`).join('')}</ul></div></div><p class="src"><b>來源</b>：${D.sources.map(x=>`<a href="${inline(x.url)}">${inline(x.name)}</a>`).join('、')}。${inline(D.remark)}</p>`;
+$$('#review svg').forEach((v,j)=>draw(v,core[j][0].after));
+$('#review .grid').onclick=e=>{const b=e.target.closest('button');if(b){at=SHOTS.findIndex(x=>x[0]==b.dataset.i);view('walk')}};
+$('#quiz').innerHTML='<h2>先回答，再打開看答案</h2><div class="cards">'+D.quiz.map(({q,a})=>`<details><summary>${inline(q)}</summary><p>${inline(a)}</p></details>`).join('')+'</div>';
+const go=new URLSearchParams(location.search).get('state')||location.hash.slice(1);
+if(go=='review'||go=='quiz')view(go);else{at=+go||0;view('walk')}
+}
+</script>
+</body>
+</html>

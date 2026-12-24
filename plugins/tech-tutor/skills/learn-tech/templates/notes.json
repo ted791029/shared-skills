@@ -1,0 +1,42 @@
+{
+  "title": "{{technology_name}}",
+  "one_line": "{{summary_within_60_characters}}",
+  "parts": {
+    "{{part_id}}": {"kind": "{{actor_box_card_chip_or_note}}", "x": {{left_of_1000}}, "y": {{top_of_620}}, "w": {{width}}, "h": {{height}}, "text": "{{part_name}}"},
+    "{{note_id}}": {"kind": "note", "x": {{center_x_of_1000}}, "y": {{center_y_of_620}}, "text": "{{short_note}}", "size": {{note_font_size}}}
+  },
+  "steps": [
+    {
+      "label": "{{problem_within_8_characters}}",
+      "name": "{{solution_within_8_characters}}",
+      "title": "{{problem_the_reader_meets_within_18_characters}}",
+      "context": "{{situation_within_90_characters}}",
+      "forces": [
+        {"type": "{{限制_or_要求}}", "text": "{{force_in_fixed_sentence}}"}
+      ],
+      "problem": "{{why_the_forces_conflict_within_60_characters}}",
+      "ask": "{{question_to_think_about_first_within_26_characters}}",
+      "derived_by": "{{domain_skill_name_or_官方文件_without_fixed_sentence}}",
+      "solution": {"text": "{{plain_solution_within_30_characters}}", "pattern": "{{pattern_name_empty_for_官方文件}}"},
+      "official": "{{official_term_within_20_characters}}",
+      "how": ["{{how_it_works_within_150_characters_total}}"],
+      "next": "{{problem_the_solution_leaves_within_40_characters}}",
+      "before": {
+        "show": ["{{part_id}}", {"id": "{{part_id}}", "sub": "{{text_inside_box_only}}", "fill": {{filled_ratio}}, "state": "{{new_changed_bad_or_dim}}"}],
+        "arrows": [{"from": "{{part_id}}", "to": "{{part_id}}", "text": "{{arrow_label}}", "side": "{{left_or_right}}", "state": "{{new_or_bad}}"}]
+      },
+      "after": {
+        "show": ["{{part_id}}"],
+        "arrows": [{"from": "{{part_id}}", "to": "{{part_id}}"}]
+      }
+    }
+  ],
+  "compare": {
+    "columns": ["{{confusing_thing_a}}", "{{confusing_thing_b}}"],
+    "rows": [["{{aspect}}", "{{description_of_a}}", "{{description_of_b}}"]]
+  },
+  "not_needed": [{"when": "{{situation}}", "instead": "{{what_to_use_instead}}"}],
+  "quiz": [{"q": "{{question}}", "a": "{{answer}}"}],
+  "sources": [{"name": "{{official_document_name}}", "url": "{{official_document_url}}"}],
+  "remark": "{{assumptions_and_teaching_order_note_within_160_characters}}"
+}

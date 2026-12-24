@@ -1,0 +1,433 @@
+{
+  "title": "Redis Cluster",
+  "one_line": "一台放不下，就把資料固定分成 16384 格，由多台分著保管；每一台再配備援，壞掉時投票換人。",
+  "parts": {
+    "web": {"kind": "actor", "x": 400, "y": 16, "w": 200, "h": 70, "text": "網站"},
+    "m0": {"kind": "box", "x": 60, "y": 290, "w": 140, "h": 150, "text": "甲"},
+    "note1": {"kind": "note", "x": 500, "y": 530, "text": "一台只有 64 GB", "size": 44},
+    "m1": {"kind": "box", "x": 245, "y": 290, "w": 140, "h": 150, "text": "乙"},
+    "m2": {"kind": "box", "x": 430, "y": 290, "w": 140, "h": 150, "text": "丙"},
+    "m3": {"kind": "box", "x": 615, "y": 290, "w": 140, "h": 150, "text": "丁"},
+    "m4": {"kind": "box", "x": 800, "y": 290, "w": 140, "h": 150, "text": "戊"},
+    "note2": {"kind": "note", "x": 500, "y": 530, "text": "約 80% 要搬", "size": 52},
+    "s0": {"kind": "chip", "x": 60, "y": 158, "w": 173, "h": 52, "text": "甲"},
+    "g0": {"kind": "chip", "x": 236, "y": 158, "w": 41, "h": 52, "text": "戊"},
+    "s1": {"kind": "chip", "x": 280, "y": 158, "w": 173, "h": 52, "text": "乙"},
+    "g1": {"kind": "chip", "x": 456, "y": 158, "w": 41, "h": 52, "text": "戊"},
+    "s2": {"kind": "chip", "x": 500, "y": 158, "w": 173, "h": 52, "text": "丙"},
+    "g2": {"kind": "chip", "x": 676, "y": 158, "w": 41, "h": 52, "text": "戊"},
+    "s3": {"kind": "chip", "x": 720, "y": 158, "w": 173, "h": 52, "text": "丁"},
+    "g3": {"kind": "chip", "x": 896, "y": 158, "w": 41, "h": 52, "text": "戊"},
+    "note3": {"kind": "note", "x": 60, "y": 142, "text": "固定 16384 格", "size": 22, "align": "left"},
+    "note4": {"kind": "note", "x": 500, "y": 530, "text": "只搬約 20%", "size": 52},
+    "map": {"kind": "chip", "x": 650, "y": 14, "w": 290, "h": 74, "text": "對照表\n槽 3818 → 戊"},
+    "k2": {"kind": "chip", "x": 72, "y": 364, "w": 116, "h": 50, "text": "另一筆"},
+    "k1": {"kind": "chip", "x": 812, "y": 364, "w": 116, "h": 50, "text": "1001"},
+    "note5": {"kind": "note", "x": 790, "y": 530, "text": "戊沒有另一筆", "size": 32},
+    "note6": {"kind": "note", "x": 130, "y": 500, "text": "搬出中", "size": 32},
+    "note7": {"kind": "note", "x": 870, "y": 500, "text": "搬入中", "size": 32},
+    "r0": {"kind": "card", "x": 60, "y": 525, "w": 140, "h": 78, "text": "備援\n接手"},
+    "r1": {"kind": "card", "x": 245, "y": 525, "w": 140, "h": 78, "text": "乙的\n備援"},
+    "r2": {"kind": "card", "x": 430, "y": 525, "w": 140, "h": 78, "text": "丙的\n備援"},
+    "r3": {"kind": "card", "x": 615, "y": 525, "w": 140, "h": 78, "text": "丁的\n備援"},
+    "r4": {"kind": "card", "x": 800, "y": 525, "w": 140, "h": 78, "text": "戊的\n備援"},
+    "note8": {"kind": "note", "x": 500, "y": 190, "text": "誰接手？", "size": 52},
+    "note9": {"kind": "note", "x": 500, "y": 190, "text": "4 票同意，過半", "size": 52}
+  },
+  "steps": [
+    {
+      "label": "還沒有問題",
+      "name": "一台就夠",
+      "title": "從一台開始",
+      "context": "購物網站把所有客人的購物車放在一台 Redis。記憶體有 64 GB，資料只有 20 GB（假設）。",
+      "solution": {"text": "現在不需要 Cluster", "note": "放得下，也忙得過來"},
+      "how": [],
+      "next": "客人越來越多，資料一直長大。",
+      "after": {
+        "show": [
+          "web",
+          {"id": "m0", "x": 430, "sub": "20 GB\n共 64", "fill": 0.31}
+        ],
+        "arrows": [
+          {"from": "web", "to": "m0"}
+        ]
+      }
+    },
+    {
+      "label": "一台放不下",
+      "name": "切開放",
+      "title": "一台放不下了",
+      "context": "資料長到 200 GB，一台還是只有 64 GB（假設）。",
+      "forces": [
+        {"type": "限制", "text": "現在或已確定的期間內，〈200 GB 購物車資料〉會超過單一〈Redis〉的〈記憶體〉。"},
+        {"type": "要求", "text": "增加〈Redis〉的數量時，必須能提高總〈記憶體〉。"}
+      ],
+      "problem": "換更大的遲早又碰頂；每台都放完整的一份，也不會增加總記憶體。",
+      "ask": "要怎麼放，容量才會跟著台數增加？",
+      "derived_by": "system-design",
+      "solution": {"text": "切成多份，每台只放其中一份", "pattern": "Sharding（分片）"},
+      "official": "多個主節點",
+      "how": ["200 GB 切成 4 份，每台放 50 GB。"],
+      "next": "哪一筆該放哪一台？",
+      "before": {
+        "show": [
+          "web",
+          {"id": "m0", "x": 430, "sub": "要放\n200 GB", "fill": 1, "state": "bad"},
+          {"id": "note1", "state": "bad"}
+        ],
+        "arrows": [
+          {"from": "web", "to": "m0"}
+        ]
+      },
+      "after": {
+        "show": [
+          "web",
+          {"id": "m0", "sub": "50 GB\n共 64", "fill": 0.78},
+          {"id": "m1", "sub": "50 GB\n共 64", "fill": 0.78, "state": "new"},
+          {"id": "m2", "sub": "50 GB\n共 64", "fill": 0.78, "state": "new"},
+          {"id": "m3", "sub": "50 GB\n共 64", "fill": 0.78, "state": "new"}
+        ],
+        "arrows": [
+          {"from": "web", "to": "m0"},
+          {"from": "web", "to": "m1"},
+          {"from": "web", "to": "m2"},
+          {"from": "web", "to": "m3"}
+        ]
+      }
+    },
+    {
+      "label": "加一台要大搬",
+      "name": "固定格子",
+      "title": "只加一台，八成資料要搬",
+      "context": "最直覺的分法是「key 算出的數字 ÷ 台數，看餘數」。4 台不夠，加到 5 台，除數就從 4 變成 5。",
+      "forces": [
+        {"type": "限制", "text": "〈購物車〉的位置由〈台數〉直接算出，而〈台數〉會改變。"},
+        {"type": "要求", "text": "〈台數〉改變時，不能〈搬動大部分購物車〉。"}
+      ],
+      "problem": "台數一變，幾乎所有購物車的位置都跟著變。",
+      "ask": "怎麼讓算式裡的除數永遠不變？",
+      "derived_by": "system-design",
+      "solution": {"text": "先分到數量固定的格子，再記「格子在哪一台」", "pattern": "Fixed Partitions（固定分區）"},
+      "official": "雜湊槽 hash slot",
+      "how": ["Redis 固定分成 16384 個**雜湊槽**：\n**槽 = CRC16(key) mod 16384**\n加一台時，原本每台只交出一小段。"],
+      "next": "格子會換位置，網站怎麼知道該問哪一台？",
+      "before": {
+        "show": [
+          "web",
+          {"id": "m0", "sub": "餘 0", "fill": 0.62},
+          {"id": "m1", "sub": "餘 1", "fill": 0.62},
+          {"id": "m2", "sub": "餘 2", "fill": 0.62},
+          {"id": "m3", "sub": "餘 3", "fill": 0.62},
+          {"id": "m4", "sub": "餘 4", "fill": 0.62, "state": "new"},
+          {"id": "note2", "state": "bad"}
+        ],
+        "arrows": [
+          {"from": "m0", "to": "m3", "text": "cart:1003", "state": "bad", "arc": 142},
+          {"from": "m1", "to": "m3", "text": "cart:1002", "state": "bad", "arc": 76},
+          {"from": "m3", "to": "m4", "text": "cart:1004", "state": "bad", "arc": 46}
+        ]
+      },
+      "after": {
+        "show": [
+          "web",
+          "s0",
+          {"id": "g0", "state": "new"},
+          "s1",
+          {"id": "g1", "state": "new"},
+          "s2",
+          {"id": "g2", "state": "new"},
+          "s3",
+          {"id": "g3", "state": "new"},
+          "note3",
+          {"id": "m0", "sub": "槽 0–\n3276", "fill": 0.62},
+          {"id": "m1", "sub": "4096–\n7372", "fill": 0.62},
+          {"id": "m2", "sub": "8192–\n11468", "fill": 0.62},
+          {"id": "m3", "sub": "12288–\n15564", "fill": 0.62},
+          {"id": "m4", "sub": "收來的\n3276 槽", "fill": 0.62, "state": "new"},
+          {"id": "note4", "state": "new"}
+        ],
+        "arrows": [
+          {"from": "s0", "to": "m0", "thin": true},
+          {"from": "s1", "to": "m1", "thin": true},
+          {"from": "s2", "to": "m2", "thin": true},
+          {"from": "s3", "to": "m3", "thin": true},
+          {"from": "g0", "to": "m4", "state": "new"},
+          {"from": "g1", "to": "m4", "state": "new"},
+          {"from": "g2", "to": "m4", "state": "new"},
+          {"from": "g3", "to": "m4", "state": "new"}
+        ]
+      }
+    },
+    {
+      "label": "不知道在哪一台",
+      "name": "問錯再更正",
+      "title": "槽會換位置，該問誰？",
+      "context": "每次都先問「這個槽在哪裡」再去讀，就要多跑一趟。",
+      "forces": [
+        {"type": "限制", "text": "同一份〈槽的對照表〉被重複取得，每次都向〈Redis〉拿太慢，或占用〈Redis〉太多處理量。"},
+        {"type": "要求", "text": "〈網站〉用〈槽的對照表〉來〈找機器〉時，短時間用到舊的也可以接受、能被更正。"}
+      ],
+      "problem": "每次都問，又慢又重複；自己留一份，又要處理過期。",
+      "ask": "自己留一份對照表，舊了要怎麼發現？",
+      "derived_by": "system-design",
+      "solution": {"text": "自己留一份，問錯時由對方告知正確位置", "pattern": "Cache（快取）"},
+      "official": "MOVED",
+      "how": ["問錯台時，Redis 不會幫忙轉送，而是回 **MOVED**：「已經搬完，以後都去那裡」。網站改問，並**更新對照表**。實際回的是戊的 IP 與埠號。"],
+      "next": "槽正在搬，一半在甲、一半在戊，該回答誰？",
+      "before": {
+        "show": [
+          {"id": "web", "text": "網站 ？"},
+          {"id": "m0", "sub": "槽 0–\n3276", "fill": 0.62},
+          {"id": "m1", "sub": "4096–\n7372", "fill": 0.62},
+          {"id": "m2", "sub": "8192–\n11468", "fill": 0.62},
+          {"id": "m3", "sub": "12288–\n15564", "fill": 0.62},
+          {"id": "m4", "sub": "收來的\n3276 槽", "fill": 0.62}
+        ],
+        "arrows": [
+          {"from": "web", "to": "m0", "state": "bad", "dash": true},
+          {"from": "web", "to": "m1", "state": "bad", "dash": true},
+          {"from": "web", "to": "m2", "state": "bad", "dash": true},
+          {"from": "web", "to": "m3", "state": "bad", "dash": true},
+          {"from": "web", "to": "m4", "state": "bad", "dash": true}
+        ]
+      },
+      "after": {
+        "show": [
+          "web",
+          {"id": "map", "state": "new"},
+          {"id": "m0", "sub": "槽 0–\n3276", "fill": 0.62},
+          {"id": "m1", "sub": "4096–\n7372", "fill": 0.62, "state": "dim"},
+          {"id": "m2", "sub": "8192–\n11468", "fill": 0.62, "state": "dim"},
+          {"id": "m3", "sub": "12288–\n15564", "fill": 0.62, "state": "dim"},
+          {"id": "m4", "sub": "收來的\n3276 槽", "fill": 0.62}
+        ],
+        "arrows": [
+          {"from": "web", "to": "m0", "text": "1 讀 1001", "shift": 14, "side": "left"},
+          {"from": "m0", "to": "web", "text": "2 MOVED", "state": "new", "shift": 14, "side": "right"},
+          {"from": "web", "to": "m4", "text": "3 改問戊", "side": "right"}
+        ]
+      }
+    },
+    {
+      "label": "搬到一半",
+      "name": "標記搬移中",
+      "title": "槽搬到一半，兩邊都不完整",
+      "context": "槽 3818 正從甲搬到戊，裡面的 key 一筆一筆搬。cart:1001 已經搬過去，另一筆還沒。",
+      "forces": [
+        {"type": "限制", "text": "〈槽 3818〉從〈甲負責〉變成〈戊負責〉要分多步，中途兩者都不完全成立。"},
+        {"type": "要求", "text": "變更期間，〈網站〉仍要能正確地〈讀寫購物車〉。"}
+      ],
+      "problem": "把槽 3818 當成甲負責會錯，當成戊負責也會錯。",
+      "ask": "搬到一半的時候，要先問誰？",
+      "derived_by": "system-design",
+      "solution": {"text": "標記「搬移中」，先問舊的，沒有才問新的", "pattern": "Migration State（遷移標記）"},
+      "official": "ASK",
+      "how": ["甲已經沒有那個 key 時回 **ASK**：「還在搬，只有這一次去那裡」。網站先送 `ASKING` 再問戊，**不更新對照表**。"],
+      "next": "機器變成 5 台，其中一台壞掉怎麼辦？",
+      "before": {
+        "show": [
+          "web",
+          "m0",
+          {"id": "m1", "sub": "4096–\n7372", "fill": 0.62, "state": "dim"},
+          {"id": "m2", "sub": "8192–\n11468", "fill": 0.62, "state": "dim"},
+          {"id": "m3", "sub": "12288–\n15564", "fill": 0.62, "state": "dim"},
+          "m4",
+          "k2",
+          "k1",
+          {"id": "note5", "state": "bad"}
+        ],
+        "arrows": [
+          {"from": "web", "to": "m4", "text": "讀另一筆", "state": "bad", "side": "right"},
+          {"from": "m0", "to": "m4", "text": "一筆一筆搬", "arc": 60, "dash": true}
+        ]
+      },
+      "after": {
+        "show": [
+          "web",
+          {"id": "m0", "state": "changed"},
+          {"id": "m1", "sub": "4096–\n7372", "fill": 0.62, "state": "dim"},
+          {"id": "m2", "sub": "8192–\n11468", "fill": 0.62, "state": "dim"},
+          {"id": "m3", "sub": "12288–\n15564", "fill": 0.62, "state": "dim"},
+          {"id": "m4", "state": "changed"},
+          "k2",
+          "k1",
+          {"id": "note6", "state": "new"},
+          {"id": "note7", "state": "new"}
+        ],
+        "arrows": [
+          {"from": "web", "to": "m0", "text": "1 讀 1001", "shift": 14, "side": "left"},
+          {"from": "m0", "to": "web", "text": "2 ASK", "state": "new", "shift": 14, "side": "right"},
+          {"from": "web", "to": "m4", "text": "3 只問這次", "side": "right"}
+        ]
+      }
+    },
+    {
+      "label": "壞了一台",
+      "name": "配備援",
+      "title": "一台壞掉，它的槽就不能用",
+      "context": "甲突然當機。其他 4 台都正常，但甲負責的購物車沒有人能回答。",
+      "forces": [
+        {"type": "限制", "text": "〈每個槽的負責者〉只有一份，而且遲早會遇到〈當機〉。"},
+        {"type": "要求", "text": "〈每個槽的負責者〉遇到〈當機〉時，〈購物車〉不能中斷，或已經答應保存的內容不能遺失。"}
+      ],
+      "problem": "這一份當機，那些槽的購物車就跟著停。",
+      "ask": "怎樣才能壞一台也不中斷？",
+      "derived_by": "system-design",
+      "solution": {"text": "每台多準備一份並持續同步，壞了由它接手", "pattern": "Replication（主從複製與接手）"},
+      "official": "從節點 replica",
+      "how": ["每個主節點配至少一個**從節點**。主節點先回覆「成功」，才把資料傳過去，所以剛寫完就當機，那一筆會**遺失**。"],
+      "next": "誰來判定甲真的壞了，又由誰接手？",
+      "before": {
+        "show": [
+          "web",
+          {"id": "m0", "sub": "當機", "state": "bad"},
+          {"id": "m1", "sub": "4096–\n7372", "fill": 0.62},
+          {"id": "m2", "sub": "8192–\n11468", "fill": 0.62},
+          {"id": "m3", "sub": "12288–\n15564", "fill": 0.62},
+          {"id": "m4", "sub": "收來的\n3276 槽", "fill": 0.62}
+        ],
+        "arrows": [
+          {"from": "web", "to": "m0", "state": "bad", "dash": true},
+          {"from": "web", "to": "m1"},
+          {"from": "web", "to": "m2"},
+          {"from": "web", "to": "m3"},
+          {"from": "web", "to": "m4"}
+        ]
+      },
+      "after": {
+        "show": [
+          "web",
+          {"id": "m0", "sub": "當機", "state": "bad"},
+          {"id": "m1", "sub": "4096–\n7372", "fill": 0.62},
+          {"id": "m2", "sub": "8192–\n11468", "fill": 0.62},
+          {"id": "m3", "sub": "12288–\n15564", "fill": 0.62},
+          {"id": "m4", "sub": "收來的\n3276 槽", "fill": 0.62},
+          {"id": "r0", "state": "new"},
+          {"id": "r1", "state": "new"},
+          {"id": "r2", "state": "new"},
+          {"id": "r3", "state": "new"},
+          {"id": "r4", "state": "new"}
+        ],
+        "arrows": [
+          {"from": "web", "to": "m1"},
+          {"from": "web", "to": "m2"},
+          {"from": "web", "to": "m3"},
+          {"from": "web", "to": "m4"},
+          {"from": "m1", "to": "r1", "dash": true},
+          {"from": "m2", "to": "r2", "dash": true},
+          {"from": "m3", "to": "r3", "dash": true},
+          {"from": "m4", "to": "r4", "dash": true}
+        ]
+      }
+    },
+    {
+      "label": "誰說了算",
+      "name": "投票換人",
+      "title": "兩個備援都想接手",
+      "context": "甲有兩個備援，同時發現連不上甲。也可能甲沒壞，只是網路不通。",
+      "forces": [
+        {"type": "限制", "text": "多個〈備援〉都有能力負責〈甲的槽〉，可能同時自認該負責。"},
+        {"type": "限制", "text": "沒有一個不會失效的地方，可以替〈備援〉決定。"},
+        {"type": "要求", "text": "〈甲的槽〉同一時間只能有一個負責者。"}
+      ],
+      "problem": "各自決定會出現兩個負責者；指定一個裁判，裁判自己也會壞。",
+      "ask": "不靠裁判，怎麼只選出一個？",
+      "derived_by": "system-design",
+      "solution": {"text": "由其他主節點投票，過半同意才能接手", "pattern": "Leader Election（選主）"},
+      "official": "故障轉移 failover",
+      "how": ["過半的主節點都連不上甲，才算甲壞了；備援再拉票，拿到**過半**才接手。所以**至少要 3 台主節點**，官方建議 3 主 3 從。"],
+      "next": "",
+      "before": {
+        "show": [
+          {"id": "m0", "sub": "連不上", "state": "bad"},
+          {"id": "m1", "sub": "4096–\n7372", "fill": 0.62},
+          {"id": "m2", "sub": "8192–\n11468", "fill": 0.62},
+          {"id": "m3", "sub": "12288–\n15564", "fill": 0.62},
+          {"id": "m4", "sub": "收來的\n3276 槽", "fill": 0.62},
+          {"id": "r0", "w": 170, "text": "備援 1\n我來！", "state": "bad"},
+          {"id": "r1", "x": 415, "w": 170, "text": "備援 2\n我來！", "state": "bad"},
+          {"id": "note8", "state": "bad"}
+        ],
+        "arrows": []
+      },
+      "after": {
+        "show": [
+          {"id": "m0", "sub": "當機", "state": "bad"},
+          {"id": "m1", "sub": "4096–\n7372", "fill": 0.62},
+          {"id": "m2", "sub": "8192–\n11468", "fill": 0.62},
+          {"id": "m3", "sub": "12288–\n15564", "fill": 0.62},
+          {"id": "m4", "sub": "收來的\n3276 槽", "fill": 0.62},
+          {"id": "r0", "w": 170, "text": "備援 1", "state": "dim"},
+          {"id": "r1", "x": 415, "w": 170, "text": "備援 2\n新的甲", "state": "new"},
+          {"id": "note9", "state": "new"}
+        ],
+        "arrows": [
+          {"from": "m1", "to": "r1", "state": "new"},
+          {"from": "m2", "to": "r1", "state": "new"},
+          {"from": "m3", "to": "r1", "state": "new"},
+          {"from": "m4", "to": "r1", "state": "new"}
+        ]
+      }
+    },
+    {
+      "label": "完整的 Cluster",
+      "name": "合起來",
+      "title": "這就是 Redis Cluster",
+      "context": "網站手上還是加機器之前的舊對照表，現在要讀 cart:1001。",
+      "solution": {"text": "讀一筆資料，走完全程", "note": "從算出槽，到更新對照表"},
+      "how": [
+        "CRC16 得到 20202，除以 16384 餘 **3818**。舊表寫著槽 3818 在甲，去問甲。",
+        "甲回 **MOVED 3818 戊**。",
+        "改問戊，拿到購物車，並更新對照表。下次直接問戊，一趟就到。"
+      ],
+      "next": "",
+      "after": {
+        "show": [
+          "web",
+          "map",
+          {"id": "m0", "sub": "槽 0–\n3276", "fill": 0.62},
+          {"id": "m1", "sub": "4096–\n7372", "fill": 0.62},
+          {"id": "m2", "sub": "8192–\n11468", "fill": 0.62},
+          {"id": "m3", "sub": "12288–\n15564", "fill": 0.62},
+          {"id": "m4", "sub": "收來的\n3276 槽", "fill": 0.62},
+          {"id": "r0", "text": "甲的\n備援"},
+          "r1",
+          "r2",
+          "r3",
+          "r4"
+        ],
+        "arrows": [
+          {"from": "web", "to": "m0", "text": "1 讀 1001", "shift": 14, "side": "left"},
+          {"from": "m0", "to": "web", "text": "2 MOVED", "state": "new", "shift": 14, "side": "right"},
+          {"from": "web", "to": "m4", "text": "3 改問戊", "side": "right"},
+          {"from": "m0", "to": "r0", "dash": true},
+          {"from": "m1", "to": "r1", "dash": true},
+          {"from": "m2", "to": "r2", "dash": true},
+          {"from": "m3", "to": "r3", "dash": true},
+          {"from": "m4", "to": "r4", "dash": true}
+        ]
+      }
+    }
+  ],
+  "compare": {"columns": ["MOVED", "ASK"], "rows": [["意思", "已經搬完，以後都去那裡", "還在搬，只有這一次"],["更新對照表", "要", "不要"]]},
+  "not_needed": [
+    {"when": "一台放得下，也忙得過來", "instead": "用單機"},
+    {"when": "只怕壞掉，不缺容量", "instead": "用主從加 Sentinel"},
+    {"when": "常一次處理很多個 key", "instead": "這些 key 必須在同一個槽，做不到就不適合"},
+    {"when": "一筆都不能遺失", "instead": "Redis Cluster 不保證，要另外想辦法"}
+  ],
+  "quiz": [
+    {"q": "為什麼不直接用「÷ 台數的餘數」分配？", "a": "除數是台數，台數一變，幾乎每筆的位置都跟著變。"},
+    {"q": "從 4 台加到 5 台，取餘數和雜湊槽各要搬多少？", "a": "取餘數約 80%，雜湊槽約 20%。"},
+    {"q": "收到 ASK，為什麼不能更新對照表？", "a": "同一個槽裡還有 key 沒搬走，更新了表就會找不到它們。"},
+    {"q": "寫入已經回覆「成功」，為什麼還可能遺失？", "a": "主節點先回覆，才同步給從節點；中間當機就來不及傳。"},
+    {"q": "為什麼至少要 3 台主節點？", "a": "換人要過半的主節點同意。只有 2 台時壞一台，剩下的 1 台不到過半。"},
+    {"q": "資料只有 10 GB，但不能停機，需要 Cluster 嗎？", "a": "不需要。容量夠，用主從加 Sentinel。"}
+  ],
+  "sources": [
+    {"name": "Redis Cluster 規格", "url": "https://redis.io/docs/latest/operate/oss_and_stack/reference/cluster-spec/"},
+    {"name": "Scale with Redis Cluster", "url": "https://redis.io/docs/latest/operate/oss_and_stack/management/scaling/"},
+    {"name": "Redis Sentinel", "url": "https://redis.io/docs/latest/operate/oss_and_stack/management/sentinel/"}
+  ],
+  "remark": "80% 是用 10 萬個 key 實際計算。容量與台數是假設。步驟順序是為了好懂，不是 Redis 真實的發展歷史。"
+}

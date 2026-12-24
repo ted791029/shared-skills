@@ -1,0 +1,6 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "tech-tutor",
+  "description": "從無到有解說一門技術：先遇到問題才加入新東西，產出可以快速複習的互動筆記",
+  "author": { "name": "Ted" }
+}
