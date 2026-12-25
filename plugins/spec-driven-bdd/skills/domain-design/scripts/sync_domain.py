@@ -14,9 +14,14 @@
 
 子命令：
   next-id  掃 truth 的主圖與 plan 的 domain/（主圖、需求.md、ooa-*.md）中出現的 S#，輸出下一個號碼。
-  pull     domain/ 還沒有主圖時，把 truth 的產出照資料夾結構、去掉標色後複製到 domain/ 當這次的起點；已有主圖時不動。
+  pull     domain/ 還沒有主圖時，把 truth 的產出照資料夾結構、去掉標色後複製到 domain/ 當這次的起點。已有主圖時沿用這次 plan 的進度；
+           truth 在上次同步之後被改過（例如併入 main）而 domain/ 沒有還沒發布的修改時，換成 truth 現在的內容。兩邊都改過時拒絕，
+           把 truth 的修改套進 domain/ 之後以 --merged 記下。
   push     把 domain/ 的產出照資料夾結構發布到 truth，刪除 truth 中不再產生的檔案（含舊結構）與變空的資料夾，
            並在模組圖標出這次 plan 新增的類別與成員；--dry-run 只列出異動，只有標色不同的圖註明「只有標色變動」。
+           truth 在上次同步之後被改過時拒絕，否則會蓋掉別人的設計。
+
+上次同步的內容：domain/.truth-sync.json 記下 pull 或 push 之後 truth 每個產出去掉標色的摘要，用來判斷 truth 與 domain/ 之後有沒有各自改過。
 
 標色（只標模組圖；主圖與模組總覽不標）：
   新舊  以 truth 全部模組圖去色後的類別（名稱）與成員（類別＋屬性或操作的名稱，只改參數、型別或回傳值不算新）為舊，
@@ -33,6 +38,7 @@
 """
 
 import argparse
+import hashlib
 import json
 import re
 import shutil
@@ -40,6 +46,7 @@ import sys
 from pathlib import Path
 
 MAIN_RE = re.compile(r"^ood-(?P<topic>[a-z0-9][a-z0-9-]*)\.puml$")
+SYNC_FILE = ".truth-sync.json"
 SENTENCE_RE = re.compile(r"(?<![A-Za-z0-9])S(\d+)")
 
 NEW_BORDER = "#2563eb"
@@ -248,27 +255,40 @@ def check_plan_dir(plan_dir: Path) -> None:
         )
 
 
-def run_next_id(plan_dir: Path) -> dict:
-    domain = plan_dir / "domain"
-    sources = list(main_diagrams(truth_dir(plan_dir))) + list(main_diagrams(domain))
-    if domain.is_dir():
-        sources += [p for p in sorted(domain.glob("*.md")) if p.name == "需求.md" or p.name.startswith("ooa-")]
-    numbers = []
-    for path in sources:
-        numbers += [int(n) for n in SENTENCE_RE.findall(path.read_text(encoding="utf-8"))]
-    current = max(numbers, default=0)
-    return {"max": current, "next": current + 1, "scanned": [p.as_posix() for p in sources]}
+def digests(folder: Path) -> dict[str, str]:
+    """folder 中每個產出去掉標色、統一換行之後的摘要；沒有主圖時是空的。"""
+    topic = single_topic(folder, folder.as_posix())
+    result = {}
+    for name, path in artifacts(folder, topic).items() if topic else ():
+        text = path.read_text(encoding="utf-8").replace("\r\n", "\n")
+        clean = strip_marks(text)[0] if name.endswith(".mmd") else text
+        result[name] = hashlib.sha256(clean.encode("utf-8")).hexdigest()[:16]
+    return result
 
 
-def run_pull(plan_dir: Path) -> dict:
-    domain = plan_dir / "domain"
-    existing = single_topic(domain, f"{domain.as_posix()}")
-    if existing:
-        return {"copied": [], "note": f"domain/ 已有主圖 ood-{existing}.puml，沿用這次 plan 的進度，不從 truth 複製"}
-    truth = truth_dir(plan_dir)
-    topic = single_topic(truth, truth.as_posix())
-    if not topic:
-        return {"copied": [], "note": "truth 還沒有主圖，這次從空白開始"}
+def changed_names(before: dict[str, str], after: dict[str, str]) -> list[str]:
+    return sorted(name for name in {*before, *after} if before.get(name) != after.get(name))
+
+
+def read_sync(domain: Path) -> dict[str, str] | None:
+    """上次同步時 truth 的摘要；沒有紀錄時是 None。"""
+    path = domain / SYNC_FILE
+    if not path.is_file():
+        return None
+    try:
+        return dict(json.loads(path.read_text(encoding="utf-8"))["files"])
+    except (ValueError, KeyError, TypeError):
+        raise Refused(f"{path.as_posix()} 讀不出內容，無法判斷 truth 之後有沒有被改過；請對照 truth 與 domain/ 的主圖，"
+                      "把 truth 多出來的修改套進 domain/ 之後，執行 pull --merged 重新記錄")
+
+
+def write_sync(domain: Path, files: dict[str, str]) -> None:
+    text = json.dumps({"files": files}, ensure_ascii=False, indent=2) + "\n"
+    (domain / SYNC_FILE).write_bytes(text.encode("utf-8"))
+
+
+def copy_truth(truth: Path, domain: Path, topic: str) -> dict:
+    """把 truth 的產出去掉標色後複製到 domain/，並記下這次同步的內容。"""
     domain.mkdir(parents=True, exist_ok=True)
     copied, unmarked = [], []
     for name, path in artifacts(truth, topic).items():
@@ -282,7 +302,57 @@ def run_pull(plan_dir: Path) -> dict:
         else:
             shutil.copy2(path, domain / name)
         copied.append((domain / name).as_posix())
+    write_sync(domain, digests(truth))
     return {"topic": topic, "copied": copied, "unmarked": unmarked}
+
+
+def run_next_id(plan_dir: Path) -> dict:
+    domain = plan_dir / "domain"
+    sources = list(main_diagrams(truth_dir(plan_dir))) + list(main_diagrams(domain))
+    if domain.is_dir():
+        sources += [p for p in sorted(domain.glob("*.md")) if p.name == "需求.md" or p.name.startswith("ooa-")]
+    numbers = []
+    for path in sources:
+        numbers += [int(n) for n in SENTENCE_RE.findall(path.read_text(encoding="utf-8"))]
+    current = max(numbers, default=0)
+    return {"max": current, "next": current + 1, "scanned": [p.as_posix() for p in sources]}
+
+
+def run_pull(plan_dir: Path, merged: bool) -> dict:
+    domain, truth = plan_dir / "domain", truth_dir(plan_dir)
+    existing, topic = single_topic(domain, domain.as_posix()), single_topic(truth, truth.as_posix())
+    if merged:
+        if not existing:
+            raise Refused(f"{domain.as_posix()} 沒有主圖，沒有東西可以記錄；第一次請直接執行 pull")
+        write_sync(domain, digests(truth))
+        return {"copied": [], "note": "已記下 truth 現在的內容都套進 domain/ 了"}
+    if not topic:
+        if not existing:
+            domain.mkdir(parents=True, exist_ok=True)
+            write_sync(domain, {})
+            return {"copied": [], "note": "truth 還沒有主圖，這次從空白開始"}
+        return {"copied": [], "note": f"truth 還沒有主圖，沿用 domain/ 的 ood-{existing}.puml"}
+    if not existing:
+        return copy_truth(truth, domain, topic)
+    kept = f"domain/ 已有主圖 ood-{existing}.puml，沿用這次 plan 的進度，不從 truth 複製"
+    now, own, synced = digests(truth), digests(domain), read_sync(domain)
+    if synced is None:
+        return {"copied": [], "note": kept, "warnings": [] if now == own else [no_sync_warning(now, own)]}
+    theirs, mine = changed_names(synced, now), changed_names(synced, own)
+    if not theirs or now == own:
+        return {"copied": [], "note": kept}
+    if mine:
+        raise Refused(f"truth 在上次同步之後被改過（{'、'.join(theirs)}），domain/ 也有還沒發布的修改（{'、'.join(mine)}）。"
+                      "請以 truth 現在的主圖為底，把 domain/ 還沒發布的修改套上去存回 domain/，再執行 pull --merged 記下")
+    for name in own.keys() - now.keys():
+        (domain / name).unlink()
+    remove_empty_dirs(domain)
+    return copy_truth(truth, domain, topic) | {"note": f"truth 在上次同步之後被改過（{'、'.join(theirs)}），domain/ 沒有還沒發布的修改，已換成 truth 現在的內容"}
+
+
+def no_sync_warning(truth: dict[str, str], domain: dict[str, str]) -> str:
+    return (f"沒有上次同步的紀錄，無法判斷 truth 有沒有被別人改過。truth 與 domain/ 不同的檔案：{'、'.join(changed_names(truth, domain))}。"
+            "發布前請確認這些差異都是這個 plan 的修改")
 
 
 def run_push(plan_dir: Path, dry_run: bool) -> dict:
@@ -307,6 +377,12 @@ def run_push(plan_dir: Path, dry_run: bool) -> dict:
     if missing or not any(MODULE_DIAGRAM_RE.match(name) for name in source):
         lacking = "、".join(missing) or "模組/<Level 資料夾>/<模組名>.mmd"
         raise Refused(f"domain/ 缺少 {lacking}；請先完成分模組，產出架構設定檔、模組總覽與模組圖後再發布")
+    now, own, synced = digests(truth), digests(domain), read_sync(domain)
+    theirs = changed_names(synced, now) if synced is not None else []
+    if theirs and now != own:
+        raise Refused(f"truth 在上次同步之後被改過：{'、'.join(theirs)}（通常是併入 main 帶進來的）。直接發布會蓋掉這些修改；"
+                      "請先執行 pull 把它們帶進 domain/，重新核對設計後再發布")
+    warnings = [no_sync_warning(now, own)] if synced is None and now and now != own else []
     target = artifacts(truth, topic) if truth_topic else {}
     plan = plan_dir.resolve().name
     texts = marked_texts(source, target, topic, plan)
@@ -337,16 +413,19 @@ def run_push(plan_dir: Path, dry_run: bool) -> dict:
                 (truth / name).parent.mkdir(parents=True, exist_ok=True)
                 (truth / name).write_bytes(published[name])
         remove_empty_dirs(truth)
-    return {"topic": topic, "dry_run": dry_run, "plan": plan, "changes": changes, "marked": marked}
+        write_sync(domain, digests(truth))
+    return {"topic": topic, "dry_run": dry_run, "plan": plan, "changes": changes, "marked": marked, "warnings": warnings}
 
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="在 specs/truth/domain/ 與 plan 的 domain/ 之間同步主圖、架構設定檔與模組圖，並算出下一個 S#。")
     sub = parser.add_subparsers(dest="command", required=True)
-    for name, text in (("next-id", "輸出下一個句號 S#"), ("pull", "把 truth 的產出去掉標色後複製到 domain/ 當起點"),
+    for name, text in (("next-id", "輸出下一個句號 S#"), ("pull", "把 truth 的產出去掉標色後複製到 domain/ 當起點；已有主圖時，只在 truth 之後被改過、domain/ 又沒有還沒發布的修改時更新"),
                        ("push", "把 domain/ 的產出發布到 truth，並在模組圖標出這次 plan 新增的類別與成員")):
         cmd = sub.add_parser(name, help=text)
         cmd.add_argument("plan", help="plan 資料夾，例如 specs/plans/20261212-093000-ranking（在專案根目錄執行）；資料夾名就是標色寫出的 plan 名稱")
+        if name == "pull":
+            cmd.add_argument("--merged", action="store_true", help="兩邊都改過時，已把 truth 的修改套進 domain/ 之後使用：只記下 truth 現在的內容，不複製")
         if name == "push":
             cmd.add_argument("--dry-run", action="store_true", help="只列出對 truth 的 ADD、MOD、DEL（只有標色不同的註明「只有標色變動」），不寫入")
     return parser.parse_args()
@@ -362,7 +441,7 @@ def main() -> int:
         if args.command == "next-id":
             result = run_next_id(plan_dir)
         elif args.command == "pull":
-            result = run_pull(plan_dir)
+            result = run_pull(plan_dir, args.merged)
         else:
             result = run_push(plan_dir, args.dry_run)
     except Refused as error:

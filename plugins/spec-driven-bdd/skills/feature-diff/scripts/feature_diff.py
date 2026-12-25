@@ -2,7 +2,7 @@
 # requires-python = ">=3.10"
 # dependencies = []
 # ///
-"""產生 feature 的核對副本：ignore 確認專案的 .gitignore 排除各 plan 的 feature-diff/，沒有時加入；generate 把進行中的 plan 從上一版以來（沒有上一版時從 plan 基準以來）<specs>/truth/features/ 的 .feature 異動，以 feature 原文寫成 plan 資料夾 feature-diff/<YYYYMMDD-HHMMSS>/ 的一版（新增的檔整份照搬，修改的檔只列有異動的 Rule 與 Example 並以「# 原為：」標出改前，刪除的內容寫成「# 已刪除：」註解區塊，只改「# 預設值：」註解的收進 _只改預設值註解.feature）。先前的版不覆蓋，沒有新異動時不開新的一版；沒通過 verify_feature_diff.py 的版不算數，產生時移除並從最後一個通過的版比起；沒有版次的舊副本也在產生時移除。兩版之間併入的 main 不算 plan 的異動。已結案的 plan 拒絕產生。結果以 JSON 印到 stdout。"""
+"""產生 feature 的核對副本：ignore 確認專案的 .gitignore 排除各 plan 的 feature-diff/，沒有時加入；generate 把進行中的 plan 從上一版以來（沒有上一版時從 plan 基準以來）<specs>/truth/features/ 的 .feature 異動，以 feature 原文寫成 plan 資料夾 feature-diff/<YYYYMMDD-HHMMSS>/ 的一版（新增的檔整份照搬，修改的檔只列有異動的 Rule 與 Example 並以「# 原為：」標出改前，刪除的內容寫成「# 已刪除：」註解區塊，只改「# 預設值：」註解的收進 _只改預設值註解.feature）。先前的版不覆蓋，沒有新異動時不開新的一版；沒通過 verify_feature_diff.py 的版不算數，產生時移除並從最後一個通過的版比起；沒有版次的舊副本也在產生時移除。兩版之間併入的 main 不算 plan 的異動；status 列出使用者最後確認的版次之後還沒確認的版次；confirm 把使用者的確認記進最新一版的紀錄檔，確認之後 feature 又改過時拒絕。已結案的 plan 拒絕執行。結果以 JSON 印到 stdout。"""
 
 import argparse
 import datetime
@@ -410,19 +410,9 @@ def run_ignore(target: Path) -> dict:
     return {"gitignore": str(gitignore), "pattern": pattern, "added": True}
 
 
-def run_generate(target: Path) -> dict:
-    plan = F.load_plan(target)
-    versions = F.read_versions(plan["out_dir"])
-    checked = [version for version in versions if version["data"]["checked"]]
-    unchecked = [version for version in versions if not version["data"]["checked"]]
-    check_removable(unchecked)
-    last = checked[-1] if checked else None
-    base_files, new_files = F.base_features(plan), F.current_features(plan)
-    old_files = F.start_state(base_files, last)
+def compare(plan: dict, old_files: dict[str, str], new_files: dict[str, str], label: str) -> tuple[dict[str, str], list[dict], list[dict]]:
+    """old_files 到 new_files 的異動；回傳（每個副本檔的內容、只改預設值註解的項目、有異動的檔案清單）。"""
     file_refs, rule_refs = record_maps(plan["plan_dir"])
-    label = plan["base_label"]
-    if last:
-        label = f"上一版 {last['name']}" + ("，加上之後併入 main 的內容" if last["data"]["base"] != plan["base"] else "")
     outputs, items, summary = {}, [], []
     for rel in sorted(set(old_files) | set(new_files)):
         source = f"{plan['features_rel']}/{rel}"
@@ -440,6 +430,22 @@ def run_generate(target: Path) -> dict:
             if shown:
                 outputs[rel] = "\n".join(header(source, F.H_KIND_MOD, label, file_refs.get(rel)) + lines) + "\n"
                 summary.append({"file": rel, "kind": "修改"})
+    return outputs, items, summary
+
+
+def run_generate(target: Path) -> dict:
+    plan = F.load_plan(target)
+    versions = F.read_versions(plan["out_dir"])
+    checked = [version for version in versions if version["data"]["checked"]]
+    unchecked = [version for version in versions if not version["data"]["checked"]]
+    check_removable(unchecked)
+    last = checked[-1] if checked else None
+    base_files, new_files = F.base_features(plan), F.current_features(plan)
+    old_files = F.start_state(base_files, last)
+    label = plan["base_label"]
+    if last:
+        label = f"上一版 {last['name']}" + ("，加上之後併入 main 的內容" if last["data"]["base"] != plan["base"] else "")
+    outputs, items, summary = compare(plan, old_files, new_files, label)
     if items:
         outputs[F.DEFAULTS_FILE] = defaults_file(items, label)
     target_dir = new_version_dir(plan["out_dir"], versions) if outputs else None
@@ -468,13 +474,60 @@ def run_generate(target: Path) -> dict:
             "removed_unchecked": [version["name"] for version in unchecked], "removed_legacy_files": legacy}
 
 
+def confirm_state(target: Path) -> dict:
+    """使用者最後確認的版次之後，還有沒有要確認的異動；只改預設值註解不用確認。"""
+    plan = F.load_plan(target)
+    checked = [version for version in F.read_versions(plan["out_dir"]) if version["data"]["checked"]]
+    at = max((index for index, version in enumerate(checked) if version["data"].get("confirmed")), default=-1)
+    confirmed, waiting = checked[at] if at >= 0 else None, checked[at + 1:]
+    base_files, new_files = F.base_features(plan), F.current_features(plan)
+
+    def changes_since(version: dict | None) -> list[dict]:
+        return compare(plan, F.start_state(base_files, version), new_files, "")[2]
+
+    files = changes_since(confirmed)
+    if not files:
+        step, waiting = "不用確認", []
+    elif not waiting or changes_since(waiting[-1]):
+        step = "先產生"
+    else:
+        step = "請使用者確認"
+    return {"plan": plan["plan_dir"].name, "next": step, "files": files,
+            "confirmed": {"version": confirmed["name"], **confirmed["data"]["confirmed"]} if confirmed else None,
+            "unconfirmed": [{"version": version["name"], "out_dir": version["dir"].relative_to(plan["root"]).as_posix()} for version in waiting], "waiting": waiting}
+
+
+def run_status(target: Path) -> dict:
+    state = confirm_state(target)
+    return {key: value for key, value in state.items() if key != "waiting"}
+
+
+def run_confirm(target: Path, reply: str, skipped: bool) -> dict:
+    if not reply.strip():
+        raise Abort("--reply 是空的。請帶入使用者確認或略過時的原話。")
+    state = confirm_state(target)
+    if state["next"] == "先產生":
+        raise Abort("feature 在最新一版副本之後又改過，使用者還沒看過這些異動。請先執行 generate 與 verify_feature_diff.py，把新的一版列給使用者後再記錄。")
+    if state["next"] == "不用確認":
+        return {"plan": state["plan"], "recorded": False, "note": "沒有還沒確認的異動"}
+    latest = state["waiting"][-1]
+    record = {"how": "略過" if skipped else "看過", "reply": reply.strip(), "at": datetime.datetime.now().strftime("%Y-%m-%d %H:%M")}
+    F.write_version(latest["dir"], latest["data"] | {"confirmed": record})
+    return {"plan": state["plan"], "recorded": True, "version": latest["name"], "covers": [item["version"] for item in state["unconfirmed"]], **record}
+
+
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="產生 feature 的核對副本：ignore 確認 .gitignore 排除 plan 的 feature-diff/；generate 把進行中的 plan 從上一版以來的 feature 異動寫成 feature-diff/ 底下新的一版唯讀副本。")
+    parser = argparse.ArgumentParser(description="產生 feature 的核對副本：ignore 確認 .gitignore 排除 plan 的 feature-diff/；generate 把進行中的 plan 從上一版以來的 feature 異動寫成 feature-diff/ 底下新的一版唯讀副本；status 與 confirm 查詢與記錄使用者的確認。")
     sub = parser.add_subparsers(dest="command", required=True)
     for name, text in (("ignore", "確認專案的 .gitignore 排除各 plan 的 feature-diff/，沒有時加入"),
-                       ("generate", "把上一版以來（沒有上一版時為 plan 基準以來）的 feature 異動寫成 plan 資料夾 feature-diff/ 底下新的一版，沒有新異動時不開新的一版")):
+                       ("generate", "把上一版以來（沒有上一版時為 plan 基準以來）的 feature 異動寫成 plan 資料夾 feature-diff/ 底下新的一版，沒有新異動時不開新的一版"),
+                       ("status", "列出使用者還沒確認的版次；next 是「不用確認」「先產生」（feature 在最新一版之後又改過）或「請使用者確認」"),
+                       ("confirm", "把使用者的確認記進最新一版，之前還沒確認的版次一併算確認過；feature 在最新一版之後又改過時拒絕")):
         command = sub.add_parser(name, help=text)
         command.add_argument("target", help="plan 資料夾（例如 specs/plans/20261212-093000-ranking），或 specs 資料夾（取其中進行中的 plan）")
+        if name == "confirm":
+            command.add_argument("--reply", required=True, help="使用者確認或略過時的原話")
+            command.add_argument("--skip", action="store_true", help="使用者說不用看、直接做時加上，記成略過而不是看過")
     return parser.parse_args()
 
 
@@ -483,7 +536,10 @@ def main() -> int:
     sys.stderr.reconfigure(encoding="utf-8")
     args = parse_args()
     try:
-        result = run_ignore(Path(args.target)) if args.command == "ignore" else run_generate(Path(args.target))
+        if args.command == "confirm":
+            result = run_confirm(Path(args.target), args.reply, args.skip)
+        else:
+            result = {"ignore": run_ignore, "generate": run_generate, "status": run_status}[args.command](Path(args.target))
     except Abort as error:
         print(f"錯誤：{error}", file=sys.stderr)
         return 2

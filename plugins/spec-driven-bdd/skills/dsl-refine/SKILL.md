@@ -54,6 +54,6 @@ description: 使用者已有 spec-by-example 產出的驗收 feature 與 system-
 8. DELEGATE 依 [truth-changes](../truth-changes/SKILL.md) 與 [異動判斷規範](rules/異動判斷規範.md) 以 record 把這次的異動記進 plan 的 `truth-changes.md` 並核對，修改既有句型、Background、預設值註解或用語表的列標明只改說明或改測試寫法。
 9. DELEGATE 依 [plan_cases.py](scripts/plan_cases.py) 與 [腳本執行規範](rules/script-執行規範.md) 以 record 更新 plan 與 truth 的產生紀錄。
 10. DELEGATE 依 [feature-diff](../feature-diff/SKILL.md) 在這個 plan 的 `specs/truth/features/` 有 feature 異動時，產生給使用者核對的 feature 唯讀副本。
-11. WRITE 依 [待確認事項規範](rules/待確認事項規範.md) 與 [回報.md](templates/回報.md) 與 [回報.example.md](templates/回報.example.md) 回報各端點資料夾的產出、沒有案例而未產生的端點與原因、AC 涵蓋、truth 異動、feature 核對副本的位置與檢查結果、補充案例、含應修正的擁有者的開發發現與待確認事項（含只有回應或只有查證的句型與跨端點依賴缺口）。
+11. WRITE 依 [待確認事項規範](rules/待確認事項規範.md) 與 [回報.md](templates/回報.md) 與 [回報.example.md](templates/回報.example.md) 回報各端點資料夾的產出、沒有案例而未產生的端點與原因、AC 涵蓋、truth 異動、feature 核對副本的位置、檢查結果與請使用者確認的異動、補充案例、含應修正的擁有者的開發發現與待確認事項（含只有回應或只有查證的句型與跨端點依賴缺口）。
 12. ASK 依 [串接規範](../plan-package/rules/串接規範.md) 在這次的結果是「不能改」時，列出擋住的規則、條款或上游事實與應交給的擁有者、使用者或 PM，不記錄並停止。
 13. DELEGATE 依 [plan-package](../plan-package/SKILL.md) 以 record 記錄這次的結果是「改了」或「不用改」。

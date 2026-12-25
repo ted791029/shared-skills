@@ -3,7 +3,7 @@
 # dependencies = []
 # ///
 """feature-diff 副本的標記格式與共用的路徑、基準、版次判斷，供 feature_diff.py 與 verify_feature_diff.py 共用。只定義格式、找出 plan 與每一版的起點，不含任何比對邏輯，檢查腳本才能以不同的方法驗證產生腳本。
-每一版是 plan 的 feature-diff/<YYYYMMDD-HHMMSS>/，編號是產生時的本地時間；其中的 .version.json 記下 plan 改過的檔在基準、這一版改前與改後的內容，下一版以它為起點。"""
+每一版是 plan 的 feature-diff/<YYYYMMDD-HHMMSS>/，編號是產生時的本地時間；其中的 .version.json 記下 plan 改過的檔在基準、這一版改前與改後的內容，下一版以它為起點；使用者確認過這一版時，confirmed 另外記下確認的方式、原話與時間。"""
 
 import json
 import re

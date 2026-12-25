@@ -5,6 +5,7 @@
 """管理合併檢查的紀錄，並檢查 review.md 的結論還算不算數。
 status 輸出現在該合併、接著做還是先交付，以及上次報告的問題與回答；save 重跑四版比對、讀取全端點測試的結果，算出能不能合併，寫入 .merge-review.json 與 合併比對.md（review.md 由呼叫者撰寫）；兩邊都改過的內容漏了行，又沒有列成問題或寫明理由時，不能合併；
 start 依使用者選的方式併入 main，選擇只對這次的 main 有效：merge 執行 git merge --no-commit --no-ff；rebase 先建立備份分支，把分支上的 commit 壓成一個（連同還沒 commit 的記帳檔），再 rebase 到 main，失敗時還原成執行前的狀態。continue 在解完衝突後完成 rebase。兩者都不推送，測試後補的修改由 plan-package 的交付併進同一個 commit；
+ask 在規格的衝突解完、程式還沒解之前，記下規格上要問的問題（沒有時也要記，status 才知道規格已經核對過），這時還沒有比對結果，問題的代號由之後的 save 以 links 補上；
 answer 記下使用者的回答與「已和同事確認」，並寫回 review.md；install-ci 把檢查用的兩支腳本與 GitHub Actions 設定放進專案的 .github/；
 check 只檢查、不修改任何檔案：結論通過、問題都已回答、檢查之後內容沒有再變、記錄的 main 就是 main 最新的 commit。本機看工作目錄，GitHub Actions 的 PR 中看分支本身的 commit；加上 --delivery 時只在正在合併、rebase 還沒交付或報告還沒交付時才要求通過。
 內容有沒有變，以「和記錄的 main 相比有哪些檔案不同」判斷；review.md、合併比對.md、plan 資料夾中以「.」開頭的記帳檔與每次執行都會重寫的結果檔不算內容。
@@ -33,6 +34,7 @@ PASSED, BLOCKED = "可以合併", "還不能合併"
 RERUN = "請重新執行 /merge-review"
 CONTINUE = "解完衝突並 git add 之後，以 review_state.py continue 完成 rebase"
 PENDING, NOT_APPLICABLE = "回答之後還沒有重新檢查", "不適用"
+ASKED, ANSWERED, CLEAR = "等回答", "已回答，照回答修改規格後再解程式的衝突", "沒有問題，接著解程式的衝突"  # 規格先核對的進度
 CI_DIR, CI_WORKFLOW = Path(".github") / "merge-review", Path(".github") / "workflows" / "merge-review.yml"
 CI_SCRIPTS = (HERE / "review_state.py", PLAN_GIT_DIRS[-1] / "plan_git.py")
 LISTED = 20
@@ -182,6 +184,15 @@ def load_record(text: str | None) -> dict:
 
 def write_json(path: Path, data: dict) -> None:
     path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
+
+
+def spec_check(record: dict, main: str | None) -> str | None:
+    """這次併入的 main 在規格上核對到哪裡；還沒核對，或記的是另一個 main 時是 None。"""
+    found = record.get("spec_check") or {}
+    if not main or found.get("main") != main:
+        return None
+    waiting = [item["id"] for item in open_questions(record) if item["id"] in found["questions"]]
+    return ASKED if waiting else ANSWERED if found["questions"] else CLEAR
 
 
 def open_questions(record: dict) -> list[dict]:
@@ -459,9 +470,9 @@ def run_status(root: Path, plans_rel: str, args: argparse.Namespace) -> dict:
     incoming = tip if step == "合併" else merging if not method else None
     choice, warning = merge_choice(root, plans_rel, plan, incoming) if incoming else (None, None)
     warnings += [warning] if warning else []
-    return {"ok": True, "plan": plan, "next": step, "reason": why, "main": tip, "mine": my_commit(root, record), "merging": merging, "method": method, "choice": choice, "uncommitted": dirty[:LISTED],
+    return {"ok": True, "plan": plan, "next": step, "reason": why, "main": tip, "mine": my_commit(root, record), "merging": merging, "method": method, "choice": choice, "spec_check": spec_check(record, merging), "uncommitted": dirty[:LISTED],
             "rebase": {key: rebase[key] for key in ("state", "mine", "backup")} | {"undo": undo_steps(root, rebase)} if rebase else None,
-            "last": {key: record.get(key) for key in ("conclusion", "blockers", "mine", "main", "questions", "waivers")} if record.get("conclusion") else None,
+            "last": {key: record.get(key) for key in ("conclusion", "blockers", "mine", "main", "questions", "waivers")} if record.get("conclusion") or record.get("questions") else None,
             "ci": ci_state(root, record), "warnings": warnings}
 
 
@@ -482,24 +493,26 @@ def test_result(root: Path, specs: Path) -> dict:
     return {"total": data["scope"]["examples"], "failed": [f"{item['location']} {item['title']}" for item in data["scope"]["failed"]], "fresh": data["reusable"], "reasons": data["reasons"]}
 
 
-def merge_questions(record: dict, given: list[dict], current: set[str], notes: list[str]) -> list[dict]:
-    """已回答的問題保留；沒回答而且依據已經不在的刪除；新的問題接續編號。"""
+def merge_questions(record: dict, given: list[dict], current: set[str] | None, notes: list[str]) -> list[dict]:
+    """已回答的問題保留；沒回答而且依據已經不在的刪除；新的問題接續編號。current 是 None 表示還沒有比對結果，問題可以沒有 about。"""
+    if current is None:
+        given = [{**item, "about": []} for item in given]
     kept = []
     for item in record.get("questions", []):
-        if not item.get("answer") and not set(item["about"]) & current:
+        if current is not None and not item.get("answer") and item["about"] and not set(item["about"]) & current:
             notes.append(f"問題 {item['id']}「{item['title']}」的內容已經變了，不再詢問")
             continue
         kept.append(item)
     number = max((item["id"] for item in record.get("questions", [])), default=0)
     for item in given:
-        missing = [key for key in ("title", "options", "recommend", "why", "about") if not item.get(key)]
+        missing = [key for key in ("title", "options", "recommend", "why", "about") if not item.get(key) and not (key == "about" and current is None)]
         options = item.get("options")
         usable = isinstance(options, dict) and len(options) > 1 and item.get("recommend") in options and all(isinstance(value, dict) and all(value.get(key) for key in ("text", "origin", "effect")) for value in options.values())
         if missing or not usable:
             raise ReviewError(f"問題「{item.get('title', '（沒有標題）')}」的格式不對（{'缺少 ' + '、'.join(missing) if missing else 'options 要有兩個以上的選項，每個都有 text、origin、effect，recommend 要是其中一個'}）。"
                               '每個問題要有 title、options（例如 {"A": {"text": "要", "origin": "同事已經做好的", "effect": "使用者常只記得中文意思"}, "B": …}）、recommend、why、about（比對結果中的代號），'
                               "會推翻同事行為的選項列在 overturns，需要舉例時寫 example。")
-        unknown = set(item["about"]) - current
+        unknown = set(item["about"]) - (current or set())
         if unknown:
             raise ReviewError(f"問題「{item['title']}」的 about 有比對結果中找不到的代號：{'、'.join(sorted(unknown))}。請填 both、problems、migrations.same_table 的 fingerprint；矛盾來自不同的單位時，填各單位在 mine_only 或 both 的 fingerprint。")
         if any(set(item["about"]) == set(old["about"]) and item["title"] == old["title"] for old in kept):
@@ -510,17 +523,37 @@ def merge_questions(record: dict, given: list[dict], current: set[str], notes: l
     return kept
 
 
-def merge_waivers(record: dict, given: list[dict], questions: list[dict], problems: dict[str, dict]) -> list[dict]:
-    """放行只對當時的內容有效：內容再變時 fingerprint 不同，自動失效。"""
+def link_questions(questions: list[dict], given: list[dict], current: set[str]) -> None:
+    """替規格階段先問的問題補上比對結果中的代號。"""
+    known = {item["id"]: item for item in questions}
+    for link in given:
+        unknown = set(link.get("about") or []) - current
+        if link.get("question") not in known or not link.get("about") or unknown:
+            raise ReviewError(f"links 的 {json.dumps(link, ensure_ascii=False)} 無法使用。question 要是現有的問題編號（{'、'.join(map(str, known)) or '沒有'}），about 要是比對結果中的 fingerprint"
+                              + (f"，找不到：{'、'.join(sorted(unknown))}" if unknown else "") + "。")
+        item = known[link["question"]]
+        item["about"] = list(dict.fromkeys([*item["about"], *link["about"]]))
+
+
+def adaptable(path: str, specs_rel: str) -> bool:
+    """可以不問使用者就配合調整的檔案：程式、測試與類別主圖。規格寫的是看得到的行為，改到時一律要問。"""
+    prefix = f"{specs_rel}/" if specs_rel else ""
+    return path.startswith(f"{prefix}truth/domain/") or not path.startswith((f"{prefix}truth/", f"{prefix}plans/"))
+
+
+def merge_waivers(record: dict, given: list[dict], questions: list[dict], problems: dict[str, dict], specs_rel: str) -> list[dict]:
+    """放行只對當時的內容有效：內容再變時 fingerprint 不同，自動失效。沒有 question 的是看不到差別的配合調整，寫明理由就放行。"""
     answered = {item["id"] for item in questions if item.get("answer")}
     found = {item["fingerprint"]: item for item in record.get("waivers", []) if item["fingerprint"] in problems}
     for item in given:
         if item.get("fingerprint") not in problems:
             raise ReviewError(f"要放行的 {item.get('fingerprint')} 不在這次的 problems 中。請重新執行 merge_compare.py 取得現在的 fingerprint。")
-        if item.get("question") not in answered or not item.get("reason"):
-            raise ReviewError("每個放行都要有 reason，以及使用者已經回答的問題編號 question；使用者還沒同意時，先把它列成問題。")
-        source = problems[item["fingerprint"]]
-        found[item["fingerprint"]] = {"fingerprint": item["fingerprint"], "path": source["path"], "unit": source["unit"], "question": item["question"], "reason": item["reason"]}
+        source, question = problems[item["fingerprint"]], item.get("question")
+        if not item.get("reason") or (question is not None and question not in answered):
+            raise ReviewError("每個放行都要有 reason；因為使用者的決定而放行時，question 要是已經回答的問題編號，使用者還沒同意時先把它列成問題。")
+        if question is None and not adaptable(source["path"], specs_rel):
+            raise ReviewError(f"{source['path']} 是規格，改到它就會改變看得到的行為，不能當成配合調整放行。請還原成 main 的內容，或列成問題並填使用者已經回答的 question。")
+        found[item["fingerprint"]] = {"fingerprint": item["fingerprint"], "path": source["path"], "unit": source["unit"], "question": question, "reason": item["reason"]}
     return list(found.values())
 
 
@@ -614,7 +647,7 @@ def run_save(root: Path, plans_rel: str, specs: Path, args: argparse.Namespace) 
         try:
             given = json.loads(Path(args.input).read_text(encoding="utf-8-sig"))
         except (OSError, json.JSONDecodeError) as error:
-            raise ReviewError(f"無法讀取 --input {args.input}：{error}。它必須是含 questions、waivers、line_reasons 清單的 JSON 物件，沒有的可以省略。")
+            raise ReviewError(f"無法讀取 --input {args.input}：{error}。它必須是含 questions、links、waivers、line_reasons 清單的 JSON 物件，沒有的可以省略。")
     plan = target_plan(root, plans_rel, args.plan)
     folder = root / plans_rel / plan
     record = load_record(read_at(root, None, f"{plans_rel}/{plan}/{RECORD}"))
@@ -626,7 +659,8 @@ def run_save(root: Path, plans_rel: str, specs: Path, args: argparse.Namespace) 
     problems = {item["fingerprint"]: item for item in result["problems"]}
     current = {item["fingerprint"] for item in (*result["problems"], *result["both"], *result["mine_only"], *result["migrations"]["same_table"])}
     questions = merge_questions(record, given.get("questions", []), current, notes)
-    waivers = merge_waivers(record, given.get("waivers", []), questions, problems)
+    link_questions(questions, given.get("links", []), current)
+    waivers = merge_waivers(record, given.get("waivers", []), questions, problems, plans_rel.rpartition("/")[0])
     issues = line_issues(result)
     line_reasons = merge_line_reasons(record, given.get("line_reasons", []), issues, notes)
     unsettled = unsettled_lines(issues, questions, line_reasons)
@@ -638,7 +672,7 @@ def run_save(root: Path, plans_rel: str, specs: Path, args: argparse.Namespace) 
         "tests": {"total": tests["total"], "failed": len(tests["failed"])}, "questions": questions, "waivers": waivers, "line_reasons": line_reasons,
         "files": content_map(root, main, None, f"{plans_rel}/{plan}"),
     }
-    data |= {key: record[key] for key in ("ci", "merge_method", "rebase") if record.get(key)}
+    data |= {key: record[key] for key in ("ci", "merge_method", "rebase", "spec_check") if record.get(key)}
     (folder / DETAILS).write_text(details(plan, data, result, issues, tests), encoding="utf-8", newline="\n")
     write_json(folder / RECORD, data)
     summary = result["summary"]
@@ -672,12 +706,13 @@ def details(plan: str, data: dict, result: dict, issues: list[dict], tests: dict
         return f"`{item['path']}` ＞ {item['unit']}"
 
     owners = {"我": "我的內容", "別人": "別人的內容", "不明": "合併時新增的內容"}
-    allowed = {item["fingerprint"]: f"問題 {item['question']}：{item['reason']}" for item in data["waivers"]}
+    allowed = {item["fingerprint"]: f"問題 {item['question']}：{item['reason']}" for item in data["waivers"] if item["question"] is not None}
+    adapted = {item["fingerprint"]: item["reason"] for item in data["waivers"] if item["question"] is None}
     waiting = {key: f"等問題 {item['id']} 決定。{{}}" for item in open_questions(data) for key in item["about"]}
-    groups: dict[str, list[str]] = {"依你的決定改的": [], "等你決定的": [], "不該動卻動到的": []}
+    groups: dict[str, list[str]] = {"依你的決定改的": [], "為了讓兩邊同時成立而配合調整的": [], "等你決定的": [], "不該動卻動到的": []}
     for item in result["problems"]:
         key = item["fingerprint"]
-        title, why = ("依你的決定改的", allowed[key]) if key in allowed else ("等你決定的", waiting[key].format(item["reason"])) if key in waiting else ("不該動卻動到的", item["reason"])
+        title, why = ("依你的決定改的", allowed[key]) if key in allowed else ("為了讓兩邊同時成立而配合調整的", adapted[key]) if key in adapted else ("等你決定的", waiting[key].format(item["reason"])) if key in waiting else ("不該動卻動到的", item["reason"])
         groups[title].append(f"- {place(item)}（{owners[item['owner']]}）：{why}")
         groups[title] += ["", "  ```diff", *(f"  {line}" for line in item["diff"]), "  ```", ""] if item["diff"] else []
     for title, rows in groups.items():
@@ -703,6 +738,35 @@ def impact_rows(items: list[dict]) -> list[str]:
         rows.append(f"- `{item['expression']}`（{'、'.join(item['changed_in'])}）：{item['count']} 條")
         rows += [f"  - `{path}` ＞ {name}" for path, names in item["rules"].items() for name in names]
     return rows
+
+
+# ---------- ask ----------
+
+def run_ask(root: Path, plans_rel: str, args: argparse.Namespace) -> dict:
+    """規格先核對完：記下要問的問題，之後才解程式的衝突。"""
+    plan = target_plan(root, plans_rel, args.plan)
+    specs_rel = plans_rel.rpartition("/")[0]
+    record = load_record(read_at(root, None, f"{plans_rel}/{plan}/{RECORD}"))
+    rebase = rebase_state(root, record)
+    main = rebase["main"] if rebase and rebase["state"] != CANCELLED else plan_git.merge_head(root)
+    if not main:
+        raise ReviewError("沒有進行中的合併或 rebase，沒有規格要先核對。請以 status 確認現在該做什麼。")
+    left = [path for path in unmerged_paths(root) if not specs_rel or path.startswith(f"{specs_rel}/")]
+    if left:
+        return refused(f"規格還有 {len(left)} 個檔案的衝突沒有解完或沒有 git add", "先解完規格的衝突並 git add，再執行 ask", left)
+    given = []
+    if args.input:
+        try:
+            given = json.loads(Path(args.input).read_text(encoding="utf-8-sig")).get("questions", [])
+        except (OSError, json.JSONDecodeError, AttributeError) as error:
+            raise ReviewError(f"無法讀取 --input {args.input}：{error}。它必須是含 questions 清單的 JSON 物件。")
+    before = {item["id"] for item in record.get("questions", [])}
+    questions = merge_questions(record, given, None, [])
+    earlier = (record.get("spec_check") or {}) if (record.get("spec_check") or {}).get("main") == main else {}
+    asked = sorted({*earlier.get("questions", []), *(item["id"] for item in questions if item["id"] not in before)})
+    record |= {"questions": questions, "spec_check": {"main": main, "questions": asked}}
+    write_json(root / plans_rel / plan / RECORD, record)
+    return {"ok": True, "plan": plan, "spec_check": spec_check(record, main), "questions": [item for item in questions if item["id"] in asked], "code_conflicts": unmerged_paths(root)}
 
 
 # ---------- answer ----------
@@ -901,8 +965,11 @@ def parse_args() -> argparse.Namespace:
     start = add("start", "依使用者選的方式把 main 併進來並記下選擇，conflicts 列出要解的衝突；不能照做時拒絕並還原。已經在合併中時只記下選擇")
     start.add_argument("--how", required=True, choices=(MERGE, REBASE), help="merge 保留原本的 commit，執行 git merge 而不 commit；rebase 當場把分支上的 commit 壓成一個再 rebase 到 main，原本的 commit 留在備份分支")
     add("continue", "rebase 停在衝突時，解完並 git add 之後完成 rebase；還有沒解完的衝突時拒絕")
+    ask = add("ask", "規格的衝突解完、程式還沒解之前使用：記下規格上要問的問題並輸出編號，沒有問題時也要執行；規格還有衝突時拒絕。code_conflicts 列出還沒解的程式衝突")
+    ask.add_argument("--input", help="JSON 檔，放在專案以外：questions 的格式同 save，不用填 about；沒有問題時省略")
     save = add("save", "重跑四版比對、讀取測試結果並算出結論，寫入 .merge-review.json 與 合併比對.md；有還不能合併的原因時 exit code 是 1，檔案照樣寫入。輸出的 line_issues 是還沒處理的漏行，withheld 是還沒回答的問題中暫時沒放進來的自己的內容")
-    save.add_argument("--input", help='JSON 檔，放在專案以外：{"questions": [{"title", "example", "options": {"A": {"text", "origin", "effect"}, …}, "recommend", "why", "about": [fingerprint], "overturns": ["B"]}], "waivers": [{"fingerprint", "question", "reason"}], "line_reasons": [{"fingerprint", "reason"}]}；'
+    save.add_argument("--input", help='JSON 檔，放在專案以外：{"questions": [{"title", "example", "options": {"A": {"text", "origin", "effect"}, …}, "recommend", "why", "about": [fingerprint], "overturns": ["B"]}], "links": [{"question", "about": [fingerprint]}], "waivers": [{"fingerprint", "question", "reason"}], "line_reasons": [{"fingerprint", "reason"}]}；'
+                      "links 替 ask 先問的問題補上比對結果中的代號；waivers 因為使用者的決定而放行時填 question，只是讓兩邊同時成立、使用者看不到差別的程式、測試與類別主圖省略 question；"
                       "line_reasons 是兩邊都改過的內容漏了行、但合併後的新行已包含兩邊改法的理由，每個單位一個，fingerprint 取自 both（同一個代號出現在多個檔案時加上 path）；只放這次新增的，先前的自動保留")
     save.add_argument("--mine", help="我合併前的 commit，同 merge_compare.py")
     save.add_argument("--main", help="併入的 main commit，同 merge_compare.py")
@@ -931,7 +998,7 @@ def main() -> int:
         if args.command == "save":
             result = run_save(root, plans_rel, specs, args)
         else:
-            result = {"status": run_status, "start": run_start, "continue": run_continue, "answer": run_answer, "install-ci": run_install, "check": run_check}[args.command](root, plans_rel, args)
+            result = {"status": run_status, "start": run_start, "continue": run_continue, "ask": run_ask, "answer": run_answer, "install-ci": run_install, "check": run_check}[args.command](root, plans_rel, args)
     except (ReviewError, plan_git.GitError) as error:
         print(f"錯誤：{error}", file=sys.stderr)
         return 2

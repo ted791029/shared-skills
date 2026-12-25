@@ -11,15 +11,15 @@ description: 使用者已有功能規格書（spec.md）與驗收 feature，要�
 2. READ 讀取這個 plan 的 spec.md（技術修正 plan 沒有）、`features/acceptance/`、research.md（沒有時略過）、`技術項.md` 中「修正：domain-design」的行、已有的 `domain/` 資料夾與 `specs/truth/domain/`。
 3. READ 依 [憲法套用規範](../constitution/rules/憲法套用規範.md) 讀取 `specs/truth/domain/` 適用的憲法條款。
 4. THINK 依 [串接規範](../plan-package/rules/串接規範.md) 與 [範圍判斷規範](rules/範圍判斷規範.md) 判斷這次的模式與範圍：已記錄的模式、要新增、修改、刪除的需求，以及技術項的修正需不需要套模式。
-5. ASK 依 [範圍判斷規範](rules/範圍判斷規範.md) 在這個 plan 還沒記錄模式、使用者也還沒在這次對話選定時，列出完整 OOAD、快速畫圖、這次不需要三種模式與建議，請使用者選擇並停止。
+5. ASK 依 [範圍判斷規範](rules/範圍判斷規範.md) 在這個 plan 還沒記錄模式、使用者也還沒在這次對話選定，而且這次的範圍不是只有交辦的技術項時，列出完整 OOAD、快速畫圖、這次不需要三種模式與建議，請使用者選擇並停止。
 6. THINK 這次判定為不需要時，只執行 Phase 2 Step 3（只記下模式）與 Phase 5 的 Step 4、Step 5，結果是「不用改」。
 
 ### Phase 2 --- 準備需求檔
 
-1. DELEGATE 依 [sync_domain.py](scripts/sync_domain.py) 與 [腳本執行規範](rules/script-執行規範.md) 以 pull 在 `domain/` 還沒有主圖時，把 `specs/truth/domain/` 的主圖、架構設定檔與模組圖去掉標色後複製到 plan 資料夾的 `domain/` 當這次的起點，以腳本的輸出為準。
+1. DELEGATE 依 [sync_domain.py](scripts/sync_domain.py) 與 [腳本執行規範](rules/script-執行規範.md) 以 pull 把 `specs/truth/domain/` 的主圖、架構設定檔與模組圖去掉標色後帶進 plan 資料夾的 `domain/` 當這次的起點，兩邊都改過而被拒絕時，把 truth 的修改套進 `domain/` 後以 `--merged` 記下，以腳本的輸出為準。
 2. DELEGATE 依 [sync_domain.py](scripts/sync_domain.py) 與 [腳本執行規範](rules/script-執行規範.md) 以 next-id 取得這次新需求句的起始 S#，以腳本的輸出為準。
 3. WRITE 依 [需求檔規範](rules/需求檔規範.md) 與 [需求.md](templates/需求.md) 與 [需求.example.md](templates/需求.example.md) 在 `domain/需求.md` 寫入或更新這次範圍內的需求句與設計需求、每句的 S# 與對應的需求編號，以及這次的模式。
-4. ASK 依 [需求檔規範](rules/需求檔規範.md) 在完整模式、需求檔沒有任何設計需求，也沒有涵蓋這次範圍的使用者確認紀錄時，列出設計需求的問題並停止。
+4. ASK 依 [需求檔規範](rules/需求檔規範.md) 在完整模式、需求檔沒有任何設計需求，也沒有使用者確認沒有設計需求的紀錄時，列出設計需求的問題並停止。
 
 ### Phase 3 --- 設計主圖
 
@@ -31,7 +31,7 @@ description: 使用者已有功能規格書（spec.md）與驗收 feature，要�
 
 ### Phase 4 --- 發布 truth
 
-1. DELEGATE 依 [sync_domain.py](scripts/sync_domain.py) 與 [腳本執行規範](rules/script-執行規範.md) 以 push --dry-run 列出這次發布會對 `specs/truth/domain/` 造成的檔案異動（含只有標色變動的模組圖），以腳本的輸出為準。
+1. DELEGATE 依 [sync_domain.py](scripts/sync_domain.py) 與 [腳本執行規範](rules/script-執行規範.md) 以 push --dry-run 列出這次發布會對 `specs/truth/domain/` 造成的檔案異動（含只有標色變動的模組圖），因 truth 被別人改過而拒絕時回到 Phase 2，以腳本的輸出為準。
 2. DELEGATE 依 [truth-changes](../truth-changes/SKILL.md) 以 inventory 帶入這次範圍、輸入差異與 Step 1 列出的檔案異動，盤點這次對 `specs/truth/domain/` 的新增、修改與刪除。
 3. DELEGATE 依 [sync_domain.py](scripts/sync_domain.py) 與 [腳本執行規範](rules/script-執行規範.md) 以 push 把 `domain/` 的主圖、架構設定檔與模組圖發布到 `specs/truth/domain/`，並在模組圖標出這次 plan 新增的類別與成員，以腳本的輸出為準。
 4. THINK 依 [憲法套用規範](../constitution/rules/憲法套用規範.md) 逐條核對 `specs/truth/domain/` 是否符合憲法條款。
